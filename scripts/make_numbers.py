@@ -30,7 +30,7 @@ def main():
     matched = [r for r in ym if r["l1"] <= THRESH]
     naive = [r for r in ym if r["l1_naive"] <= THRESH]
     spread = [r for r in ym if r["earning"] > 1]
-    # an example worth opening: a miner some validators scored but consensus zeroed
+    # the example the site opens on: a miner that validators scored but consensus zeroed
     example, best = None, -1.0
     for r in matched:
         x = yuma.EpochInputs.from_dict(json.loads((ROOT / "data" / "epochs" / f"{r['netuid']}.json").read_text()))
@@ -38,8 +38,11 @@ def main():
         for u in range(x.n):
             if u == x.owner_uid or res.stake[u] > 0 or res.incentive[u] > 1e-9:
                 continue
-            backing = float(sum(res.stake[v] for v in range(x.n) if res.W[v, u] > 0))
-            if 0.1 < backing < x.kappa and backing > best and r["earning"] > 3:
+            backers = [v for v in range(x.n) if res.stake[v] > 0 and res.W[v, u] > 0]
+            backing = float(sum(res.stake[v] for v in backers))
+            top_weight = max((float(res.W[v, u]) for v in backers), default=0.0)
+            # scored for real (some validator gave it >= 1% of its weights) yet zeroed by consensus
+            if 0.1 < backing < x.kappa and top_weight >= 0.01 and backing > best and r["earning"] > 3:
                 best, example = backing, {"netuid": r["netuid"], "uid": u}
     blocks = [r["block"] for r in ok]
     out = {

@@ -105,6 +105,14 @@ def explain_uid(x: EpochInputs, uid: int) -> dict:
         gain = s[v] * max(0.0, C[uid] - Wc[v, uid]) if C[uid] > EPS else 0.0
         if gain > best_gain:
             best_gain, lever = gain, v
+    if lever is None and backing > EPS:
+        # zeroed by consensus: the biggest validator that gave nothing is the one that could lift it over kappa
+        idle = [row["uid"] for row in rows if row["uid"] != uid and row["weight"] <= EPS]
+        if idle:
+            lever = max(idle, key=lambda v: s[v])
+            if I[uid] <= EPS and backing + s[lever] >= x.kappa:
+                reasons.append(f"Validator {lever} holds {_pct(float(s[lever]))} of stake and gave it nothing. "
+                               "If it also scored this UID, backing would pass kappa; try it with the slider below.")
     return {
         "ok": True, "netuid": x.netuid, "uid": uid, "hotkey": hot[uid] if uid < len(hot) else "",
         "block": x.block, "incentive": float(I[uid]), "chain_incentive": _norm(x.chain_incentive)[uid] if x.chain_incentive else None,

@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-03T21:18:44Z",
+ "generated_at": "2026-12-03T21:21:40Z",
  "source": "data/epochs/*.json recorded from Bittensor finney by scripts/verify_network.py; recomputed by scripts/make_numbers.py",
  "network": {
   "subnets_read": 128,
@@ -25,7 +25,7 @@
   "max_l1": 0.0153
  },
  "example": {
-  "netuid": 32,
-  "uid": 40
+  "netuid": 18,
+  "uid": 106
  }
 }
