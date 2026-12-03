@@ -1,0 +1,17 @@
+{"netuid": 1, "name": "Apex", "block": 9643908, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "validators": 9, "earning": 4, "l1": 1.1e-05, "l1_naive": 5e-05}
+{"netuid": 2, "name": "DaniLabs", "block": 9643785, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "validators": 6, "earning": 13, "l1": 0.00022, "l1_naive": 0.000466}
+{"netuid": 4, "name": "Targon", "block": 9643783, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "validators": 10, "earning": 4, "l1": 4.8e-05, "l1_naive": 4.8e-05}
+{"netuid": 5, "name": "Hone", "block": 9643782, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "validators": 10, "earning": 240, "l1": 0.001028, "l1_naive": 0.005304}
+{"netuid": 7, "name": "Tensorader", "block": 9643912, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "validators": 4, "earning": 87, "l1": 0.000595, "l1_naive": 0.007273}
+{"netuid": 8, "name": "Vanta", "block": 9643779, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "validators": 13, "earning": 20, "l1": 0.002164, "l1_naive": 0.006109}
+{"netuid": 18, "name": "Zeus", "block": 9642813, "n": 257, "consensus": 0, "yuma": 2, "commit_reveal": true, "validators": 9, "earning": 32, "l1": 0.000314, "l1_naive": 0.176375}
+{"netuid": 19, "name": "blockmachine", "block": 9636929, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "validators": 9, "earning": 34, "l1": 0.00027, "l1_naive": 0.013734}
+{"netuid": 43, "name": "Graphite", "block": 9643744, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "validators": 3, "earning": 6, "l1": 4.1e-05, "l1_naive": 0.096109}
+{"netuid": 54, "name": "Yanez", "block": 9643733, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "validators": 7, "earning": 78, "l1": 0.00142, "l1_naive": 0.002294}
+{"netuid": 65, "name": "True Performance Network", "block": 9643722, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "validators": 16, "earning": 2, "l1": 4e-06, "l1_naive": 4e-06}
+{"netuid": 71, "name": "Leadpoet", "block": 9643716, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "validators": 8, "earning": 5, "l1": 3.3e-05, "l1_naive": 0.009699}
+{"netuid": 82, "name": "Noah", "block": 9643698, "n": 81, "consensus": 0, "yuma": 3, "commit_reveal": false, "validators": 2, "earning": 79, "l1": 0.001541, "l1_naive": 0.001541}
+{"netuid": 97, "name": "Ingot", "block": 9643690, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "validators": 3, "earning": 3, "l1": 2.3e-05, "l1_naive": 2.3e-05}
+{"netuid": 102, "name": "ConnitoAI", "block": 9643685, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "validators": 5, "earning": 29, "l1": 9e-05, "l1_naive": 9e-05}
+{"netuid": 107, "name": "Minos", "block": 9643680, "n": 100, "consensus": 0, "yuma": 2, "commit_reveal": true, "validators": 9, "earning": 20, "l1": 0.000227, "l1_naive": 0.00248}
+{"netuid": 118, "name": "Ditto", "block": 9643669, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "validators": 12, "earning": 10, "l1": 4.4e-05, "l1_naive": 0.091669}
