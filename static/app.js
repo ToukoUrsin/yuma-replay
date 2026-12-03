@@ -93,10 +93,10 @@ function chart(d, width) {
   let x = L, bars = "", kx = null, cum = 0;
   for (const v of vs) {
     const w = v.stake_share * iw;
-    const yt = y(v.weight), yc = y(Math.min(v.weight, d.consensus));
+    const yt = y(v.weight), yc = y(Math.min(v.weight, d.consensus)), gap = w > 8 ? 2.5 : 1;
     if (v.weight > 0) {
-      bars += `<rect x="${x.toFixed(1)}" y="${yc.toFixed(1)}" width="${Math.max(w - 1, .6).toFixed(1)}" height="${(T + ih - yc).toFixed(1)}" fill="var(--ink)"><title>Validator ${v.uid}: ${pct(v.stake_share)} of stake, gave ${fw(v.weight)} of its weights, kept ${fw(v.clipped)}</title></rect>`;
-      if (v.weight > d.consensus + 1e-12) bars += `<rect x="${x.toFixed(1)}" y="${yt.toFixed(1)}" width="${Math.max(w - 1, .6).toFixed(1)}" height="${(yc - yt).toFixed(1)}" fill="var(--cut)" opacity=".75"><title>Validator ${v.uid}: ${fw(v.weight - v.clipped)} clipped</title></rect>`;
+      bars += `<rect x="${x.toFixed(1)}" y="${yc.toFixed(1)}" width="${Math.max(w - gap, .6).toFixed(1)}" height="${(T + ih - yc).toFixed(1)}" fill="var(--ink)" opacity=".88"><title>Validator ${v.uid}: ${pct(v.stake_share)} of stake, gave ${fw(v.weight)} of its weights, kept ${fw(v.clipped)}</title></rect>`;
+      if (v.weight > d.consensus + 1e-12) bars += `<rect x="${x.toFixed(1)}" y="${yt.toFixed(1)}" width="${Math.max(w - gap, .6).toFixed(1)}" height="${(yc - yt).toFixed(1)}" fill="var(--cut)" opacity=".75"><title>Validator ${v.uid}: ${fw(v.weight - v.clipped)} clipped</title></rect>`;
     }
     x += w;
   }
