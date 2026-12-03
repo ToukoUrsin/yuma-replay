@@ -165,7 +165,7 @@ function render(d) {
     const reset = () => {
       const v = d.validators.find(x => x.uid === +wv.value);
       ww.value = v ? v.weight : 0; show();
-      $("#wi-res").textContent = `Validator ${wv.value} gives it ${fw(v ? v.weight : 0)} of its weights now. Move the slider to replay this epoch with that one change.`;
+      $("#wi-res").textContent = `Validator ${wv.value} gives it ${v && v.weight > 0 ? fw(v.weight) + " of its weights" : "nothing"} now. Move the slider to replay this epoch with that one change.`;
     };
     ww.addEventListener("input", () => { show(); $("#wi-res").textContent = "Replaying…"; clearTimeout(wiTimer); wiTimer = setTimeout(whatIf, 120); });
     wv.addEventListener("change", reset);
