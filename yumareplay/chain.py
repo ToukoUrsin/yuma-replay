@@ -1,6 +1,8 @@
 """Read one epoch's Yuma inputs from a Bittensor chain via the official SDK (read-only, no wallet)."""
 from __future__ import annotations
 
+import time
+
 import bittensor as bt
 
 from .yuma import EpochInputs
@@ -46,8 +48,12 @@ def fetch_epoch_inputs(st, netuid: int, weights_at: str = "epoch") -> EpochInput
     hp = st.subnets.subnet_hyperparameters(netuid=netuid) or {}
     before = st.at(E - 1)
     m0 = before.subnets.metagraph(netuid=netuid)
-    wview = st.at(E) if weights_at == "epoch" else before
+    at_e = st.at(E)
+    wview = at_e if weights_at == "epoch" else before
     weights = wview.weights.weights(netuid=netuid)
+    # incentive as stored by epoch E itself: a UID re-registered after E has its incentive reset,
+    # so the current metagraph can disagree with what the epoch actually paid
+    m_e = at_e.subnets.metagraph(netuid=netuid)
     n = len(m0.neurons)
     owner_hk = str(getattr(now, "owner_hotkey", "") or "")
     owner_uid = next((int(x.uid) for x in m0.neurons if str(x.hotkey) == owner_hk), -1)
@@ -64,8 +70,7 @@ def fetch_epoch_inputs(st, netuid: int, weights_at: str = "epoch") -> EpochInput
         last_update=[int(x.last_update) for x in m0.neurons],
         block_at_registration=[int(x.block_at_registration) for x in m0.neurons],
         weights={int(v): {int(u): float(w) for u, w in row.items()} for v, row in weights.items()},
-        # incentive only changes at an epoch, so the current metagraph still holds epoch E's values
-        chain_incentive=[float(x.incentive) for x in now.neurons][:n],
+        chain_incentive=[float(x.incentive) for x in m_e.neurons][:n],
         owner_uid=owner_uid,
         meta={
             "name": str(now.name or ""),
@@ -75,5 +80,6 @@ def fetch_epoch_inputs(st, netuid: int, weights_at: str = "epoch") -> EpochInput
             "commit_reveal": bool(hp.get("commit_reveal_weights_enabled")),
             "hotkeys": [str(x.hotkey) for x in m0.neurons],
             "network": getattr(st, "network", DEFAULT_NETWORK),
+            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         },
     )

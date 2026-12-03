@@ -13,7 +13,7 @@ class Store:
     def __init__(self, data_dir: Path = DATA, min_refresh_s: float = 120.0):
         self.data_dir = data_dir
         self.cache: dict[int, EpochInputs] = {}
-        self.fetched_at: dict[int, float] = {}
+        self.fetched_at: dict[int, float] = {}   # netuid -> time of the last live read that succeeded
         self.locks: dict[int, threading.Lock] = {}
         self.min_refresh_s = min_refresh_s
         self._st = None
@@ -35,13 +35,20 @@ class Store:
     def get(self, netuid: int) -> EpochInputs | None:
         return self.cache.get(netuid)
 
+    def source(self, netuid: int) -> dict:
+        """Where the cached epoch for a subnet came from: the bundled recording or a live read (and when)."""
+        x = self.cache.get(netuid)
+        if netuid in self.fetched_at:
+            return {"kind": "live", "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.fetched_at[netuid]))}
+        return {"kind": "snapshot", "read_at": (x.meta.get("recorded_at") if x else None)}
+
     def refresh(self, netuid: int) -> tuple[EpochInputs | None, str]:
         """Fetch the latest epoch from the chain; at most once per min_refresh_s per subnet."""
         lock = self.locks.setdefault(netuid, threading.Lock())
         with lock:
             last = self.fetched_at.get(netuid, 0)
             if time.time() - last < self.min_refresh_s and netuid in self.cache:
-                return self.cache[netuid], "cached"
+                return self.cache[netuid], "live"
             from . import chain  # imported lazily: keeps cold start fast
             if self._st is None:
                 self._st = chain.connect()

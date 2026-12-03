@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT))
 from yumareplay import explain, yuma  # noqa: E402
 
 THRESH = 0.01
+STRICT = 0.001
 
 
 def main():
@@ -60,6 +61,11 @@ def main():
             "block_min": min(blocks) if blocks else 0, "block_max": max(blocks) if blocks else 0,
             "mismatched": [r["netuid"] for r in ym if r["l1"] > THRESH],
             "max_l1": round(max(r["l1"] for r in ym), 4) if ym else None,
+            "strict_threshold": STRICT,
+            "strict_matched": sum(1 for r in ym if r["l1"] <= STRICT),
+            "strict_naive_matched": sum(1 for r in ym if r["l1_naive"] <= STRICT),
+            "spread_strict_matched": sum(1 for r in spread if r["l1"] <= STRICT),
+            "spread_strict_naive_matched": sum(1 for r in spread if r["l1_naive"] <= STRICT),
         },
         "example": example or {"netuid": ok[0]["netuid"], "uid": 0},
     }

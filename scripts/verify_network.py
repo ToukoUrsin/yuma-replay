@@ -37,7 +37,7 @@ def main(argv):
         time.sleep(pause)
         try:
             best = None
-            for mode in ("epoch", "before"):
+            for mode in ("epoch",):
                 x = fetch_retry(st, netuid, mode)
                 if x is None:
                     break

@@ -30,7 +30,11 @@ a{color:var(--you);text-underline-offset:3px}
 .field{display:flex;flex-direction:column;gap:6px;font:500 13px/1 var(--sans);color:var(--ink2);min-width:220px}
 .field.grow{flex:1;min-width:200px}
 select,input{font:400 16px/1.2 var(--sans);color:var(--ink);background:var(--sheet);border:1px solid #cfccc2;border-radius:8px;height:44px;padding:0 12px;caret-color:var(--you)}
-input{font-family:var(--mono);font-size:15px}
+input{font-family:var(--mono);font-size:16px}
+.warn{margin:0 0 14px;padding:10px 12px;border-left:3px solid var(--cut);background:#fbf3f1;color:var(--ink);font-size:14px}
+button.link{height:auto;padding:0;background:none;color:var(--you);font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;white-space:nowrap}
+button.link:hover{background:none;color:var(--ink)}
+button.link:disabled{background:none;color:var(--ink3);cursor:progress}
 input::placeholder{color:#6b6e76}
 select:hover,input:hover{border-color:#a9a69c}
 input[aria-invalid=true]{border-color:var(--cut)}

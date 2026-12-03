@@ -1,0 +1,35 @@
+"""HTTP API: input validation and the Null-consensus refusal, on the bundled snapshot."""
+from fastapi.testclient import TestClient
+
+from yumareplay import explain
+from yumareplay.web import app, store
+
+c = TestClient(app)
+
+
+def test_explain_example():
+    r = c.get("/api/explain", params={"netuid": 18, "uid": "106"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["uid"] == 106 and d["source"]["kind"] == "snapshot"
+    assert abs(d["incentive"] - d["chain_incentive"]) < 1e-3
+
+
+def test_bad_uids():
+    assert c.get("/api/explain", params={"netuid": 18, "uid": "-1"}).json()["detail"].startswith("UID -1 is not registered")
+    assert "neither a UID" in c.get("/api/explain", params={"netuid": 18, "uid": "1.5"}).json()["detail"]
+    assert c.get("/api/explain", params={"netuid": 18, "uid": ""}).status_code == 400
+    assert c.get("/api/explain", params={"netuid": 999, "uid": "1"}).status_code == 404
+
+
+def test_whatif_rejects_non_validator():
+    r = c.get("/api/whatif", params={"netuid": 18, "uid": "106", "validator": 200, "weight": 0.2})
+    assert r.status_code == 400 and "not a validator" in r.json()["detail"]
+
+
+def test_null_consensus_refused():
+    nulls = [n for n in store.netuids() if not explain.is_yuma(store.get(n))]
+    assert nulls, "snapshot has Null-consensus subnets"
+    assert all(s["netuid"] not in nulls for s in c.get("/api/subnets").json())
+    r = c.get("/api/explain", params={"netuid": nulls[0], "uid": "0"})
+    assert r.status_code == 422 and "Null consensus" in r.json()["detail"]

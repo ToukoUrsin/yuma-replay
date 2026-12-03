@@ -27,6 +27,11 @@ def _w(x: float) -> str:
     return f"{x*100:.2f}%" if x < 0.01 else f"{x*100:.1f}%"
 
 
+def is_yuma(x: EpochInputs) -> bool:
+    """Subnets on the Null consensus (epoch_consensus == 1) do not run Yuma; we do not model them."""
+    return x.meta.get("epoch_consensus") in (None, 0)
+
+
 def subnet_summary(x: EpochInputs) -> dict:
     r = run_epoch(x)
     I = r.incentive
@@ -41,12 +46,25 @@ def subnet_summary(x: EpochInputs) -> dict:
         "top": [{"uid": int(u), "incentive": float(I[u]), "hotkey": (x.meta.get("hotkeys") or [""] * x.n)[u]}
                 for u in order[:10] if I[u] > EPS],
         "kappa": x.kappa, "commit_reveal": x.meta.get("commit_reveal"), "yuma_version": x.meta.get("yuma_version"),
+        "replay_l1": l1_vs_chain(x, I), "recorded_at": x.meta.get("recorded_at"),
     }
+
+
+def l1_vs_chain(x: EpochInputs, I) -> float | None:
+    if not x.chain_incentive or sum(x.chain_incentive) <= 0:
+        return None
+    c = np.asarray(_norm(x.chain_incentive), float)
+    return float(np.abs(np.asarray(I, float) - c).sum())
 
 
 def explain_uid(x: EpochInputs, uid: int) -> dict:
     if not (0 <= uid < x.n):
         return {"ok": False, "error": f"UID {uid} is not registered on subnet {x.netuid} (it has UIDs 0-{x.n-1})."}
+    if not is_yuma(x):
+        ci = _norm(x.chain_incentive)[uid] if x.chain_incentive else None
+        stored = f" The chain stored {ci*100:.2f}% of miner incentive for UID {uid}." if ci is not None else ""
+        return {"ok": False, "unsupported": True,
+                "error": f"Subnet {x.netuid} runs the Null consensus, not Yuma, so Yuma Replay cannot explain it.{stored}"}
     r = run_epoch(x)
     I, s, W, Wc, C = r.incentive, r.stake, r.W, r.Wc, r.consensus
     vp = np.asarray(x.validator_permit[: x.n], bool)
@@ -71,15 +89,18 @@ def explain_uid(x: EpochInputs, uid: int) -> dict:
 
     reasons: list[str] = []
     if uid == owner:
-        reasons.append(f"UID {uid} is the subnet owner's UID. Validators putting weight here route incentive to the owner (often called burning).")
+        if backing > EPS:
+            reasons.append(f"UID {uid} is the subnet owner's UID. Validators putting weight here route incentive to the owner (often called burning).")
+        else:
+            reasons.append(f"UID {uid} is the subnet owner's UID; no validator routed weight to it this epoch.")
     if vp[uid] and s[uid] > 0:
         vtrust = float(Wc[uid].sum())
-        reasons.append(f"UID {uid} is a validator with {_pct(float(s[uid]))} of active stake. It earns dividends, not incentive; "
-                       f"{_pct(1 - vtrust)} of its own weights were clipped by consensus this epoch.")
+        reasons.append(f"UID {uid} is a validator with {_pct(float(s[uid]))} of active stake. It earns dividends, not incentive. "
+                       f"Its validator trust is {vtrust:.3f}: {_pct(max(0.0, 1 - vtrust))} of its own weights were clipped by consensus this epoch.")
     if I[uid] <= EPS:
         n_out = sum(1 for row in rows if row["outdated"])
         if not vals:
-            reasons.append("No validator had active stake and a permit at this epoch, so nobody could earn incentive.")
+            reasons.append("No validator had active stake and a permit at this epoch, so no UID could earn incentive.")
         elif n_out and backing <= EPS:
             reasons.append(f"This UID registered at block {reg}, after {n_out} validator(s) last set weights, so the chain drops their weight to it as outdated. "
                            "It starts earning once validators set weights again.")
@@ -119,6 +140,7 @@ def explain_uid(x: EpochInputs, uid: int) -> dict:
         "rank": rank_pos, "earning": earning, "consensus": float(C[uid]), "backing_stake": backing,
         "raw_weight": raw, "kept_weight": kept, "registered_at": reg, "is_validator": bool(vp[uid] and s[uid] > 0),
         "owner_uid": owner, "owner_share": owner_share, "kappa": x.kappa,
+        "vtrust": float(Wc[uid].sum()) if (vp[uid] and s[uid] > 0) else None,
         "validators": rows, "reasons": reasons, "lever_validator": lever,
     }
 
@@ -135,7 +157,13 @@ def what_if(x: EpochInputs, uid: int, *, validator: int | None = None, weight: f
     validator+weight: that validator's weight to `uid` becomes `weight` of its row (the rest is rescaled).
     kappa: change the consensus threshold. drop_validator: remove one validator's stake.
     """
-    base = run_epoch(x).incentive
+    r0 = run_epoch(x)
+    base = r0.incentive
+    for v in (validator, drop_validator):
+        if v is not None and not (0 <= v < x.n and r0.stake[v] > 0):
+            raise ValueError(f"UID {v} is not a validator with active stake on subnet {x.netuid}.")
+    if validator is not None and validator == uid:
+        raise ValueError("Pick a validator other than the UID itself.")
     y = copy.deepcopy(x)
     if kappa is not None:
         y.kappa = float(min(max(kappa, 0.0), 1.0))
