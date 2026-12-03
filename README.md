@@ -43,6 +43,20 @@ yumareplay --json explain 18 200                # machine-readable
 
 Read-only: no wallet, no keys.
 
+As a library:
+
+```python
+from yumareplay import chain, explain
+st = chain.connect()                            # finney; or chain.connect("test") / a ws:// URL for a local chain
+x = chain.fetch_epoch_inputs(st, 18)            # one epoch's inputs as a plain dataclass (EpochInputs)
+print(explain.explain_uid(x, 200)["reasons"])
+print(explain.what_if(x, 200, validator=15, weight=0.2))
+```
+
+`EpochInputs` round-trips to JSON (`data/epochs/*.json` are examples), so a subnet team can replay its own localnet or testnet epochs in CI, or check an incentive-mechanism change before shipping it.
+
+HTTP API (the site uses it): `/api/explain?netuid=18&uid=200`, `/api/whatif?netuid=18&uid=106&validator=84&weight=0.37`, `/api/subnets`, `/api/numbers`.
+
 ## How it works
 
 For a subnet, `yumareplay/chain.py` reads through the official Bittensor SDK (11.x):
@@ -72,6 +86,18 @@ For a subnet, `yumareplay/chain.py` reads through the official Bittensor SDK (11
 - Subnets on the Null consensus are skipped.
 - The snapshot is one epoch per subnet; live refresh depends on the public RPC, which rate-limits historical reads, so the site falls back to the snapshot when the chain does not answer.
 - 4 subnets differ from the chain by more than 0.01 L1 (up to 0.0153); all have about 245 earning UIDs. Not yet explained.
+
+## Security
+
+Read-only. No wallet, no keys, no signing. Inputs are validated (UID must be an integer in range, hotkey must be registered on the subnet). Live chain reads are limited to one per subnet per two minutes; on any chain error the site serves the recorded snapshot and says so.
+
+## Who it is for and how it spreads
+
+- Miners, the largest group on the network: "why is my UID at zero?" is the most common question in subnet support channels, and today the answer means reading Subtensor's Rust. Yuma Replay answers it with a link (`?netuid=18&uid=106`) that can be pasted into that channel.
+- Validators: see how much of their own weight consensus clipped (vtrust) and why.
+- Subnet owners: test an incentive or kappa change against a real epoch before shipping it, and point miners at a page that explains the mechanism instead of answering by hand.
+
+Plan: the web page and CLI stay free and open source. Next are a per-hotkey alert ("your consensus fell below what you need") and a CI check for subnet repos that replays recorded epochs; a hosted version of those for subnet teams is the paid tier.
 
 ## Prior work
 

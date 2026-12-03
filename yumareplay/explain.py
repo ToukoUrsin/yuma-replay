@@ -90,7 +90,7 @@ def explain_uid(x: EpochInputs, uid: int) -> dict:
                            f"the stake-weighted consensus for this UID is {_w(float(C[uid]))}, so every weight above it was clipped to that and it earned nothing.")
     else:
         clipped_frac = 1 - kept / raw if raw > EPS else 0.0
-        reasons.append(f"It earned {_pct(float(I[uid]))} of this subnet's miner incentive (rank {rank_pos} of {earning} earning UIDs). "
+        reasons.append(f"It earned {float(I[uid])*100:.{2 if I[uid] < 0.01 else 1}f}% of this subnet's miner incentive (rank {rank_pos} of {earning} earning UIDs). "
                        f"Validators holding {_pct(backing)} of stake scored it; {_pct(clipped_frac)} of the weight they gave was clipped at the consensus line ({_w(float(C[uid]))} of a validator's weights).")
     if owner_share > 0.05 and uid != owner:
         reasons.append(f"Context: the owner's UID {owner} took {_pct(owner_share)} of this epoch's incentive, which leaves {_pct(1-owner_share)} for everyone else.")

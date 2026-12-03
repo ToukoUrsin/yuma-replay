@@ -41,12 +41,19 @@
   <section id="standings" class="standings" hidden>
     <h2>Subnet standings this epoch</h2>
     <p class="note" id="stand-note"></p>
-    <table class="table" id="stand"><thead><tr><th class="num">Pos</th><th class="num">UID</th><th>Hotkey</th><th class="num">Incentive</th></tr></thead><tbody></tbody></table>
+    <table class="table" id="stand"><thead><tr><th>Pos</th><th class="num">UID</th><th>Hotkey</th><th class="hide-s"></th><th class="num">Incentive</th></tr></thead><tbody></tbody></table>
   </section>
 
   <section class="method">
     <h2>How it works</h2>
-    <p>For the chosen subnet we read, through the Bittensor SDK, the chain state one block before its last epoch (stake, validator permits, last updates, registration blocks, kappa, the owner's UID) and the weights as they stood in the epoch block, after commit-reveal. Then we run Yuma's incentive step ourselves: inactive validators drop out, self-weights are dropped except the owner's, weights to UIDs registered after a validator last set weights are dropped, each miner's consensus weight is the level that validators holding kappa of the stake reach, weights above it are clipped, and incentive is the stake-weighted sum of what is left. Because the result matches what the chain stored, every number on this page can be checked.</p>
+    <p>For the chosen subnet we read, through the Bittensor SDK, the chain state one block before its last epoch (stake, validator permits, last updates, registration blocks, kappa, the owner's UID) and the weights as they stood in the epoch block, after commit-reveal. Then we run Yuma's incentive step ourselves:</p>
+    <ol class="steps">
+      <li><b>Active stake.</b> Validators with a permit that set weights within the activity cutoff keep their stake; the rest drop out.</li>
+      <li><b>Clean weights.</b> Self-weights are dropped except the owner's, and so are weights to UIDs registered after the validator last set weights.</li>
+      <li><b>Consensus.</b> For each UID, the highest weight that validators holding kappa of the stake gave it.</li>
+      <li><b>Clip and sum.</b> Every weight above consensus is clipped to it; incentive is the stake-weighted sum of what is left.</li>
+    </ol>
+    <p id="checked" class="fine"></p>
     <pre><code>pip install "git+https://github.com/ToukoUrsin/yuma-replay"
 yumareplay explain 18 200
 yumareplay check 18 5 19</code></pre>

@@ -24,7 +24,7 @@ a{color:var(--you);text-underline-offset:3px}
 .top{border-bottom:1px solid var(--rule);background:var(--sheet)}
 .top-row{display:flex;align-items:baseline;gap:24px;padding-top:18px;padding-bottom:16px;flex-wrap:wrap}
 .mark{font:600 26px/1 var(--cond);letter-spacing:.01em;color:var(--ink);text-decoration:none;text-transform:uppercase}
-.tag{margin:0;color:var(--ink2);font-size:15px;max-width:62ch}
+.tag{margin:0;color:var(--ink2);font-size:15px}
 
 .query{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:28px 0 10px}
 .field{display:flex;flex-direction:column;gap:6px;font:500 13px/1 var(--sans);color:var(--ink2);min-width:220px}
@@ -57,18 +57,24 @@ button:disabled{background:#8a8c93;cursor:progress}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-top:8px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .whatif{margin-top:22px;padding-top:18px;border-top:1px solid var(--rule)}
-.whatif .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.whatif .row{display:flex;gap:12px;align-items:center;margin-top:12px}
+.whatif select{width:100%;margin-top:10px}
 .whatif label{font-size:14px;color:var(--ink2)}
 .whatif select{height:38px;font-size:15px}
-input[type=range]{font:inherit;height:auto;padding:0;border:0;background:none;accent-color:var(--you);width:200px}
-.wi-out{font:600 22px/1 var(--cond);min-width:12ch}
+input[type=range]{font:inherit;height:auto;padding:0;border:0;background:none;accent-color:var(--you);flex:1;min-width:0}
+.wi-out{font:600 22px/1 var(--cond);min-width:11ch;text-align:right}
 .wi-out small{font:400 13px var(--sans);color:var(--ink3);margin-left:6px}
 
 .table{width:100%;border-collapse:collapse;font-size:14px}
 .table th{font:500 12.5px/1.2 var(--sans);color:var(--ink3);text-align:left;padding:8px 8px;border-bottom:1px solid var(--ink)}
 .table td{padding:8px 8px;border-bottom:1px solid var(--rule2);vertical-align:middle}
 .table .num{text-align:right;white-space:nowrap}
-.table td.num{font:500 15px/1 var(--cond)}
+.table td.num,.table td.vid,.table td.pos{font:500 14.5px/1 var(--sans);font-variant-numeric:tabular-nums}
+.table td.vid,.table td.pos{white-space:nowrap}
+.tag-own{font:500 11.5px/1 var(--sans);color:var(--ink3);margin-left:6px}
+.key{white-space:nowrap}
+.standings .table{table-layout:fixed}
+.standings th:nth-child(1){width:56px}.standings th:nth-child(2){width:88px}.standings th:nth-child(3){width:170px}.standings th:nth-child(5){width:96px}
 .table .hk{font:400 12.5px var(--mono);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:16ch}
 .table tr.me td{background:var(--you-tint)}
 .table tr.me td{color:var(--you);font-weight:600}
@@ -85,8 +91,11 @@ input[type=range]{font:inherit;height:auto;padding:0;border:0;background:none;ac
 .standings .table{background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r);overflow:hidden}
 .standings tr.line td{border-bottom:2px solid var(--cut)}
 .method{margin:48px 0 64px;padding-top:24px;border-top:1px solid var(--rule)}
-.method p{max-width:72ch;color:var(--ink2)}
-pre{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;overflow:auto;font:400 13.5px/1.6 var(--mono)}
+.method p{max-width:68ch;color:var(--ink2)}
+.steps{margin:0 0 20px;padding-left:22px;max-width:68ch;color:var(--ink2);display:grid;gap:8px}
+.steps b{color:var(--ink);font-weight:600}
+.steps li::marker{font:600 15px var(--cond);color:var(--ink)}
+pre{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;overflow:auto;font:400 13.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
 .fine{font-size:13.5px;color:var(--ink3)}
 .empty{padding:28px 24px;color:var(--ink2)}
 .err{color:var(--cut)}
@@ -109,6 +118,7 @@ pre{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;paddi
   button{flex:1 1 100%}
   .panel{padding:18px 16px}
   .table .hk{max-width:9ch}
+  .standings th:nth-child(1){width:40px}.standings th:nth-child(2){width:64px}.standings th:nth-child(3){width:auto}.standings th:nth-child(5){width:72px}
   .hide-s{display:none}
   input[type=range]{width:100%}
 }
