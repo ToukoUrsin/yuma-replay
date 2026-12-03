@@ -1,0 +1,2 @@
+{"netuid": 21, "name": "AdTAO", "block": 9643766, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 7, "earning": 20, "l1": 0.0002, "l1_naive": 0.0002}
+{"netuid": 22, "name": "Desearch", "block": 9643765, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "before", "validators": 8, "earning": 244, "l1": 0.01528, "l1_naive": 0.01797}

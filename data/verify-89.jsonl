@@ -1,0 +1,20 @@
+{"netuid": 89, "error": "ChainError('Internal error: Request timeout')"}
+{"netuid": 90, "name": "KubeTEE", "block": 9643860, "n": 162, "consensus": 0, "yuma": 3, "commit_reveal": false, "weights_at": "epoch", "validators": 9, "earning": 3, "l1": 2e-05, "l1_naive": 4e-05}
+{"netuid": 91, "name": "cascade", "block": 9643696, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 8, "earning": 3, "l1": 3e-05, "l1_naive": 3e-05}
+{"netuid": 92, "name": "REAX", "block": 9643728, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 5, "earning": 240, "l1": 0.00271, "l1_naive": 0.00427}
+{"netuid": 93, "name": "Bitcast", "block": 9643694, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 9, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 94, "name": "Cathedral", "block": 9643693, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 7, "earning": 3, "l1": 3e-05, "l1_naive": 3e-05}
+{"netuid": 95, "name": "Actual", "block": 9643692, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 13, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 96, "name": "Verathos", "block": 9643691, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 7, "earning": 14, "l1": 0.00015, "l1_naive": 0.00894}
+{"netuid": 97, "name": "Ingot", "block": 9643690, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 3, "earning": 3, "l1": 2e-05, "l1_naive": 2e-05}
+{"netuid": 98, "name": "NeverPlayAlone", "block": 9643689, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 5, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 99, "name": "Axonry", "block": 9643681, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 3, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 100, "name": "Cortex", "block": 9643687, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 7, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 101, "name": "Tag101", "block": 9643686, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "before", "validators": 9, "earning": 242, "l1": 0.01253, "l1_naive": 0.02065}
+{"netuid": 102, "name": "ConnitoAI", "block": 9643685, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 5, "earning": 29, "l1": 9e-05, "l1_naive": 9e-05}
+{"netuid": 103, "name": "Terza Inference", "block": 9643686, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 3, "earning": 4, "l1": 2e-05, "l1_naive": 0.00024}
+{"netuid": 104, "name": "TAOstatus", "block": 9643683, "n": 64, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 2, "earning": 1, "l1": 0.0, "l1_naive": 0.3476}
+{"netuid": 105, "name": "Beam", "block": 9643682, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 7, "earning": 164, "l1": 0.00227, "l1_naive": 0.00509}
+{"netuid": 106, "name": "Nodexo", "block": 9643681, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 15, "earning": 8, "l1": 8e-05, "l1_naive": 0.01875}
+{"netuid": 107, "name": "Minos", "block": 9643680, "n": 100, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 9, "earning": 20, "l1": 0.00023, "l1_naive": 0.00248}
+{"netuid": 108, "name": "ChipForge", "block": 9643945, "n": 214, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 6, "earning": 3, "l1": 2e-05, "l1_naive": 2e-05}

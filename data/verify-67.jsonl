@@ -1,0 +1,22 @@
+{"netuid": 67, "name": "Harnyx", "block": 9643720, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 8, "earning": 122, "l1": 0.00159, "l1_naive": 0.00159}
+{"netuid": 68, "name": "NOVA", "block": 9643719, "n": 64, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 6, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 69, "name": "Herald", "block": 9643718, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 9, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 70, "name": "Fugal", "block": 9643953, "n": 128, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 4, "earning": 2, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 71, "name": "Leadpoet", "block": 9643716, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 8, "earning": 5, "l1": 3e-05, "l1_naive": 0.0097}
+{"netuid": 72, "name": "coldev", "block": 9643715, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 10, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 73, "name": "Elenost", "block": 9643714, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 7, "earning": 1, "l1": 0.0, "l1_naive": 0.01632}
+{"netuid": 74, "name": "Gittensor", "block": 9643713, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 10, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 75, "name": "Hippius", "block": 9643712, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 12, "earning": 64, "l1": 0.00401, "l1_naive": 0.00401}
+{"netuid": 76, "error": "ChainError('Internal error: Request timeout')"}
+{"netuid": 77, "name": "Liquidity", "block": 9643710, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 13, "earning": 11, "l1": 7e-05, "l1_naive": 0.00128}
+{"netuid": 78, "name": "Sentinel", "block": 9643846, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 3, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 79, "name": "MVTRX", "block": 9643708, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 1, "earning": 248, "l1": 0.01316, "l1_naive": 0.01316}
+{"netuid": 80, "name": "OpenRoboto", "block": 9643707, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 11, "earning": 29, "l1": 0.00018, "l1_naive": 0.00029}
+{"netuid": 81, "name": "Reliquary", "block": 9643706, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 6, "earning": 13, "l1": 0.0005, "l1_naive": 0.00187}
+{"netuid": 82, "name": "Noah", "block": 9643698, "n": 81, "consensus": 0, "yuma": 3, "commit_reveal": false, "weights_at": "epoch", "validators": 2, "earning": 79, "l1": 0.00154, "l1_naive": 0.00154}
+{"netuid": 83, "name": "CliqueAI", "block": 9643704, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 8, "earning": 235, "l1": 0.00131, "l1_naive": 0.00272}
+{"netuid": 84, "name": "Soren", "block": 9643839, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 4, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 85, "name": "Vidaio", "block": 9643702, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 5, "earning": 6, "l1": 0.00011, "l1_naive": 0.00418}
+{"netuid": 86, "name": "OnSale", "block": 9643833, "n": 8, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 3, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 87, "name": "Provenonce", "block": 9643700, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 8, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 88, "name": "Investing", "block": 9643699, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 13, "earning": 63, "l1": 0.0006, "l1_naive": 0.0006}

@@ -1,25 +1,31 @@
 {
- "generated_at": "2026-12-03T21:08:12Z",
+ "generated_at": "2026-12-03T21:18:44Z",
  "source": "data/epochs/*.json recorded from Bittensor finney by scripts/verify_network.py; recomputed by scripts/make_numbers.py",
  "network": {
-  "subnets_read": 17,
-  "checked": 17,
-  "null_consensus": 0,
+  "subnets_read": 128,
+  "checked": 121,
+  "null_consensus": 7,
   "threshold": 0.01,
-  "matched": 17,
-  "naive_matched": 13,
-  "spread_checked": 17,
-  "spread_matched": 17,
-  "spread_naive_matched": 13,
-  "median_l1": 0.00022,
-  "median_l1_naive": 0.00248,
-  "one_uid_subnets": 0,
+  "matched": 117,
+  "naive_matched": 103,
+  "spread_checked": 82,
+  "spread_matched": 78,
+  "spread_naive_matched": 68,
+  "median_l1": 3.8e-05,
+  "median_l1_naive": 9.4e-05,
+  "one_uid_subnets": 39,
   "block_min": 9636929,
-  "block_max": 9643912,
-  "mismatched": []
+  "block_max": 9643956,
+  "mismatched": [
+   22,
+   33,
+   79,
+   101
+  ],
+  "max_l1": 0.0153
  },
  "example": {
-  "netuid": 18,
-  "uid": 245
+  "netuid": 32,
+  "uid": 40
  }
 }

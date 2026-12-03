@@ -1,0 +1,22 @@
+{"netuid": 23, "name": "Trishool", "block": 9643764, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 11, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 24, "name": "ms.computer", "block": 9643763, "n": 1024, "consensus": 1, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 1, "earning": 914, "l1": 0.00471, "l1_naive": 0.00471}
+{"netuid": 25, "name": "UR", "block": 9643762, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 11, "earning": 13, "l1": 0.00018, "l1_naive": 0.00098}
+{"netuid": 26, "name": "Pocket", "block": 9643871, "n": 223, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 3, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 27, "name": "Komms", "block": 9643760, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 12, "earning": 1, "l1": 0.0, "l1_naive": 0.08599}
+{"netuid": 28, "name": "SayGM", "block": 9643759, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 10, "earning": 136, "l1": 0.00127, "l1_naive": 0.00127}
+{"netuid": 29, "name": "ho\u03c4floa\u03c4", "block": 9643758, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 8, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 30, "name": "Endure Network", "block": 9643757, "n": 64, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 11, "earning": 42, "l1": 0.00088, "l1_naive": 0.00118}
+{"netuid": 31, "name": "rec4ll", "block": 9643756, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 6, "earning": 250, "l1": 0.00014, "l1_naive": 0.00021}
+{"netuid": 32, "name": "ItsAI", "block": 9643755, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 4, "earning": 238, "l1": 0.00564, "l1_naive": 0.0124}
+{"netuid": 33, "name": "ReadyAI", "block": 9643754, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 6, "earning": 246, "l1": 0.01511, "l1_naive": 0.02256}
+{"netuid": 34, "name": "Yugos", "block": 9643753, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 6, "earning": 3, "l1": 3e-05, "l1_naive": 3e-05}
+{"netuid": 35, "name": "TTedu", "block": 9643886, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 3, "earning": 2, "l1": 2e-05, "l1_naive": 2e-05}
+{"netuid": 36, "name": "Weir", "block": 9643723, "n": 87, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 4, "earning": 6, "l1": 5e-05, "l1_naive": 5e-05}
+{"netuid": 37, "name": "Aurelius", "block": 9643750, "n": 256, "consensus": 1, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 0, "earning": 3, "l1": 1.0, "l1_naive": 1.0}
+{"netuid": 38, "name": "ChronoLLM", "block": 9643824, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 7, "earning": 10, "l1": 6e-05, "l1_naive": 6e-05}
+{"netuid": 39, "name": "Kokoah", "block": 9643748, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 11, "earning": 14, "l1": 8e-05, "l1_naive": 8e-05}
+{"netuid": 40, "name": "Ralph", "block": 9643747, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": false, "weights_at": "epoch", "validators": 7, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 41, "name": "Almanac", "block": 9643746, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 8, "earning": 110, "l1": 0.00176, "l1_naive": 0.0018}
+{"netuid": 42, "name": "CADmind", "block": 9643745, "n": 410, "consensus": 1, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 1, "earning": 7, "l1": 4e-05, "l1_naive": 4e-05}
+{"netuid": 43, "name": "Graphite", "block": 9643744, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 3, "earning": 6, "l1": 4e-05, "l1_naive": 0.09611}
+{"netuid": 44, "name": "Score", "block": 9643743, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 2, "earning": 1, "l1": 0.0, "l1_naive": 0.0}

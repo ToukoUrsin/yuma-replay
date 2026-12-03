@@ -18,6 +18,15 @@ def _pct(x: float) -> str:
     return f"{x*100:.1f}%" if x < 0.1 else f"{x*100:.0f}%"
 
 
+def _w(x: float) -> str:
+    """A weight as a share of one validator's weight row."""
+    if x <= 0:
+        return "0%"
+    if x < 0.0001:
+        return "<0.01%"
+    return f"{x*100:.2f}%" if x < 0.01 else f"{x*100:.1f}%"
+
+
 def subnet_summary(x: EpochInputs) -> dict:
     r = run_epoch(x)
     I = r.incentive
@@ -78,11 +87,11 @@ def explain_uid(x: EpochInputs, uid: int) -> dict:
             reasons.append(f"None of the {len(vals)} active validators gave this UID any weight.")
         else:
             reasons.append(f"Validators holding {_pct(backing)} of stake gave it weight, but consensus needs {_pct(x.kappa)}: "
-                           f"the stake-weighted consensus for this UID is {C[uid]:.4f}, so every weight above it was clipped to that and it earned nothing.")
+                           f"the stake-weighted consensus for this UID is {_w(float(C[uid]))}, so every weight above it was clipped to that and it earned nothing.")
     else:
         clipped_frac = 1 - kept / raw if raw > EPS else 0.0
         reasons.append(f"It earned {_pct(float(I[uid]))} of this subnet's miner incentive (rank {rank_pos} of {earning} earning UIDs). "
-                       f"Validators holding {_pct(backing)} of stake scored it; {_pct(clipped_frac)} of the weight they gave was clipped at the consensus line {C[uid]:.4f}.")
+                       f"Validators holding {_pct(backing)} of stake scored it; {_pct(clipped_frac)} of the weight they gave was clipped at the consensus line ({_w(float(C[uid]))} of a validator's weights).")
     if owner_share > 0.05 and uid != owner:
         reasons.append(f"Context: the owner's UID {owner} took {_pct(owner_share)} of this epoch's incentive, which leaves {_pct(1-owner_share)} for everyone else.")
 

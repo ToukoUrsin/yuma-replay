@@ -56,6 +56,7 @@ def main():
             "one_uid_subnets": sum(1 for r in ym if r["earning"] == 1),
             "block_min": min(blocks) if blocks else 0, "block_max": max(blocks) if blocks else 0,
             "mismatched": [r["netuid"] for r in ym if r["l1"] > THRESH],
+            "max_l1": round(max(r["l1"] for r in ym), 4) if ym else None,
         },
         "example": example or {"netuid": ok[0]["netuid"], "uid": 0},
     }

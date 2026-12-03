@@ -1,0 +1,22 @@
+{"netuid": 45, "name": "AlphaRidge.ai", "block": 9643742, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 9, "earning": 191, "l1": 0.00172, "l1_naive": 0.00178}
+{"netuid": 46, "name": "Instant", "block": 9643741, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 9, "earning": 1, "l1": 0.0, "l1_naive": 0.00642}
+{"netuid": 47, "name": "Optia", "block": 9643873, "n": 217, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 2, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 48, "name": "Quantum Compute", "block": 9643739, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 11, "earning": 7, "l1": 2e-05, "l1_naive": 0.00508}
+{"netuid": 49, "name": "Nepher Robotics", "block": 9643738, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 11, "earning": 4, "l1": 4e-05, "l1_naive": 0.17451}
+{"netuid": 50, "name": "Synth", "block": 9643737, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 6, "earning": 95, "l1": 0.00102, "l1_naive": 0.00102}
+{"netuid": 51, "name": "lium.io", "block": 9643736, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 9, "earning": 69, "l1": 0.00139, "l1_naive": 0.00909}
+{"netuid": 52, "name": "Dojo", "block": 9643735, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 10, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 53, "name": "engy", "block": 9643734, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 14, "earning": 8, "l1": 6e-05, "l1_naive": 6e-05}
+{"netuid": 54, "name": "Yanez", "block": 9643733, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 7, "earning": 78, "l1": 0.00142, "l1_naive": 0.00229}
+{"netuid": 55, "name": "NIOME", "block": 9643732, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 6, "earning": 1, "l1": 0.0, "l1_naive": 0.00591}
+{"netuid": 56, "name": "Gradients", "block": 9643731, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 13, "earning": 9, "l1": 4e-05, "l1_naive": 4e-05}
+{"netuid": 57, "name": "Roa", "block": 9643862, "n": 10, "consensus": 1, "yuma": 3, "commit_reveal": false, "weights_at": "epoch", "validators": 0, "earning": 1, "l1": 1.0, "l1_naive": 1.0}
+{"netuid": 58, "name": "Attune", "block": 9643879, "n": 532, "consensus": 1, "yuma": 3, "commit_reveal": false, "weights_at": "epoch", "validators": 1, "earning": 56, "l1": 0.00032, "l1_naive": 0.00032}
+{"netuid": 59, "name": "agent-arena", "block": 9643952, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 5, "earning": 1, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 60, "name": "Bitsec.ai", "block": 9643727, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 11, "earning": 3, "l1": 2e-05, "l1_naive": 2e-05}
+{"netuid": 61, "name": "RedTeam", "block": 9643726, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 10, "earning": 18, "l1": 9e-05, "l1_naive": 9e-05}
+{"netuid": 62, "name": "Ridges", "block": 9643725, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 14, "earning": 52, "l1": 0.00037, "l1_naive": 0.00037}
+{"netuid": 63, "name": "Enigma", "block": 9643724, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 7, "earning": 11, "l1": 0.0, "l1_naive": 0.00285}
+{"netuid": 64, "name": "Chutes", "block": 9643723, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 14, "earning": 16, "l1": 0.0001, "l1_naive": 0.00032}
+{"netuid": 65, "name": "True Performance Network", "block": 9643722, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 16, "earning": 2, "l1": 0.0, "l1_naive": 0.0}
+{"netuid": 66, "name": "conjectures", "block": 9643721, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": false, "weights_at": "epoch", "validators": 10, "earning": 1, "l1": 0.0, "l1_naive": 0.0}

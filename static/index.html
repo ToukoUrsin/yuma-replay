@@ -46,7 +46,7 @@
 
   <section class="method">
     <h2>How it works</h2>
-    <p>For the chosen subnet we read, through the Bittensor SDK, the chain state one block before its last epoch: every validator's weights, stake, permit and last update, the miners' registration blocks, kappa and the owner's UID. Then we run Yuma's incentive step ourselves: inactive validators drop out, weights to UIDs registered after a validator last set weights are dropped, each miner's consensus weight is the level that validators holding kappa of the stake reach, weights above it are clipped, and incentive is the stake-weighted sum of what is left. Because the result matches what the chain stored, every number on this page can be checked.</p>
+    <p>For the chosen subnet we read, through the Bittensor SDK, the chain state one block before its last epoch (stake, validator permits, last updates, registration blocks, kappa, the owner's UID) and the weights as they stood in the epoch block, after commit-reveal. Then we run Yuma's incentive step ourselves: inactive validators drop out, self-weights are dropped except the owner's, weights to UIDs registered after a validator last set weights are dropped, each miner's consensus weight is the level that validators holding kappa of the stake reach, weights above it are clipped, and incentive is the stake-weighted sum of what is left. Because the result matches what the chain stored, every number on this page can be checked.</p>
     <pre><code>pip install "git+https://github.com/ToukoUrsin/yuma-replay"
 yumareplay explain 18 200
 yumareplay check 18 5 19</code></pre>

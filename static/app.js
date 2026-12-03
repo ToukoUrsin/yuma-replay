@@ -2,6 +2,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pct = (x, d) => { x = +x || 0; if (x <= 0) return "0%"; if (x < 0.001) return "<0.1%"; return (x * 100).toFixed(d ?? (x < 0.1 ? 1 : 0)) + "%"; };
+const fw = x => { x = +x || 0; if (x <= 0) return "0"; if (x < 0.0001) return "<0.01%"; return (x * 100).toFixed(x < 0.01 ? 2 : 1) + "%"; };
 const short = h => h ? h.slice(0, 6) + "…" + h.slice(-4) : "";
 let NUM = null, ctrl = null, current = null, wiTimer = null;
 
@@ -24,7 +25,7 @@ async function boot() {
   const sel = $("#netuid");
   sel.innerHTML = subs.map(s => `<option value="${s.netuid}">SN${s.netuid}${s.name ? " · " + esc(s.name) : ""}</option>`).join("");
   const n = num.network;
-  $("#proof").innerHTML = `Replay matches the chain's stored incentive on <b>${n.matched} of ${n.checked}</b> Yuma subnets (L1 ≤ ${n.threshold}); the usual stake-weighted average matches <b>${n.naive_matched}</b>. Finney blocks ${n.block_min.toLocaleString("en")}–${n.block_max.toLocaleString("en")}. <a href="https://github.com/ToukoUrsin/yuma-replay/blob/main/data/verify.jsonl">Per-subnet results</a>`;
+  $("#proof").innerHTML = `Replay matches the chain's stored incentive on <b>${n.matched} of ${n.checked}</b> Yuma subnets (L1 ≤ ${n.threshold}; the rest within ${n.max_l1}); the usual stake-weighted average matches <b>${n.naive_matched}</b>. Finney blocks ${n.block_min.toLocaleString("en")}–${n.block_max.toLocaleString("en")}. <a href="https://github.com/ToukoUrsin/yuma-replay/blob/main/data/verify.jsonl">Per-subnet results</a>`;
   const u = readURL();
   const start = u.netuid ? u : num.example;
   sel.value = String(start.netuid);
@@ -78,8 +79,8 @@ function chart(d) {
     const w = v.stake_share * iw;
     const yt = y(v.weight), yc = y(Math.min(v.weight, d.consensus));
     if (v.weight > 0) {
-      bars += `<rect x="${x.toFixed(1)}" y="${yc.toFixed(1)}" width="${Math.max(w - 1, .6).toFixed(1)}" height="${(T + ih - yc).toFixed(1)}" fill="var(--ink)"><title>Validator ${v.uid}: ${pct(v.stake_share)} of stake, weight ${v.weight.toFixed(4)}, kept ${v.clipped.toFixed(4)}</title></rect>`;
-      if (v.weight > d.consensus + 1e-12) bars += `<rect x="${x.toFixed(1)}" y="${yt.toFixed(1)}" width="${Math.max(w - 1, .6).toFixed(1)}" height="${(yc - yt).toFixed(1)}" fill="var(--cut)" opacity=".75"><title>Validator ${v.uid}: ${(v.weight - v.clipped).toFixed(4)} clipped</title></rect>`;
+      bars += `<rect x="${x.toFixed(1)}" y="${yc.toFixed(1)}" width="${Math.max(w - 1, .6).toFixed(1)}" height="${(T + ih - yc).toFixed(1)}" fill="var(--ink)"><title>Validator ${v.uid}: ${pct(v.stake_share)} of stake, gave ${fw(v.weight)} of its weights, kept ${fw(v.clipped)}</title></rect>`;
+      if (v.weight > d.consensus + 1e-12) bars += `<rect x="${x.toFixed(1)}" y="${yt.toFixed(1)}" width="${Math.max(w - 1, .6).toFixed(1)}" height="${(yc - yt).toFixed(1)}" fill="var(--cut)" opacity=".75"><title>Validator ${v.uid}: ${fw(v.weight - v.clipped)} clipped</title></rect>`;
     }
     cum += v.stake_share;
     if (kx === null && cum >= d.kappa - 1e-12) kx = x + w;
@@ -87,14 +88,14 @@ function chart(d) {
   }
   const yC = y(d.consensus);
   const ticks = [0, .25, .5, .75, 1].map(f => `<text x="${L + f * iw}" y="${H - 10}" text-anchor="middle">${f * 100}%</text>`).join("");
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight each validator gave UID ${d.uid}, width by stake, with the consensus line at ${d.consensus.toFixed(4)}">
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight each validator gave UID ${d.uid}, width by stake, with the consensus line at ${fw(d.consensus)}">
     <g font-family="Barlow, sans-serif" font-size="12" fill="#6b6e76">${ticks}
-      <text x="${L - 8}" y="${T + 8}" text-anchor="end">${maxW.toFixed(3)}</text><text x="${L - 8}" y="${T + ih}" text-anchor="end">0</text></g>
+      <text x="${L - 8}" y="${T + 8}" text-anchor="end">${fw(maxW)}</text><text x="${L - 8}" y="${T + ih}" text-anchor="end">0</text></g>
     <line x1="${L}" x2="${L + iw}" y1="${T + ih}" y2="${T + ih}" stroke="#16181d"/>
     ${bars}
     ${kx !== null ? `<line x1="${kx}" x2="${kx}" y1="${T}" y2="${T + ih}" stroke="#6b6e76" stroke-dasharray="3 3"/><text x="${kx + 4}" y="${T + 10}" font-family="Barlow, sans-serif" font-size="12" fill="#6b6e76">kappa ${pct(d.kappa)}</text>` : ""}
     <line x1="${L}" x2="${L + iw}" y1="${yC}" y2="${yC}" stroke="var(--you)" stroke-width="2"/>
-    <text x="${L + iw}" y="${yC - 6}" text-anchor="end" font-family="Barlow, sans-serif" font-size="12.5" font-weight="600" fill="var(--you)">consensus ${d.consensus.toFixed(4)}</text>
+    <text x="${L + iw}" y="${yC - 6}" text-anchor="end" font-family="Barlow, sans-serif" font-size="12.5" font-weight="600" fill="var(--you)">consensus ${fw(d.consensus)}</text>
   </svg>`;
 }
 
@@ -105,8 +106,8 @@ function render(d) {
       <td class="num"><span class="zone ${zone(v)}"></span>${v.uid}</td>
       <td class="num">${pct(v.stake_share)}</td>
       <td><div class="bar" title="${pct(v.stake_share)} of active stake"><i style="width:${(v.stake_share * 100).toFixed(1)}%"></i></div></td>
-      <td class="num">${v.weight.toFixed(4)}${v.outdated ? '<span class="tag-out">outdated</span>' : ""}</td>
-      <td class="num">${v.clipped.toFixed(4)}</td></tr>`).join("");
+      <td class="num">${fw(v.weight)}${v.outdated ? '<span class="tag-out">outdated</span>' : ""}</td>
+      <td class="num">${fw(v.clipped)}</td></tr>`).join("");
   const opts = d.validators.filter(v => v.uid !== d.uid).map(v => `<option value="${v.uid}" ${v.uid === d.lever_validator ? "selected" : ""}>Validator ${v.uid} (${pct(v.stake_share)} stake)</option>`).join("");
   const any = d.validators.some(v => v.weight > 0);
   const chainLine = d.chain_incentive == null ? "" : ` The chain itself stored ${pct(d.chain_incentive, d.chain_incentive < 0.01 ? 2 : 1)}.`;
@@ -117,7 +118,7 @@ function render(d) {
       <ul class="reasons">${d.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
       <div class="figure">
         <h3>Where consensus cut</h3>
-        <p>Each bar is one validator: width is its share of stake, height is the weight it gave UID ${d.uid}. Weight above the blue line is clipped.</p>
+        <p>Each bar is one validator: width is its share of stake, height is the share of its weights it gave UID ${d.uid}. Anything above the blue consensus line is clipped.</p>
         ${any ? chart(d) : '<p class="empty">No validator gave this UID any weight, so there is nothing to clip.</p>'}
         ${any ? '<div class="legend"><span><i style="background:var(--ink)"></i>kept</span><span><i style="background:var(--cut);opacity:.75"></i>clipped</span><span><i style="background:var(--you)"></i>consensus line</span></div>' : ""}
       </div>
@@ -131,7 +132,7 @@ function render(d) {
     <aside class="panel">
       <h3>Who scored UID ${d.uid}</h3>
       <p class="card-note" style="margin:0 0 10px">${d.validators.length} validators with active stake. Dot: <span class="zone z-earn"></span>kept all <span class="zone z-cut"></span>clipped <span class="zone z-none"></span>gave nothing.</p>
-      <table class="table"><thead><tr><th class="num">Validator</th><th class="num">Stake</th><th class="hide-s"></th><th class="num">Weight</th><th class="num">Kept</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="table"><thead><tr><th class="num">Validator</th><th class="num">Stake</th><th class="hide-s"></th><th class="num">Gave</th><th class="num">Kept</th></tr></thead><tbody>${rows}</tbody></table>
     </aside>`;
   // the hidden-on-small bar column
   document.querySelectorAll("#result tbody tr").forEach(tr => tr.children[2].classList.add("hide-s"));
