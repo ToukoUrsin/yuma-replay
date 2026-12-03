@@ -1,0 +1,13 @@
+# Example GitHub Actions job: copy to .github/workflows/ in a subnet repo, or use as is in a fork of this one.
+name: yuma-replay
+on: [push, pull_request]
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[test,web]"
+      - run: scripts/ci.sh

@@ -29,7 +29,7 @@ python scripts/verify_network.py             # or a list of netuids; writes data
 python scripts/make_numbers.py
 ```
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the tests, recomputes every number and fails if `data/verify.jsonl` changes, then replays recorded epochs with `yumareplay check`.
+[scripts/ci.sh](scripts/ci.sh) is the CI check: it runs the tests, recomputes every number and fails if `data/verify.jsonl` changes, then replays recorded epochs with `yumareplay check`. [docs/ci-example.yml](docs/ci-example.yml) is a GitHub Actions job that runs it.
 
 ## Use it
 
@@ -59,7 +59,7 @@ print(explain.explain_uid(x, 200)["reasons"])
 print(explain.what_if(x, 200, validator=15, weight=0.2))
 ```
 
-`EpochInputs` is a plain dataclass that round-trips to JSON (`data/epochs/*.json` are examples). A subnet team can save epochs from its localnet or testnet and replay them in CI with `yumareplay --offline FILE check NETUID`, as this repo's own CI does, or use `what_if` to see how one validator's weights move a UID before changing a validator.
+`EpochInputs` is a plain dataclass that round-trips to JSON (`data/epochs/*.json` are examples). A subnet team can save epochs from its localnet or testnet and replay them in CI with `yumareplay --offline FILE check NETUID`, as [scripts/ci.sh](scripts/ci.sh) does, or use `what_if` to see how one validator's weights move a UID before changing a validator.
 
 HTTP API (the site uses it; OpenAPI docs at [/api/docs](https://hk-2026-bittensor-global.fly.dev/api/docs)): `/api/explain?netuid=18&uid=200` (add `&live=1` to re-read the chain), `/api/whatif?netuid=18&uid=106&validator=84&weight=0.37`, `/api/subnets`, `/api/numbers`.
 
