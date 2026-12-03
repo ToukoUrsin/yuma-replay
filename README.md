@@ -93,7 +93,7 @@ Read-only. No wallet, no keys, no signing. Inputs are validated (UID must be an 
 
 ## Who it is for and how it spreads
 
-- Miners, the largest group on the network: "why is my UID at zero?" is the most common question in subnet support channels, and today the answer means reading Subtensor's Rust. Yuma Replay answers it with a link (`?netuid=18&uid=106`) that can be pasted into that channel.
+- Miners: when a UID earns nothing, the reason sits in the weight matrix and in Subtensor's Rust epoch code. Yuma Replay answers it with a link (`?netuid=18&uid=106`) that can be pasted into a subnet's support channel.
 - Validators: see how much of their own weight consensus clipped (vtrust) and why.
 - Subnet owners: test an incentive or kappa change against a real epoch before shipping it, and point miners at a page that explains the mechanism instead of answering by hand.
 
