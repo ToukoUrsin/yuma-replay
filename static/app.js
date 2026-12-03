@@ -71,7 +71,7 @@ function verdict(d) {
 function chart(d) {
   // validators sorted by weight to this UID; bar width = stake share, height = weight; line = consensus
   const vs = d.validators.filter(v => v.stake_share > 0).slice().sort((a, b) => b.weight - a.weight);
-  const W = 640, H = 220, L = 44, B = 30, T = 12, R = 12, iw = W - L - R, ih = H - T - B;
+  const W = Math.round(Math.min(640, Math.max(300, ($("#result").clientWidth || 640) - 60))), H = 220, L = 44, B = 30, T = 12, R = 12, iw = W - L - R, ih = H - T - B;
   const maxW = Math.max(d.consensus, ...vs.map(v => v.weight), 1e-9) * 1.12;
   const y = w => T + ih - (w / maxW) * ih;
   let x = L, bars = "", kx = null, cum = 0;
@@ -118,7 +118,7 @@ function render(d) {
       <ul class="reasons">${d.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
       <div class="figure">
         <h3>Where consensus cut</h3>
-        <p>Each bar is one validator: width is its share of stake, height is the share of its weights it gave UID ${d.uid}. Anything above the blue consensus line is clipped.</p>
+        <p>Each bar is one validator, highest weight first: width is its share of stake, height is the share of its weights it gave UID ${d.uid}. Consensus is the bar height at the dashed kappa line, where the validators to its left hold kappa of the stake. Anything above the blue consensus line is clipped.</p>
         ${any ? chart(d) : '<p class="empty">No validator gave this UID any weight, so there is nothing to clip.</p>'}
         ${any ? '<div class="legend"><span><i style="background:var(--ink)"></i>kept</span><span><i style="background:var(--cut);opacity:.75"></i>clipped</span><span><i style="background:var(--you)"></i>consensus line</span></div>' : ""}
       </div>
