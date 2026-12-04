@@ -2,7 +2,7 @@
 
 Why does this UID earn what it earns? Yuma Replay recomputes a Bittensor subnet's epochs from chain state and shows which validators scored a UID, where consensus clipped it, what changed since the epochs before, and what one change would move it.
 
-**Live:** https://hk-2026-bittensor-global.fly.dev · **Demo video (85 s):** https://youtu.be/W1UwDB7zXZI
+**Live:** https://hk-2026-bittensor-global.fly.dev · **Demo video (116 s):** https://youtu.be/3wAugaoNb1o
 
 ![Yuma Replay](docs/screenshot.png)
 
