@@ -141,13 +141,13 @@ function render(d) {
       <p class="sub">SN${d.netuid}${s.name ? " · " + esc(s.name) : ""} · epoch at block ${d.block.toLocaleString("en")}, ${srcLine}.${chainLine} <button type="button" id="live" class="link">Replay the latest epoch</button></p>
       ${warn.map(w => `<p class="warn">${esc(w)}</p>`).join("")}
       <ul class="reasons">${d.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
-      ${histHTML(d)}
       <div class="figure"${d.is_validator ? " hidden" : ""}>
         <h3>Where consensus cut</h3>
         <p>Each bar is one validator, highest weight first: width is its share of stake, height is the share of its weights it gave UID ${d.uid}. Consensus is the bar height at the dashed kappa line, where the validators to its left hold kappa of the stake. Anything above the blue consensus line is clipped.</p>
         ${any ? '<div id="chartbox"></div>' : `<p class="empty">${d.is_validator ? "This UID is a validator; its own weights and what consensus kept of them are listed alongside." : "No validator gave this UID any weight, so there is nothing to clip."}</p>`}
         ${any ? `<div class="legend"><span><i style="background:var(--ink)"></i>kept</span><span><i style="background:var(--cut);opacity:.75"></i>clipped</span><span><i style="background:var(--you)"></i>consensus line (${fw(d.consensus)})</span></div>` : ""}
       </div>
+      ${histHTML(d)}
     </article>
     <aside class="panel">
       ${d.is_validator ? ownHTML(d) : ""}
