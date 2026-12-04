@@ -32,6 +32,19 @@ def test_summary_and_block_pin():
     assert c.get("/api/whatif", params={"netuid": 18, "uid": "106", "validator": 84}).status_code == 400
 
 
+def test_errors_are_plain_and_api_is_open():
+    r = c.get("/api/explain", params={"netuid": 18, "uid": "106", "block": 1})
+    assert r.status_code == 404 and "Block 1" in r.json()["detail"] and "Error" not in r.json()["detail"]
+    r = c.get("/api/summary", params={"netuid": 18}, headers={"Origin": "https://example.org"})
+    assert r.headers.get("access-control-allow-origin") == "*"
+
+
+def test_whatif_prices_validator_dividends():
+    s = c.get("/api/summary", params={"netuid": 18}).json()
+    w = c.get("/api/whatif", params={"netuid": 18, "uid": "106", "validator": 84, "weight": 0.37, "dividends_of": 84, "block": s["block"]}).json()
+    assert w["dividends"]["uid"] == 84 and w["dividends"]["before"] > 0.5 and w["dividends"]["after"] != w["dividends"]["before"]
+
+
 def test_whatif_rejects_non_validator():
     r = c.get("/api/whatif", params={"netuid": 18, "uid": "106", "validator": 200, "weight": 0.2})
     assert r.status_code == 400 and "not a validator" in r.json()["detail"]

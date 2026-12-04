@@ -159,6 +159,12 @@ def explain_uid(x: EpochInputs, uid: int, b: "bondmath.BondInputs | None" = None
                            "It starts earning once validators set weights again.")
         elif backing <= EPS:
             reasons.append(f"None of the {len(vals)} active validators gave this UID any weight this epoch.")
+            lu = [int(x.last_update[v]) for v in vals]
+            per = sorted(int((W[v] > EPS).sum()) for v in vals)
+            med = per[len(per) // 2]
+            reasons.append(f"All of them set weights after it registered (block {reg:,}), the latest {x.block - max(lu):,} blocks before this epoch, "
+                           f"so they had it in view and scored it zero. They put weight on {med} UID{'s' if med != 1 else ''} each (median) of {x.n}; "
+                           "what decides that set is the subnet's own validator code, which Yuma does not see.")
         else:
             reasons.append(f"Validators holding {_pct(backing)} of stake gave it weight, but consensus needs {_pct(x.kappa)}: "
                            f"the stake-weighted consensus for this UID is {_w(float(C[uid]))}, so every weight above it was clipped to that and it earned nothing.")
@@ -247,7 +253,8 @@ def history(epochs: list[EpochInputs], uid: int) -> dict:
 
 
 def what_if(x: EpochInputs, uid: int, *, validator: int | None = None, weight: float | None = None,
-            kappa: float | None = None, drop_validator: int | None = None, b: "bondmath.BondInputs | None" = None) -> dict:
+            kappa: float | None = None, drop_validator: int | None = None, b: "bondmath.BondInputs | None" = None,
+            dividends_of: int | None = None) -> dict:
     """Replay the same epoch with one change and return the UID's old and new incentive (as the chain would store it).
 
     validator+weight: that validator's weight to `uid` becomes `weight` of its row (the rest is rescaled).
@@ -284,7 +291,15 @@ def what_if(x: EpochInputs, uid: int, *, validator: int | None = None, weight: f
     new = to_u16(run_epoch(y).incentive)
     o = x.owner_uid
     e = earnings(x0, b, uid) if b is not None and b.block == x0.block else None
-    return {**what_if_alpha(e, float(base[uid] / U16), float(new[uid] / U16), mech), "mechanism": mech,
+    div = None
+    if e is not None and dividends_of is not None and len(b.mechanisms) == 1 and 0 <= dividends_of < x.n:
+        # the same change run through the bonds step: that validator's dividends this epoch (bonds carry it into later epochs)
+        d0 = bondmath.replay(x0, b).dividends_u16[dividends_of] / U16
+        d1 = bondmath.replay(y, b).dividends_u16[dividends_of] / U16
+        vpool = sum(b.chain_emission_rao) / RAO - e["miner_pool_alpha"]
+        div = {"uid": int(dividends_of), "before": float(d0), "after": float(d1),
+               "alpha_before": float(d0 * vpool), "alpha_after": float(d1 * vpool)}
+    return {**what_if_alpha(e, float(base[uid] / U16), float(new[uid] / U16), mech), "mechanism": mech, "dividends": div,
             "uid": uid, "before": float(base[uid] / U16), "after": float(new[uid] / U16),
             "changes": {k: v for k, v in (("validator", validator), ("weight", weight), ("kappa", kappa), ("drop", drop_validator)) if v is not None},
             "owner_before": float(base[o] / U16) if 0 <= o < x.n else 0.0,

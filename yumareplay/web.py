@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json, re
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -14,8 +16,19 @@ from .store import Store
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
 store = Store()
+
+
+def _version() -> str:
+    try:
+        return version("yumareplay")
+    except PackageNotFoundError:
+        return "dev"
+
+
 app = FastAPI(title="Yuma Replay", description="Replays a Bittensor subnet's Yuma epoch (incentive, bonds, dividends) and explains what one UID earned. Read-only.",
-              docs_url="/api/docs", openapi_url="/api/openapi.json")
+              docs_url="/api/docs", openapi_url="/api/openapi.json", version=_version())
+# read-only JSON: any site, notebook or bot may call it from a browser
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
 
 
 def _x(netuid: int, live: bool = False, block: int | None = None):
@@ -24,24 +37,31 @@ def _x(netuid: int, live: bool = False, block: int | None = None):
         if store.get(netuid) is None:
             raise HTTPException(404, f"Subnet {netuid} is not in this snapshot. Pick one from the list.")
         x, status = store.at(netuid, block)
+        cur = store.latest.get(netuid) or store.get(netuid)
         if x is None:
-            raise HTTPException(404, f"Could not load the epoch of subnet {netuid} at block {block} ({status}).")
-        cur = store.get(netuid)
+            if status.startswith("no epoch"):
+                raise HTTPException(404, f"Subnet {netuid} did not run an epoch at block {block:,}. Links from this site carry the block of an epoch; "
+                                         f"the newest one we hold is block {cur.block:,}.")
+            raise HTTPException(404, f"Block {block:,} cannot be replayed for subnet {netuid}: the public endpoint keeps full chain state only for recent "
+                                     f"blocks (and the block must already exist). The newest epoch we hold is block {cur.block:,}.")
         src = {"kind": "pinned", "read_at": x.meta.get("recorded_at"), "block": x.block, "latest_block": cur.block if cur else None}
         return x, src
+    if store.get(netuid) is None:
+        raise HTTPException(404, f"Subnet {netuid} is not in this snapshot. Pick one from the list.")
+    src = None
     if live:
         x, status = store.refresh(netuid)
+        if x is not None:
+            src = {"kind": "live", "read_at": store.read_at(netuid)}
         if status == "same":
             note = f"The chain has not run a newer epoch of subnet {netuid} yet; this is still the epoch at block {x.block:,}."
         elif status == "recent":
             note = "This subnet was re-read from the chain under two minutes ago; showing that read."
         elif status != "live":
-            note = f"The chain did not answer ({status}); showing the last epoch we have."
-    else:
+            note = f"The chain did not answer ({status}); showing the recorded epoch."
+    if src is None:
         x = store.get(netuid)
-    if x is None:
-        raise HTTPException(404, f"Subnet {netuid} is not in this snapshot. Pick one from the list.")
-    src = store.source(netuid)
+        src = store.source(netuid)
     src["block"] = x.block
     if note:
         src["note"] = note
@@ -49,7 +69,7 @@ def _x(netuid: int, live: bool = False, block: int | None = None):
 
 
 def _hist(netuid: int, x):
-    return [h for h in store.history(netuid) if h.block <= x.block] if x.block != store.get(netuid).block else store.history(netuid)
+    return store.history(netuid, x.block)
 
 
 def _uid(x, who: str) -> int:
@@ -130,7 +150,7 @@ def api_history(netuid: int = Query(..., ge=0, le=4096), uid: str = Query(""), b
 @app.get("/api/whatif")
 def api_whatif(netuid: int = Query(..., ge=0, le=4096), uid: str = Query(""), validator: int | None = None,
                weight: float | None = Query(None, ge=0, le=1), kappa: float | None = Query(None, ge=0, le=1),
-               drop: int | None = None, block: int | None = Query(None, ge=0)):
+               drop: int | None = None, block: int | None = Query(None, ge=0), dividends_of: int | None = None):
     """Replay the same epoch with changes applied together: a validator's weight to the UID, kappa, one validator removed.
     Results come as the chain would store them, plus alpha per epoch and per day at this epoch's emission."""
     x, _ = _x(netuid, block=block)
@@ -139,7 +159,8 @@ def api_whatif(netuid: int = Query(..., ge=0, le=4096), uid: str = Query(""), va
     if (validator is None) != (weight is None):
         raise HTTPException(400, "Give validator and weight together.")
     try:
-        return explain.what_if(x, u, validator=validator, weight=weight, kappa=kappa, drop_validator=drop, b=store.bonds(netuid, x.block))
+        return explain.what_if(x, u, validator=validator, weight=weight, kappa=kappa, drop_validator=drop, b=store.bonds(netuid, x.block),
+                               dividends_of=dividends_of)
     except ValueError as e:
         raise HTTPException(400, str(e))
 

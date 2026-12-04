@@ -4,13 +4,14 @@
   yumareplay history NETUID UID       the same UID across recorded epochs (bundled data only)
   yumareplay whatif NETUID UID --validator V --weight 0.2 | --kappa 0.6 | --drop V
   yumareplay check NETUID [...]       replay vs what the chain stored (incentive, dividends, consensus);
-                                      exits 1 if any UID differs by more than --max-units (default 0)
+                                      exits 1 if any UID differs by more than --max-units (default 0),
+                                      2 if a subnet could not be read (after backing off on rate limits)
 
 Without --offline every command reads the chain (finney by default).
 """
 from __future__ import annotations
 
-import argparse, json, re, sys
+import argparse, json, re, sys, time
 from pathlib import Path
 
 from . import bonds, explain, yuma
@@ -66,6 +67,24 @@ def _inputs(netuid: int, network: str | None, offline: str | None):
     return x, b
 
 
+def _read_retry(st, netuid: int, waits=(10, 30, 60, 120)):
+    """One subnet's epoch and bonds from the chain, backing off when the public endpoint rate-limits us."""
+    from . import chain
+    err = None
+    for wait in (*waits, None):
+        try:
+            x = chain.fetch_epoch_inputs(st, netuid)
+            b = chain.fetch_bonds(st, netuid, x.block) if x is not None and explain.is_yuma(x) else None
+            return x, b, None
+        except Exception as e:
+            err = f"{type(e).__name__}: {e}"
+            if wait is None or "rate limit" not in str(e).lower():
+                break
+            print(f"SN{netuid}: rate-limited, retrying in {wait} s", file=sys.stderr)
+            time.sleep(wait)
+    return None, None, err
+
+
 def _uid(x, who: str) -> int:
     if who.lstrip("-").isdigit():
         u = int(who)
@@ -105,9 +124,19 @@ def main(argv=None):
     if a.cmd == "check":
         if a.offline and len(a.netuid) > 1:
             sys.exit("error: --offline replays one file, so check takes one netuid with it")
-        bad = 0
+        bad = unread = 0
+        st = None if a.offline else _connect(a.network)
         for n in a.netuid:
-            x, b = _inputs(n, a.network, a.offline)
+            if a.offline:
+                x, b = _inputs(n, a.network, a.offline)
+            else:
+                x, b, err = _read_retry(st, n)
+                if err:
+                    unread += 1
+                    print(f"SN{n}: not checked, the chain did not answer ({err})"); continue
+                if x is None:
+                    unread += 1
+                    print(f"SN{n}: not found on {a.network or 'finney'}; not checked"); continue
             if not explain.is_yuma(x):
                 print(f"SN{n}: runs the Null consensus, not Yuma; skipped"); continue
             r = yuma.run_epoch(x)
@@ -131,7 +160,9 @@ def main(argv=None):
             tail = "" if b is not None else " (no bond data: dividends not checked)"
             verdict = "PASS" if res["pass"] else f"FAIL (largest difference {worst} of 65535)"
             print(f"SN{n} epoch {x.block}: UIDs bit-exact with the chain: {', '.join(parts)}{tail} - {verdict}")
-        sys.exit(1 if bad else 0)   # non-zero exit lets CI fail on any mismatch
+        if len(a.netuid) > 1 and not a.json:
+            print(f"{len(a.netuid) - bad - unread} passed, {bad} failed, {unread} not checked")
+        sys.exit(1 if bad else 2 if unread else 0)   # non-zero exit lets CI fail on any mismatch
 
     if a.cmd == "history":
         from .store import Store

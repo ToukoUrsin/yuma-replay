@@ -24,6 +24,7 @@ class Store:
         self._st = None
         self._hist: dict[int, list[EpochInputs]] = {}
         self.live: dict[int, dict[int, EpochInputs]] = {}      # netuid -> block -> epoch read live
+        self.latest: dict[int, EpochInputs] = {}               # netuid -> newest epoch read live (never the default view)
         self._bonds: dict[tuple[int, int], BondInputs | None] = {}
         self._load()
 
@@ -42,6 +43,8 @@ class Store:
         return sorted(self.cache)
 
     def get(self, netuid: int) -> EpochInputs | None:
+        """The bundled epoch: what every visitor sees by default, so shared links and the docs stay stable.
+        Epochs read live are reached through refresh() and block-pinned links."""
         return self.cache.get(netuid)
 
     def bonds(self, netuid: int, block: int) -> BondInputs | None:
@@ -64,6 +67,9 @@ class Store:
         x = self.cache.get(netuid)
         if x is not None and x.block == block:
             return x, "ok"
+        s = self._snapshot.get(netuid)
+        if s is not None and s.block == block:
+            return s, "ok"
         if block in self.live.get(netuid, {}):
             return self.live[netuid][block], "ok"
         for h in self.history(netuid):
@@ -79,7 +85,12 @@ class Store:
             return None, f"chain error: {type(e).__name__}"
         if y is None or y.block != block:
             return None, f"no epoch of subnet {netuid} ran at block {block}"
-        self._remember(y)
+        b = None
+        try:
+            b = chain.fetch_bonds(self._st, netuid, block)
+        except Exception:
+            b = None
+        self._remember(y, b)
         return y, "ok"
 
     def _remember(self, x: EpochInputs, b: BondInputs | None = None):
@@ -90,7 +101,7 @@ class Store:
         if b is not None:
             self._bonds[(x.netuid, x.block)] = b
 
-    def history(self, netuid: int) -> list[EpochInputs]:
+    def history(self, netuid: int, upto: int | None = None) -> list[EpochInputs]:
         """Recorded past epochs, the snapshot and any epochs read live since, oldest first; the last one is the current epoch."""
         if netuid not in self._hist:
             f = self.data_dir.parent / "history" / f"{netuid}.json.gz"
@@ -102,25 +113,28 @@ class Store:
         if cur is None:
             return []
         seen = {}
-        for x in self._hist[netuid] + list(self.live.get(netuid, {}).values()) + [self._snapshot.get(netuid, cur)]:
-            if x.block < cur.block:
+        top = cur.block if upto is None else upto
+        for x in self._hist[netuid] + [cur] + list(self.live.get(netuid, {}).values()):
+            if x.block <= top:
                 seen[x.block] = x
-        return [seen[k] for k in sorted(seen)] + [cur]
+        return [seen[k] for k in sorted(seen)]
 
     def source(self, netuid: int) -> dict:
         """Where the cached epoch for a subnet came from: the bundled recording or a live read (and when)."""
         x = self.cache.get(netuid)
-        if netuid in self.fetched_at:
-            return {"kind": "live", "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.fetched_at[netuid]))}
         return {"kind": "snapshot", "read_at": (x.meta.get("recorded_at") if x else None)}
+
+    def read_at(self, netuid: int) -> str | None:
+        t = self.fetched_at.get(netuid)
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t)) if t else None
 
     def refresh(self, netuid: int) -> tuple[EpochInputs | None, str]:
         """Fetch the latest epoch from the chain; at most once per min_refresh_s per subnet."""
         lock = self.locks.setdefault(netuid, threading.Lock())
         with lock:
             last = self.fetched_at.get(netuid, 0)
-            if time.time() - last < self.min_refresh_s and netuid in self.cache:
-                return self.cache[netuid], "recent"
+            if time.time() - last < self.min_refresh_s and netuid in self.latest:
+                return self.latest[netuid], "recent"
             from . import chain  # imported lazily: keeps cold start fast
             if self._st is None:
                 self._st = chain.connect()
@@ -128,16 +142,17 @@ class Store:
                 x = chain.fetch_epoch_inputs(self._st, netuid)
             except Exception as e:
                 self._st = None
-                return self.cache.get(netuid), f"chain error: {type(e).__name__}"
-            self.fetched_at[netuid] = time.time()
+                return None, f"chain error: {type(e).__name__}"
             if x is None:
-                return self.cache.get(netuid), "subnet not found"
-            same = netuid in self.cache and self.cache[netuid].block == x.block
+                return None, "subnet not found"
+            self.fetched_at[netuid] = time.time()
+            prev = self.latest.get(netuid, self.cache.get(netuid))
+            same = prev is not None and prev.block == x.block
             b = None
             try:
                 b = chain.fetch_bonds(self._st, netuid, x.block)
             except Exception:
                 b = None
             self._remember(x, b)
-            self.cache[netuid] = x
+            self.latest[netuid] = x
             return x, "same" if same else "live"

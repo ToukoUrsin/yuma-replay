@@ -125,6 +125,7 @@ pre{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;paddi
   .standings th:nth-child(1){width:40px}.standings th:nth-child(2){width:64px}.standings th:nth-child(3){width:auto}.standings th:nth-child(5){width:72px}
   .hide-s{display:none}
   input[type=range]{width:100%}
+  button.chip,button.uidlink,button.link{flex:0 0 auto}
 }
 
 /* history strip: one column per recorded epoch, oldest first */

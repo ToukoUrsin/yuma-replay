@@ -45,7 +45,14 @@ async function boot() {
   sel.value = String(start.netuid);
   $("#uid").value = start.uid ?? "";
   if (u.netuid && !u.uid && missing == null) await pick(); else await run(false, false, missing == null ? u.block : null);
-  if (missing != null) setErr(`Subnet ${String(missing).slice(0, 8)} is not replayed here (not in the snapshot, or it runs the Null consensus). Showing the example instead.`);
+  if (missing != null) {
+    let why = `"${String(missing).slice(0, 12)}" is not a subnet number.`;
+    if (/^\d+$/.test(String(missing))) {
+      why = `Subnet ${missing} is not replayed here.`;
+      try { await j(`/api/explain?netuid=${missing}&uid=0`); } catch (e) { why = e.message.split(". ")[0].replace(/\.?$/, "."); }
+    }
+    setErr(`${why} Showing the example instead.`);
+  }
 }
 
 function bondsChecked(bd, fmt) {
@@ -73,6 +80,8 @@ async function pick() {
       ${vals ? `<h3>Validators</h3><div class="chips">${vals}</div>` : ""}
       ${zero ? `<h3>Earned nothing</h3><div class="chips">${zero}</div>` : ""}</div>`;
     $("#result").querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => { $("#uid").value = b.dataset.uid; run(true); }));
+    const y = $("#result").getBoundingClientRect().top;
+    if (y < 0 || y > innerHeight - 120) $("#q").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) {
     $("#result").innerHTML = `<div class="panel empty err" style="grid-column:1/-1">${esc(e.message)}</div>`;
   }
@@ -109,8 +118,12 @@ async function run(push = true, live = false, block = null) {
     if (location.search !== url) (push ? history.pushState : history.replaceState).call(history, {}, "", url);
   } catch (e) {
     if (e.name === "AbortError") return;
+    current = null;
     $("#result").innerHTML = `<div class="panel empty err" style="grid-column:1/-1">${esc(e.message)}</div>`;
     $("#standings").hidden = true;
+    // the link must show what is on screen: this query and its error, not the previous result
+    const url = `?netuid=${netuid}&uid=${encodeURIComponent(uid)}${block ? "&block=" + block : ""}`;
+    if (location.search !== url) (push ? history.pushState : history.replaceState).call(history, {}, "", url);
   } finally {
     go.disabled = false; go.textContent = "Explain"; $("#result").classList.remove("busy");
     const lb2 = $("#live"); if (lb2) lb2.disabled = false;
@@ -157,7 +170,7 @@ function chart(d, width) {
 
 function render(d) {
   const s = d.summary;
-  const zone = v => v.weight <= 0 ? "z-none" : v.clipped < v.weight - 1e-12 ? "z-cut" : "z-earn";
+  const zone = v => v.weight <= 0 ? "z-none" : v.clipped < v.weight - 5e-4 ? "z-cut" : "z-earn";   // a clip below display precision reads as kept
   const rows = d.validators.map(v => `<tr class="${v.uid === d.uid ? "me" : ""}">
       <td class="vid"><span class="zone ${zone(v)}"></span>${v.uid}</td>
       <td class="num">${pct(v.stake_share)}</td>
@@ -262,7 +275,7 @@ async function whatIf() {
   const cur = d.validators.find(x => x.uid === +v), wChanged = Math.abs(w - (cur ? cur.weight : 0)) >= 0.005, kChanged = Math.abs(k - d.kappa) >= 0.005;
   const p = x => pct(x, x < 0.01 ? 2 : 1);
   if (!wChanged && !kChanged) { $("#wi-res").textContent = "That is this epoch as it ran. Move a slider to replay."; return; }
-  const q = (wChanged ? `&validator=${v}&weight=${w}` : "") + (kChanged ? `&kappa=${k}` : "");
+  const q = (wChanged ? `&validator=${v}&weight=${w}` : "") + (kChanged ? `&kappa=${k}` : "") + `&dividends_of=${v}`;
   try {
     const r = await j(`/api/whatif?netuid=${d.netuid}&uid=${d.uid}&block=${d.block}${q}`);
     if (seq !== wiSeq || current !== d) return;   // a newer move or a new query already replaced this one
@@ -272,6 +285,10 @@ async function whatIf() {
     $("#wi-res").innerHTML = same
       ? `With ${what}, UID ${d.uid} would still get <b>${p(r.after)}</b>${r.after <= 1e-9 ? ": the stake backing it stays below kappa" : ""}.`
       : `With ${what}, UID ${d.uid} would get <b>${p(r.after)}</b> of miner incentive instead of ${p(r.before)}, everything else in this epoch unchanged.${a}`;
+    const dv = r.dividends;
+    if (dv && Math.abs(dv.after - dv.before) >= 1 / 65535)
+      $("#wi-res").innerHTML += ` Validator ${dv.uid}'s dividends: <b>${p(dv.after)}</b> instead of ${p(dv.before)} (${ALPHA(dv.alpha_after)} α instead of ${ALPHA(dv.alpha_before)} this epoch; its bonds carry the change into later epochs).`;
+    else if (dv) $("#wi-res").innerHTML += ` Validator ${dv.uid}'s dividends stay at ${p(dv.before)} this epoch.`;
   } catch (e) { if (seq === wiSeq) $("#wi-res").textContent = e.message; }
 }
 
