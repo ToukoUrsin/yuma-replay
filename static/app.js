@@ -295,9 +295,9 @@ async function whatIf() {
 function srcHTML(d) {
   const e = d.earnings; if (!e || !e.dividend_sources.length) return "";
   const rows = e.dividend_sources.map(t => `<tr><td class="num"><button type="button" class="uidlink" data-uid="${t.uid}">${t.uid}</button></td><td class="num">${pct(t.bond_share)}</td><td class="num">${pct(t.incentive, t.incentive < 0.01 ? 2 : 1)}</td><td class="num">${pct(t.part)}</td></tr>`).join("");
-  return `<h3>Where its dividends come from</h3>
+  return `<div id="divsrc"><h3>Where its dividends come from</h3>
     <p class="card-note" style="margin:0 0 10px">Its share of each miner's bonds (${e.yuma3 ? "Yuma3" : "original Yuma"}, bonds move ${pct(1 - e.bonds_moving_avg)} toward the weights each epoch${e.liquid_alpha ? ", liquid alpha on" : ""}) times what that miner earned.</p>
-    <table class="table own"><thead><tr><th class="num">Miner</th><th class="num">Bond share</th><th class="num">Earned</th><th class="num">Of its dividends</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <table class="table own"><thead><tr><th class="num">Miner</th><th class="num">Bond share</th><th class="num">Earned</th><th class="num">Of its dividends</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function renderStandings(d) {
