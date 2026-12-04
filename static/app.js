@@ -255,6 +255,7 @@ $("#q").addEventListener("submit", e => { e.preventDefault(); run(true); });
 $("#uid").addEventListener("input", () => setErr(""));
 $("#netuid").addEventListener("change", () => {
   clearResult(); setErr(""); $("#uid").value = "";
+  history.replaceState({}, "", `?netuid=${encodeURIComponent($("#netuid").value)}`);
   $("#result").innerHTML = `<div class="panel empty" style="grid-column:1/-1">Enter a UID or hotkey on SN${esc($("#netuid").value)} and press Explain.</div>`;
   $("#uid").focus();
 });
