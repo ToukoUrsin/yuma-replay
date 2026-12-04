@@ -4,7 +4,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const pct = (x, d) => { x = +x || 0; if (x <= 0) return "0%"; if (x < 0.001) return "<0.1%"; return (x * 100).toFixed(d ?? (x < 0.1 ? 1 : 0)) + "%"; };
 const fw = x => { x = +x || 0; if (x <= 0) return "0"; if (x < 0.0001) return "<0.01%"; return (x * 100).toFixed(x < 0.01 ? 2 : 1) + "%"; };
 const short = h => h ? h.slice(0, 6) + "…" + h.slice(-4) : "";
-let NUM = null, ctrl = null, current = null, wiTimer = null, wiSeq = 0, wkTimer = null, wkSeq = 0;
+let NUM = null, ctrl = null, current = null, wiTimer = null, wiSeq = 0;
+const ALPHA = x => { x = +x || 0; return x === 0 ? "0" : x >= 100 ? Math.round(x).toLocaleString("en") : x >= 1 ? x.toFixed(2) : x.toFixed(4); };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
 const when = iso => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC"; };
 
@@ -22,7 +23,8 @@ async function j(url, signal) {
 
 function readURL() {
   const p = new URLSearchParams(location.search);
-  return { netuid: p.get("netuid"), uid: p.get("uid") };
+  const b = p.get("block");
+  return { netuid: p.get("netuid"), uid: p.get("uid"), block: b && /^\d+$/.test(b) ? b : null };
 }
 
 async function boot() {
@@ -32,17 +34,48 @@ async function boot() {
   sel.innerHTML = subs.map(s => `<option value="${s.netuid}">SN${s.netuid}${s.name ? " · " + esc(s.name) : ""}</option>`).join("");
   const n = num.network;
   const h = num.history || {}, fmt = x => Number(x).toLocaleString("en");
-  $("#proof").innerHTML = `Checked against the chain: on <b>${n.exact} of ${n.checked}</b> Yuma subnets the replay equals, bit for bit, the incentive finney stored for every UID (${fmt(n.uids - n.uids_differ)} of ${fmt(n.uids)} UIDs). A plain stake-weighted average gets ${n.exact_naive} subnets. <a href="#checked">How we checked</a>`;
+  const bd = num.bonds || {};
+  $("#proof").innerHTML = `Checked against the chain: on <b>${n.exact} of ${n.checked}</b> Yuma subnets the replay equals, bit for bit, the incentive finney stored for every UID (${fmt(n.uids - n.uids_differ)} of ${fmt(n.uids)} UIDs)${bd.subnets ? `, and the validator dividends replayed from bonds equal it on <b>${bd.dividends_exact} of ${bd.subnets}</b>` : ""}. A plain stake-weighted average gets incentive right on ${n.exact_naive}. <a href="#checked">How we checked</a>`;
   const past = h.epochs ? ` The same check on ${fmt(h.epochs)} earlier epochs of ${plural(h.subnets, "subnet")}: ${fmt(h.exact)} bit-exact, ${fmt(h.differ)} of ${fmt(h.uids)} UID values differ.` : "";
   const notEx = (n.not_exact || []).map(r => `SN${r.netuid} (${plural(r.uids, "UID")}, at most ${r.max_units_off} of 65,535 off)`).join(", ");
-  $("#checked").innerHTML = `The chain stores each UID's incentive as a 16-bit integer, a share of 65,535. We store the replay the same way (rounded down) and compare the integers: equal for every UID on ${n.exact} of ${n.checked} subnets; the others are ${notEx}.${past} By the looser test of L1 distance ≤ ${n.threshold} between the two incentive vectors, all ${n.matched} match (largest ${n.max_l1}); a plain average passes ${n.naive_matched}. ${n.null_consensus} subnets use the Null consensus and are not replayed. Finney blocks ${n.block_min.toLocaleString("en")}–${n.block_max.toLocaleString("en")}${h.block_min ? `, past epochs from block ${fmt(h.block_min)}` : ""}. <a href="https://github.com/ToukoUrsin/yuma-replay/blob/main/data/verify.jsonl">Per-subnet results</a>`;
+  $("#checked").innerHTML = `The chain stores each UID's incentive as a 16-bit integer, a share of 65,535. We store the replay the same way (rounded down) and compare the integers: equal for every UID on ${n.exact} of ${n.checked} subnets; the others are ${notEx}.${past} ${bondsChecked(bd, fmt)} By the looser test of L1 distance ≤ ${n.threshold} between the two incentive vectors, all ${n.matched} match (largest ${n.max_l1}); a plain average passes ${n.naive_matched}. ${n.null_consensus} subnets use the Null consensus and are not replayed. Finney blocks ${n.block_min.toLocaleString("en")}–${n.block_max.toLocaleString("en")}${h.block_min ? `, past epochs from block ${fmt(h.block_min)}` : ""}. <a href="https://github.com/ToukoUrsin/yuma-replay/blob/main/data/verify.jsonl">Per-subnet results</a>`;
   const u = readURL();
   let start = u.netuid ? u : num.example, missing = null;
   if (!subs.some(s => String(s.netuid) === String(start.netuid))) { missing = start.netuid; start = num.example; }
   sel.value = String(start.netuid);
   $("#uid").value = start.uid ?? "";
-  await run(false);
+  if (u.netuid && !u.uid && missing == null) await pick(); else await run(false, false, missing == null ? u.block : null);
   if (missing != null) setErr(`Subnet ${String(missing).slice(0, 8)} is not replayed here (not in the snapshot, or it runs the Null consensus). Showing the example instead.`);
+}
+
+function bondsChecked(bd, fmt) {
+  if (!bd.subnets) return "";
+  const ne = (bd.dividends_not_exact || []).map(r => `SN${r.netuid} (${plural(r.uids, "UID")}, at most ${r.max_units_off} off)`).join(", ");
+  const zc = bd.zero_causes || {}, lab = { no_weight: "no validator gave them weight", clipped: "scored, but clipped to zero by consensus", outdated: "registered after their validators last set weights", no_validators: "no active validator on the subnet", other_mechanism: "on a subnet with several mechanisms" };
+  const zl = Object.entries(zc).map(([k, v]) => `${fmt(v)} ${lab[k] || k}`).join("; ");
+  return ` Validator dividends come from bonds, a moving average of each validator's weights. We read the bonds the chain held one block before each epoch and run the bonds step (original Yuma on ${bd.original} subnets, Yuma3 on ${bd.yuma3}, ${bd.liquid_alpha} of them with liquid alpha; ${bd.multi_mechanism.length} subnets run several mechanisms, folded the way the chain folds them): dividends equal the chain's for every UID on ${bd.dividends_exact} of ${bd.subnets} subnets, stored consensus on ${bd.consensus_exact}${ne ? `; the rest: ${ne}` : ""}. Of the ${fmt(bd.zero_paid)} miner UIDs the chain paid nothing at these epochs: ${zl}; ${fmt(bd.zero_immune)} of them were still in immunity.`;
+}
+
+async function pick() {
+  // a subnet with no UID yet: list who earns and who holds stake, each one click away
+  const netuid = $("#netuid").value;
+  clearResult(); setErr("");
+  try {
+    const s = await j(`/api/summary?netuid=${netuid}`);
+    const btn = (u, label) => `<button type="button" class="chip" data-uid="${u}">${label}</button>`;
+    const top = s.top.map(t => btn(t.uid, `UID ${t.uid} <small>${pct(t.incentive, t.incentive < 0.01 ? 2 : 1)}</small>`)).join("");
+    const vals = (s.validators_top || []).map(v => btn(v.uid, `UID ${v.uid} <small>${pct(v.stake)} stake</small>`)).join("");
+    const zero = (s.zero_sample || []).map(u => btn(u, `UID ${u}`)).join("");
+    $("#result").innerHTML = `<div class="panel pick" style="grid-column:1/-1">
+      <h2>SN${s.netuid}${s.name ? " · " + esc(s.name) : ""}: pick a UID</h2>
+      <p class="sub">Epoch at block ${s.block.toLocaleString("en")}: ${s.earning} of ${s.n} UIDs earned miner incentive, ${plural(s.validators, "validator")} with active stake. Or type a UID or hotkey above.</p>
+      <h3>Top earners</h3><div class="chips">${top || "<span class='card-note'>Nobody earned this epoch.</span>"}</div>
+      ${vals ? `<h3>Validators</h3><div class="chips">${vals}</div>` : ""}
+      ${zero ? `<h3>Earned nothing</h3><div class="chips">${zero}</div>` : ""}</div>`;
+    $("#result").querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => { $("#uid").value = b.dataset.uid; run(true); }));
+  } catch (e) {
+    $("#result").innerHTML = `<div class="panel empty err" style="grid-column:1/-1">${esc(e.message)}</div>`;
+  }
 }
 
 function setErr(msg) {
@@ -57,33 +90,36 @@ function clearResult() {
   $("#standings").hidden = true;
 }
 
-async function run(push = true, live = false) {
+async function run(push = true, live = false, block = null) {
   const netuid = $("#netuid").value, uid = $("#uid").value.trim();
   const bad = !uid ? "Enter a UID (a number like 42) or a hotkey (starts with 5)."
     : !/^\d+$/.test(uid) && !/^5[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(uid) ? "That is neither a UID (a whole number) nor an SS58 hotkey." : "";
-  if (bad) { setErr(bad); clearResult(); history.replaceState({}, "", `?netuid=${netuid}`); $("#uid").focus(); return; }
+  if (bad) { setErr(bad); $("#uid").focus(); return; }   // keep whatever result is on screen
   setErr("");
   if (ctrl) ctrl.abort();
   ctrl = new AbortController();
   const go = $("#go"); go.disabled = true; go.textContent = live ? "Reading chain…" : "Replaying…";
   const lb = $("#live"); if (lb) { lb.disabled = true; if (live) lb.textContent = "Reading the chain…"; }
   $("#result").classList.add("busy");
-  const url = `?netuid=${netuid}&uid=${encodeURIComponent(uid)}`;
-  if (push && location.search !== url) history.pushState({}, "", url);
   try {
-    const d = await j(`/api/explain?netuid=${netuid}&uid=${encodeURIComponent(uid)}${live ? "&live=1" : ""}`, ctrl.signal);
+    const d = await j(`/api/explain?netuid=${netuid}&uid=${encodeURIComponent(uid)}${live ? "&live=1" : block ? "&block=" + block : ""}`, ctrl.signal);
     current = d; render(d);
+    // every result gets a link pinned to its epoch block, so a shared link shows the same numbers later
+    const url = `?netuid=${netuid}&uid=${encodeURIComponent(uid)}&block=${d.block}`;
+    if (location.search !== url) (push ? history.pushState : history.replaceState).call(history, {}, "", url);
   } catch (e) {
     if (e.name === "AbortError") return;
     $("#result").innerHTML = `<div class="panel empty err" style="grid-column:1/-1">${esc(e.message)}</div>`;
     $("#standings").hidden = true;
   } finally {
     go.disabled = false; go.textContent = "Explain"; $("#result").classList.remove("busy");
+    const lb2 = $("#live"); if (lb2) lb2.disabled = false;
   }
 }
 
 function verdict(d) {
-  const u = `<span class="you">UID ${d.uid}</span>`, inc = d.chain_incentive ?? d.incentive;
+  const u = `<span class="you">UID ${d.uid}</span>`, inc = d.chain_incentive ?? d.incentive, e = d.earnings;
+  if (d.is_validator && e) return `${u} is a validator: it earned ${pct(e.chain_dividends, e.chain_dividends < 0.01 ? 2 : 1)} of SN${d.netuid}'s dividends.`;
   if (d.is_validator) return `${u} is a validator: it earns dividends, not miner incentive.`;
   if (inc <= 0) return `${u} earned nothing this epoch.`;
   return `${u} earned ${pct(inc, inc < 0.01 ? 2 : 1)} of SN${d.netuid}'s miner incentive.`;
@@ -130,15 +166,18 @@ function render(d) {
       <td class="num">${fw(v.clipped)}</td></tr>`).join("");
   const opts = d.validators.filter(v => v.uid !== d.uid).map(v => `<option value="${v.uid}" ${v.uid === d.lever_validator ? "selected" : ""}>Validator ${v.uid} (${pct(v.stake_share)} stake)</option>`).join("");
   const any = !d.is_validator && d.validators.some(v => v.weight > 0);
-  const chainLine = d.chain_incentive == null ? "" : ` The chain stored ${pct(d.chain_incentive, d.chain_incentive < 0.01 ? 2 : 1)}.`;
+  const chainLine = d.chain_incentive == null || d.is_validator ? "" : ` The chain stored ${pct(d.chain_incentive, d.chain_incentive < 0.01 ? 2 : 1)}.`;
   const off = d.chain_incentive != null && Math.abs(d.incentive - d.chain_incentive) > 0.0005;
   const src = d.source || {};
-  const srcLine = src.kind === "live" ? `read live from the chain ${when(src.read_at)}` : `recorded ${when(src.read_at) || "from the chain"}`;
+  const srcLine = src.kind === "live" ? `read live from the chain ${when(src.read_at)}` : src.kind === "pinned" ? `pinned by this link${src.latest_block && src.latest_block !== d.block ? ` (latest we hold: block ${src.latest_block.toLocaleString("en")})` : ""}` : `recorded ${when(src.read_at) || "from the chain"}`;
+  const e = d.earnings;
+  const money = e ? `<p class="money"><b>${ALPHA(e.emission_alpha)} α</b> emission at this epoch${e.emission_alpha > 0 ? `, about ${ALPHA(e.emission_alpha * e.epochs_per_day)} α a day at this rate` : ""}${d.is_validator ? ` · dividends ${e.dividends_exact ? "replayed bit-exact from bonds" : `replay ${Math.abs(Math.floor(e.dividends * 65535) - Math.round(e.chain_dividends * 65535))} of 65,535 off the chain's`}` : ""}</p>` : "";
   const warn = [src.note, off ? `For this UID the replay (${pct(d.incentive, 2)}) differs from what the chain stored (${pct(d.chain_incentive, 2)}). Trust the chain's number; the reasons below describe the replay.` : ""].filter(Boolean);
   $("#result").innerHTML = `
     <article class="panel">
       <h1 class="verdict">${verdict(d)}</h1>
       <p class="sub">SN${d.netuid}${s.name ? " · " + esc(s.name) : ""} · epoch at block ${d.block.toLocaleString("en")}, ${srcLine}.${chainLine} <button type="button" id="live" class="link">Replay the latest epoch</button></p>
+      ${money}
       ${warn.map(w => `<p class="warn">${esc(w)}</p>`).join("")}
       <ul class="reasons">${d.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
       <div class="figure"${d.is_validator ? " hidden" : ""}>
@@ -147,55 +186,48 @@ function render(d) {
         ${any ? '<div id="chartbox"></div>' : `<p class="empty">${d.is_validator ? "This UID is a validator; its own weights and what consensus kept of them are listed alongside." : "No validator gave this UID any weight, so there is nothing to clip."}</p>`}
         ${any ? `<div class="legend"><span><i style="background:var(--ink)"></i>kept</span><span><i style="background:var(--cut);opacity:.75"></i>clipped</span><span><i style="background:var(--you)"></i>consensus line (${fw(d.consensus)})</span></div>` : ""}
       </div>
-      ${histHTML(d)}
+      ${d.mechanism ? "" : histHTML(d)}
     </article>
     <aside class="panel">
-      ${d.is_validator ? ownHTML(d) : ""}
+      ${d.is_validator ? ownHTML(d) + srcHTML(d) : `
       <h3>Who scored UID ${d.uid}</h3>
       <p class="card-note" style="margin:0 0 10px">${plural(d.validators.length, "validator")} with active stake. <span class="key"><span class="zone z-earn"></span>kept all</span> <span class="key"><span class="zone z-cut"></span>clipped</span> <span class="key"><span class="zone z-none"></span>gave nothing</span></p>
-      <table class="table"><thead><tr><th>Validator</th><th class="num">Stake</th><th class="hide-s"></th><th class="num">Gave</th><th class="num">Kept</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="table"><thead><tr><th>Validator</th><th class="num">Stake</th><th class="hide-s"></th><th class="num">Gave</th><th class="num">Kept</th></tr></thead><tbody>${rows}</tbody></table>`}
       ${d.is_validator || !opts ? "" : `<div class="whatif">
-        <h3>What if one validator changed its mind?</h3>
+        <h3>What if?</h3>
+        <p class="card-note">Replay this epoch with your changes; both apply together.</p>
         <select id="wi-v" aria-label="Validator">${opts}</select>
         <div class="row"><label for="wi-w">gives it</label><input id="wi-w" type="range" min="0" max="1" step="0.01" value="0">
           <span id="wi-wv" class="wi-out"></span></div>
-        <p class="card-note" id="wi-res">Move the slider to replay this epoch with that one change.</p>
         <div class="row"><label for="wi-k">kappa</label><input id="wi-k" type="range" min="0.05" max="0.95" step="0.01" value="${d.kappa}">
           <span id="wi-kv" class="wi-out"></span></div>
-        <p class="card-note" id="wi-kres">Kappa is the stake share that must agree before a weight counts. This subnet uses ${pct(d.kappa)}.</p></div>`}
+        <p class="card-note wi-res" id="wi-res"></p>
+        <button type="button" id="wi-reset" class="link">Reset to this epoch</button></div>`}
     </aside>`;
   // the hidden-on-small bar column
   document.querySelectorAll("#result table:not(.own) tbody tr").forEach(tr => tr.children[2].classList.add("hide-s"));
   const cb = $("#chartbox"); if (cb) cb.innerHTML = chart(d, cb.clientWidth);
   renderStandings(d);
-  $("#live").addEventListener("click", () => run(false, true));
-  const wv = $("#wi-v"), ww = $("#wi-w");
-  if (wv && ww) {
-    const show = w => { $("#wi-wv").innerHTML = fw(w ?? +ww.value) + "<small>of its weights</small>"; };
-    const reset = () => {
-      const v = d.validators.find(x => x.uid === +wv.value);
-      ww.value = v ? v.weight : 0; show(v ? v.weight : 0);   // the slider snaps to 1% steps; the label shows the true weight
-      $("#wi-res").textContent = `Validator ${wv.value} gives it ${v && v.weight > 0 ? fw(v.weight) + " of its weights" : "nothing"} now. Move the slider to replay this epoch with that one change.`;
+  $("#live").addEventListener("click", () => run(true, true));
+  $("#result").querySelectorAll(".uidlink").forEach(b => b.addEventListener("click", () => { $("#uid").value = b.dataset.uid; run(true); }));
+  const wv = $("#wi-v"), ww = $("#wi-w"), wk = $("#wi-k");
+  if (wv && ww && wk) {
+    const vNow = () => d.validators.find(x => x.uid === +wv.value);
+    const show = () => {
+      const v = vNow(), moved = Math.abs(+ww.value - (v ? v.weight : 0)) >= 0.005;
+      $("#wi-wv").innerHTML = fw(moved ? +ww.value : (v ? v.weight : 0)) + "<small>of its weights</small>";
+      $("#wi-kv").innerHTML = pct(+wk.value) + "<small>of stake</small>";
     };
-    ww.addEventListener("input", () => { show(); $("#wi-res").textContent = "Replaying…"; clearTimeout(wiTimer); wiTimer = setTimeout(whatIf, 120); });
-    wv.addEventListener("change", reset);
+    const reset = () => {
+      const v = vNow();
+      ww.value = v ? v.weight : 0; wk.value = d.kappa; show();   // the slider snaps to 1% steps; the label shows the true weight
+      $("#wi-res").textContent = `Now: validator ${wv.value} gives it ${v && v.weight > 0 ? fw(v.weight) + " of its weights" : "nothing"}, kappa ${pct(d.kappa)}. Move a slider to replay.`;
+    };
+    const later = () => { show(); $("#wi-res").textContent = "Replaying…"; clearTimeout(wiTimer); wiTimer = setTimeout(whatIf, 120); };
+    ww.addEventListener("input", later); wk.addEventListener("input", later);
+    wv.addEventListener("change", reset); $("#wi-reset").addEventListener("click", reset);
     reset();
-    const wk = $("#wi-k"), kshow = () => { $("#wi-kv").innerHTML = pct(+wk.value) + "<small>of stake</small>"; };
-    kshow();
-    wk.addEventListener("input", () => { kshow(); $("#wi-kres").textContent = "Replaying…"; clearTimeout(wkTimer); wkTimer = setTimeout(kappaIf, 120); });
   }
-}
-
-async function kappaIf() {
-  const d = current; if (!d) return;
-  const k = $("#wi-k").value, seq = ++wkSeq, p = x => pct(x, x < 0.01 ? 2 : 1);
-  try {
-    const r = await j(`/api/whatif?netuid=${d.netuid}&uid=${d.uid}&kappa=${k}`);
-    if (seq !== wkSeq || current !== d) return;
-    $("#wi-kres").innerHTML = Math.abs(r.after - r.before) < 1 / 65535
-      ? `With kappa at ${pct(+k)}, UID ${d.uid} would still get <b>${p(r.after)}</b>; ${plural(r.earning_after, "UID")} would earn (now ${r.earning_before}).`
-      : `With kappa at ${pct(+k)}, UID ${d.uid} would get <b>${p(r.after)}</b> instead of ${p(r.before)}; ${plural(r.earning_after, "UID")} would earn (now ${r.earning_before}).`;
-  } catch (e) { if (seq === wkSeq) $("#wi-kres").textContent = e.message; }
 }
 
 function histHTML(d) {
@@ -205,15 +237,15 @@ function histHTML(d) {
   const mx = Math.max(...eps.map(val), 1e-9);
   const lab = { earned: "earned", clipped: "clipped", no_weight: "no weight", outdated: "outdated", validator: "validator", no_validators: "no validators" };
   const cols = eps.map((e, i) => {
-    const v = val(e), last = i === eps.length - 1;
+    const v = val(e), last = i === eps.length - 1, gap = i > 0 && eps[i - 1].epochs_back - e.epochs_back > 1;
     return `<li class="${last ? "now" : ""}" title="Block ${e.block.toLocaleString("en")}: chain stored ${pct(e.chain ?? 0, 2)}, replay ${pct(e.incentive ?? 0, 2)}${e.exact ? " (bit-exact)" : ""}">
       <b>${v > 0 ? pct(v, v < 0.01 ? 2 : 1) : "0"}</b><span class="hb"><i style="height:${(v / mx * 100).toFixed(1)}%"></i></span>
-      <small>${last ? "this epoch" : "−" + (eps.length - 1 - i)}</small><em>${lab[e.code] || ""}</em></li>`;
+      <small>${last ? "this epoch" : "−" + e.epochs_back}</small><em>${lab[e.code] || ""}</em></li>${""}`.replace("<li class=\"", gap ? "<li class=\"gap " : "<li class=\"");
   }).join("");
   const c = h.change, ex = eps.filter(e => e.exact).length;
-  const why = c ? `<p class="hnote">Between blocks ${c.from_block.toLocaleString("en")} and ${c.to_block.toLocaleString("en")} it went from ${pct(c.from, 1)} to ${pct(c.to, 1)}. The biggest move: validator ${c.validator} (${pct(c.stake_to)} of stake) ${c.weight_to > c.weight_from ? "raised" : "cut"} its weight to this UID from ${fw(c.weight_from)} to ${fw(c.weight_to)} of its weights.</p>` : "";
+  const why = c ? `<p class="hnote">Between blocks ${c.from_block.toLocaleString("en")} and ${c.to_block.toLocaleString("en")}${c.epochs_apart > 1 ? ` (${c.epochs_apart} epochs apart)` : ""} it went from ${pct(c.from, 1)} to ${pct(c.to, 1)}. The biggest move: validator ${c.validator} (${pct(c.stake_to)} of stake) ${c.weight_to > c.weight_from ? "raised" : "cut"} its weight to this UID from ${fw(c.weight_from)} to ${fw(c.weight_to)} of its weights.</p>` : "";
   return `<div class="hist"><h3>Last ${eps.length} epochs</h3><ol>${cols}</ol>
-    <p class="hnote fine">Chain-stored incentive per epoch, oldest first. The replay matches it bit for bit in ${ex} of ${eps.length}.</p>${why}</div>`;
+    <p class="hnote fine">Chain-stored incentive per epoch, oldest first, labelled by how many epochs back${eps.some((e, i) => i > 0 && eps[i - 1].epochs_back - e.epochs_back > 1) ? " (a gap mark means epochs in between were not recorded)" : ""}. The replay matches it bit for bit in ${ex} of ${eps.length}.</p>${why}</div>`;
 }
 
 function ownHTML(d) {
@@ -226,16 +258,29 @@ function ownHTML(d) {
 
 async function whatIf() {
   const d = current; if (!d) return;
-  const v = $("#wi-v").value, w = $("#wi-w").value, seq = ++wiSeq;
+  const v = $("#wi-v").value, w = +$("#wi-w").value, k = +$("#wi-k").value, seq = ++wiSeq;
+  const cur = d.validators.find(x => x.uid === +v), wChanged = Math.abs(w - (cur ? cur.weight : 0)) >= 0.005, kChanged = Math.abs(k - d.kappa) >= 0.005;
   const p = x => pct(x, x < 0.01 ? 2 : 1);
+  if (!wChanged && !kChanged) { $("#wi-res").textContent = "That is this epoch as it ran. Move a slider to replay."; return; }
+  const q = (wChanged ? `&validator=${v}&weight=${w}` : "") + (kChanged ? `&kappa=${k}` : "");
   try {
-    const r = await j(`/api/whatif?netuid=${d.netuid}&uid=${d.uid}&validator=${v}&weight=${w}`);
+    const r = await j(`/api/whatif?netuid=${d.netuid}&uid=${d.uid}&block=${d.block}${q}`);
     if (seq !== wiSeq || current !== d) return;   // a newer move or a new query already replaced this one
+    const what = [wChanged ? `validator ${v} at ${fw(w)}` : "", kChanged ? `kappa ${pct(k)}` : ""].filter(Boolean).join(" and ");
     const same = Math.abs(r.after - r.before) < 1 / 65535;
+    const a = r.alpha_after != null ? ` That is about <b>${ALPHA(r.alpha_after)} α</b> per epoch (${ALPHA(r.alpha_per_day_after)} α a day) instead of ${ALPHA(r.alpha_before)}.` : "";
     $("#wi-res").innerHTML = same
-      ? `UID ${d.uid} would still get <b>${p(r.after)}</b> with validator ${v} at ${fw(+w)}${r.after <= 1e-9 ? ": the stake backing it stays below kappa" : ""}.`
-      : `UID ${d.uid} would get <b>${p(r.after)}</b> instead of ${p(r.before)}, with everything else in this epoch unchanged.`;
+      ? `With ${what}, UID ${d.uid} would still get <b>${p(r.after)}</b>${r.after <= 1e-9 ? ": the stake backing it stays below kappa" : ""}.`
+      : `With ${what}, UID ${d.uid} would get <b>${p(r.after)}</b> of miner incentive instead of ${p(r.before)}, everything else in this epoch unchanged.${a}`;
   } catch (e) { if (seq === wiSeq) $("#wi-res").textContent = e.message; }
+}
+
+function srcHTML(d) {
+  const e = d.earnings; if (!e || !e.dividend_sources.length) return "";
+  const rows = e.dividend_sources.map(t => `<tr><td class="num"><button type="button" class="uidlink" data-uid="${t.uid}">${t.uid}</button></td><td class="num">${pct(t.bond_share)}</td><td class="num">${pct(t.incentive, t.incentive < 0.01 ? 2 : 1)}</td><td class="num">${pct(t.part)}</td></tr>`).join("");
+  return `<h3>Where its dividends come from</h3>
+    <p class="card-note" style="margin:0 0 10px">Its share of each miner's bonds (${e.yuma3 ? "Yuma3" : "original Yuma"}, bonds move ${pct(1 - e.bonds_moving_avg)} toward the weights each epoch${e.liquid_alpha ? ", liquid alpha on" : ""}) times what that miner earned.</p>
+    <table class="table own"><thead><tr><th class="num">Miner</th><th class="num">Bond share</th><th class="num">Earned</th><th class="num">Of its dividends</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function renderStandings(d) {
@@ -244,20 +289,20 @@ function renderStandings(d) {
   const inTop = top.some(t => t.uid === d.uid);
   const mx = Math.max(...top.map(t => t.incentive), 1e-9);
   const sbar = x => `<td class="hide-s"><div class="bar"><i style="width:${(x / mx * 100).toFixed(1)}%"></i></div></td>`;
-  let html = top.map((t, i) => `<tr class="${t.uid === d.uid ? "me" : ""}"><td class="pos">${i + 1}</td><td class="num">${t.uid}${t.uid === s.owner_uid ? ' <span class="tag-own">owner</span>' : ""}</td><td class="hk">${esc(short(t.hotkey || ""))}</td>${sbar(t.incentive)}<td class="num">${pct(t.incentive, t.incentive < 0.01 ? 2 : 1)}</td></tr>`).join("");
+  let html = top.map((t, i) => `<tr class="${t.uid === d.uid ? "me" : ""}"><td class="pos">${i + 1}</td><td class="num"><button type="button" class="uidlink" data-uid="${t.uid}">${t.uid}</button>${t.uid === s.owner_uid ? ' <span class="tag-own">owner</span>' : ""}</td><td class="hk">${esc(short(t.hotkey || ""))}</td>${sbar(t.incentive)}<td class="num">${pct(t.incentive, t.incentive < 0.01 ? 2 : 1)}</td></tr>`).join("");
   if (!inTop) html += `<tr class="me"><td class="pos">${d.incentive > 1e-9 ? d.rank : "–"}</td><td class="num">${d.uid}</td><td class="hk">${esc(short(d.hotkey))}</td>${sbar(d.incentive)}<td class="num">${pct(d.incentive, 2)}</td></tr>`;
   tb.innerHTML = html;
   $("#stand-note").textContent = `${s.earning} of ${s.n} UIDs earned incentive this epoch, from ${plural(s.validators, "validator")} with active stake.` + (s.owner_share > 0.05 ? ` The owner's UID ${s.owner_uid} took ${pct(s.owner_share)}.` : "");
   $("#standings").hidden = false;
+  tb.querySelectorAll(".uidlink").forEach(b => b.addEventListener("click", () => { $("#uid").value = b.dataset.uid; run(true); window.scrollTo({ top: 0, behavior: "smooth" }); }));
 }
 
 $("#q").addEventListener("submit", e => { e.preventDefault(); run(true); });
 $("#uid").addEventListener("input", () => setErr(""));
 $("#netuid").addEventListener("change", () => {
-  clearResult(); setErr(""); $("#uid").value = "";
-  history.replaceState({}, "", `?netuid=${encodeURIComponent($("#netuid").value)}`);
-  $("#result").innerHTML = `<div class="panel empty" style="grid-column:1/-1">Enter a UID or hotkey on SN${esc($("#netuid").value)} and press Explain.</div>`;
-  $("#uid").focus();
+  $("#uid").value = "";
+  history.pushState({}, "", `?netuid=${encodeURIComponent($("#netuid").value)}`);
+  pick();
 });
-window.addEventListener("popstate", () => { const u = readURL(); if (u.netuid) { $("#netuid").value = u.netuid; $("#uid").value = u.uid || ""; run(false); } });
+window.addEventListener("popstate", () => { const u = readURL(); if (u.netuid) { $("#netuid").value = u.netuid; $("#uid").value = u.uid || ""; if (u.uid) run(false, false, u.block); else pick(); } });
 boot().catch(e => { $("#result").innerHTML = `<div class="panel empty err" style="grid-column:1/-1">Could not load: ${esc(e.message)}</div>`; });

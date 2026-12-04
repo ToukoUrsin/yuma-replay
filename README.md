@@ -2,7 +2,7 @@
 
 Why does this UID earn what it earns? Yuma Replay recomputes a Bittensor subnet's epochs from chain state and shows which validators scored a UID, where consensus clipped it, what changed since the epochs before, and what one change would move it.
 
-**Live:** https://hk-2026-bittensor-global.fly.dev · **Demo video:** https://youtu.be/fMcKv3wpdHc
+**Live:** https://hk-2026-bittensor-global.fly.dev · **Demo video (85 s):** https://youtu.be/W1UwDB7zXZI
 
 ![Yuma Replay](docs/screenshot.png)
 
@@ -20,6 +20,17 @@ The chain stores each UID's incentive as a 16-bit integer, a share of 65,535. We
 
 An earlier run matched 117 of 121 at L1 ≤ 0.01. The 4 misses were subnets with about 245 earning UIDs, where some UIDs were re-registered between the epoch and our read; a new registration resets that UID's stored incentive. Reading the incentive at the epoch block itself fixed all 4.
 
+### Dividends, consensus and emission
+
+Validators are paid dividends from bonds, a moving average of the weights each validator set. We record the bonds the chain held one block before each epoch and run the bonds step: original Yuma on 86 subnets, Yuma3 on 35 (5 with liquid alpha). 9 subnets run more than one mechanism (SN12, SN44, SN68, SN70, SN87, SN89, SN93, SN104, SN107); each mechanism is replayed on its own weights and bonds and folded by its emission split, as the chain does.
+
+- **Dividends: 119 of 121 subnets bit-exact** for every UID; 4 of 28,749 values differ (SN45: 2 UIDs, at most 2 of 65,535 off; SN106: 2 UIDs, at most 1 of 65,535 off).
+- **Consensus** (the stored per-UID consensus): 119 of 121 bit-exact.
+- Original Yuma's bonds step runs in 32.32 fixed point on chain; rounding every intermediate down to 2⁻³² the same way is what makes the last units match (in plain floating point SN18's largest validator lands 1 of 65,535 short).
+- Of the 22,550 miner UIDs the chain paid nothing at these epochs: 21,138 got no weight from any validator, 1,284 sit on multi-mechanism subnets, 122 were scored but clipped to zero by consensus, 6 registered after their validators last set weights; 743 were still inside their immunity period.
+
+The page turns this into alpha: the emission the chain recorded for the UID at that epoch and, for a what-if, the miner pool times the new incentive share.
+
 Per-subnet results: [data/verify.jsonl](data/verify.jsonl). Every number the site shows comes from [numbers.json](numbers.json).
 
 Reproduce from the recorded chain inputs (no network needed):
@@ -27,7 +38,7 @@ Reproduce from the recorded chain inputs (no network needed):
 ```
 pip install -e ".[test]"
 python scripts/make_numbers.py      # recomputes every replay from data/epochs/*.json, rewrites data/verify.jsonl and numbers.json
-pytest -q                           # 21 tests: Yuma math on hand-made and recorded finney epochs, history, the CLI, the HTTP API
+pytest -q                           # 30 tests: Yuma math on hand-made and recorded finney epochs, history, the CLI, the HTTP API
 ```
 
 Re-record from the live chain (about 4 minutes for all 128 subnets on the public endpoint; it backs off when rate-limited):
@@ -42,7 +53,7 @@ python scripts/make_numbers.py
 
 ## Use it
 
-Web: pick a subnet, type a UID or hotkey, press Explain. You get a plain-language verdict, the UID's incentive over the recorded epochs with the validator whose weight moved most, a chart of each validator's weight to that UID against the consensus line, the per-validator table, and two what-if sliders: one validator's weight to the UID, and kappa. A validator's UID shows its own weights, its validator trust and what consensus kept of each. The page opens on the recorded epochs; "Replay the latest epoch" re-reads the chain for that subnet. If the replay and the chain disagree for a UID, the page says so and shows the chain's number.
+Web: pick a subnet (you get its top earners, its validators and some UIDs that earned nothing, one click each), or type a UID or hotkey and press Explain. You get a plain-language verdict, the alpha the chain paid that UID at that epoch, the UID's incentive over the recorded epochs with the validator whose weight moved most, a chart of each validator's weight to that UID against the consensus line, the per-validator table, and a what-if: change one validator's weight to the UID and kappa together and see the new share and what it is worth in alpha per epoch and per day. A miner that earned nothing gets the reason and, if it is out of immunity, its place in line to be replaced. A validator's UID shows its dividends (replayed from bonds), which miners they came from, its own weights, its validator trust and what consensus kept of each. Every result's link carries its epoch block, so a shared link shows the same numbers later. The page opens on the recorded epochs; "Replay the latest epoch" re-reads the chain for that subnet. If the replay and the chain disagree for a UID, the page says so and shows the chain's number.
 
 CLI:
 
@@ -53,7 +64,9 @@ yumareplay explain 18 84                        # a validator: its weights, vali
 yumareplay history 18 106                       # one UID over the bundled epochs, and which validator's weight moved
 yumareplay whatif 18 200 --validator 15 --weight 0.2
 yumareplay whatif 18 106 --kappa 0.3            # or --drop 84 to remove one validator
-yumareplay check 18 5 19                        # replay vs chain: UIDs bit-exact and L1 per subnet; exits 1 on a mismatch
+yumareplay whatif 18 106 --validator 84 --weight 0.37   # prints the new share and alpha per epoch and per day
+yumareplay check 18 5 19                        # incentive, dividends, consensus vs chain, per UID; exits 1 on any difference
+yumareplay check 45 --max-units 7               # allow up to 7 of 65,535 per UID
 yumareplay --json explain 18 200                # machine-readable
 yumareplay --offline data/epochs/18.json explain 18 200   # replay a saved epoch, no network
 yumareplay --network test explain 1 3           # testnet, or --network ws://127.0.0.1:9944 for a local chain
@@ -73,7 +86,7 @@ print(explain.what_if(x, 200, validator=15, weight=0.2))
 
 `EpochInputs` is a plain dataclass that round-trips to JSON (`data/epochs/*.json` are examples). A subnet team can save epochs from its localnet or testnet and replay them in CI with `yumareplay --offline FILE check NETUID`, as [scripts/ci.sh](scripts/ci.sh) does, or use `what_if` to see how one validator's weights move a UID before changing a validator.
 
-HTTP API (the site uses it; OpenAPI docs at [/api/docs](https://hk-2026-bittensor-global.fly.dev/api/docs)): `/api/explain?netuid=18&uid=200` (add `&live=1` to re-read the chain), `/api/history?netuid=18&uid=106`, `/api/whatif?netuid=18&uid=106&validator=84&weight=0.37` (or `&kappa=0.3`, `&drop=84`), `/api/subnets`, `/api/numbers`.
+HTTP API (the site uses it; OpenAPI docs at [/api/docs](https://hk-2026-bittensor-global.fly.dev/api/docs)): `/api/explain?netuid=18&uid=200` (add `&live=1` to re-read the chain, or `&block=E` to pin an epoch), `/api/summary?netuid=18`, `/api/history?netuid=18&uid=106`, `/api/whatif?netuid=18&uid=106&validator=84&weight=0.37` (changes combine: add `&kappa=0.3`, `&drop=84`; the answer includes alpha per epoch and per day), `/api/subnets`, `/api/numbers`.
 
 ## How it works
 
@@ -82,7 +95,8 @@ For a subnet, `yumareplay/chain.py` reads through the official Bittensor SDK (11
 - the current metagraph, for the last epoch block E and the owner's hotkey;
 - the metagraph at E, for the incentive the chain stored at that epoch;
 - the state at E−1: stake, validator permits, last-update blocks, registration blocks, kappa, activity cutoff;
-- the weights at E (on commit-reveal subnets they are revealed in the epoch block).
+- the weights at E (on commit-reveal subnets they are revealed in the epoch block);
+- for dividends (`scripts/record_bonds.py`, `data/bonds`): the bonds at E−1 of every mechanism, the bonds hyperparameters (moving average, penalty, Yuma3, liquid alpha and its range), the previous consensus, each mechanism's weights and emission split, and the dividends, consensus, incentive and emission the chain stored at E.
 
 `yumareplay/yuma.py` then runs Yuma's incentive step in numpy:
 
@@ -91,7 +105,7 @@ For a subnet, `yumareplay/chain.py` reads through the official Bittensor SDK (11
 3. Consensus per UID: the highest weight that validators holding at least kappa of active stake gave it.
 4. Clip every weight at consensus; rank = stake-weighted sum of clipped weights; incentive = rank normalised.
 
-Incentive is then stored as the chain stores it, `floor(I * 65535)`. `yumareplay/explain.py` turns that into reasons for one UID, compares epochs and runs what-if replays. `yumareplay/web.py` is a small FastAPI app that serves the bundled epochs (`data/epochs`, `data/history`) and can refresh one subnet live from the chain.
+Incentive is then stored as the chain stores it, `floor(I * 65535)`. `yumareplay/bonds.py` runs the bonds step on top: bonds move toward the clipped weights (bonds penalty 1 on every subnet we saw) by a fixed step, or a per-weight step under liquid alpha; original Yuma normalises stake-weighted bonds per miner and pays each validator its bond share of each miner's incentive, Yuma3 normalises first and multiplies by stake. Multi-mechanism subnets are folded the way the chain folds them (`floor(acc + v·w)` per mechanism). `yumareplay/explain.py` turns that into reasons for one UID, compares epochs and runs what-if replays. `yumareplay/web.py` is a small FastAPI app that serves the bundled epochs (`data/epochs`, `data/history`) and can refresh one subnet live from the chain.
 
 ## Real vs synthetic
 
@@ -101,9 +115,11 @@ Incentive is then stored as the chain stores it, `floor(I * 65535)`. `yumareplay
 
 ## Limits
 
-- Incentive only. Dividends, bonds, emission split and liquid alpha are not modelled.
+- Dividends are not bit-exact on SN45 (2 UIDs, at most 2 of 65,535) and SN106 (2 UIDs, at most 1 of 65,535).
+- On the 9 multi-mechanism subnets the explanation and what-if use the mechanism that carries the most emission, and the page says so; history is recorded for mechanism 0 only, so the page hides it there. What-if does not replay bonds.
+- The replacement line (who gets deregistered next) treats only the owner's UID as exempt; the chain also exempts other owner hotkeys.
 - Subnets on the Null consensus are not replayed: they are left out of the list and the API refuses them.
-- History covers the epochs bundled in `data/history`: the current epoch plus up to 4 earlier ones, for 120 of 121 subnets (the public endpoint's archive rate limit stopped the rest). It is not a live archive. Live refresh depends on the public RPC; when the chain does not answer, the site shows the epoch it has and says so.
+- History covers the epochs bundled in `data/history` (up to 5 per subnet), not a live archive. Live refresh depends on the public RPC; when the chain does not answer, the site shows the epoch it has and says so.
 - 3 of 121 subnets are not bit-exact (SN45 (16 UIDs, at most 7 of 65,535 off), SN60 (1 UID, at most 1 of 65,535 off), SN91 (1 UID, at most 1 of 65,535 off)); the page flags any UID where its number and the chain's differ by more than 0.05 points.
 
 ## Security

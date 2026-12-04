@@ -51,4 +51,19 @@ def test_cli_errors_are_one_line():
 
 def test_cli_check_reports_exact():
     r = _cli("--offline", "data/epochs/18.json", "check", "18")
-    assert r.returncode == 0 and "257/257 UIDs bit-exact" in r.stdout
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "incentive 257/257, dividends 257/257, consensus 257/257" in r.stdout and "PASS" in r.stdout
+
+
+def test_cli_check_fails_on_any_difference():
+    # SN45's incentive replay is a few units off on 16 UIDs: strict check must fail, a loose bound passes
+    r = _cli("--offline", "data/epochs/45.json", "check", "45")
+    assert r.returncode == 1 and "FAIL" in r.stdout
+    assert _cli("--offline", "data/epochs/45.json", "check", "45", "--max-units", "10").returncode == 0
+
+
+def test_cli_rejects_non_hotkey_and_prices_whatif():
+    r = _cli("--offline", "data/epochs/18.json", "explain", "18", "abc")
+    assert r.returncode == 1 and "neither a UID" in r.stderr
+    r = _cli("--offline", "data/epochs/18.json", "whatif", "18", "106", "--validator", "84", "--weight", "0.37")
+    assert r.returncode == 0 and "α per epoch" in r.stdout

@@ -143,4 +143,21 @@ pre{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;paddi
 .hnote.fine{font-size:13px;color:var(--ink3)}
 .table.own td,.table.own th{text-align:right}
 .table.own{margin-bottom:22px}
+/* money line, UID chips and links, history gaps */
+.money{margin:-6px 0 16px;font-size:15px;color:var(--ink2)}
+.money b{font:600 20px/1 var(--cond);color:var(--earn)}
+.pick h2{font:600 26px/1.1 var(--cond);margin:0 0 4px}
+.pick h3{margin:18px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button.chip{height:44px;min-width:44px;padding:0 14px;background:var(--sheet);color:var(--ink);border:1px solid #cfccc2;font:500 15px/1 var(--sans)}
+button.chip:hover{background:var(--you-tint);border-color:var(--you);color:var(--you)}
+button.chip small{font-weight:400;color:var(--ink3);margin-left:6px}
+button.uidlink{height:auto;min-height:32px;min-width:32px;padding:0 4px;background:none;color:var(--you);font:inherit;text-decoration:underline;text-underline-offset:2px}
+button.uidlink:hover{background:none;color:var(--ink)}
+tr.me button.uidlink{color:var(--you)}
+button.link{min-height:44px;display:inline-flex;align-items:center}
+.sub button.link{min-height:32px}
+input[type=range]{min-height:44px}
+.hist li.gap{border-left:2px dashed var(--rule);padding-left:4px}
+.wi-res{min-height:3em}
 @media (max-width:520px){.hist ol{gap:6px}.hist li b{font-size:12.5px}.hist em{font-size:10.5px}}

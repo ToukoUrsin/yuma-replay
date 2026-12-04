@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-04T01:24:35Z",
+ "generated_at": "2026-12-04T02:42:59Z",
  "source": "data/epochs/*.json recorded from Bittensor finney by scripts/verify_network.py; recomputed by scripts/make_numbers.py",
  "network": {
   "subnets_read": 128,
@@ -47,6 +47,49 @@
     "max_units_off": 1
    }
   ]
+ },
+ "bonds": {
+  "subnets": 121,
+  "uids": 28749,
+  "dividends_exact": 119,
+  "dividends_uids_differ": 4,
+  "consensus_exact": 119,
+  "consensus_uids_differ": 2,
+  "all_mechanisms_exact": 118,
+  "multi_mechanism": [
+   12,
+   44,
+   68,
+   70,
+   87,
+   89,
+   93,
+   104,
+   107
+  ],
+  "yuma3": 35,
+  "liquid_alpha": 5,
+  "original": 86,
+  "dividends_not_exact": [
+   {
+    "netuid": 45,
+    "uids": 2,
+    "max_units_off": 2
+   },
+   {
+    "netuid": 106,
+    "uids": 2,
+    "max_units_off": 1
+   }
+  ],
+  "zero_paid": 22550,
+  "zero_causes": {
+   "no_weight": 21138,
+   "other_mechanism": 1284,
+   "clipped": 122,
+   "outdated": 6
+  },
+  "zero_immune": 743
  },
  "history": {
   "subnets": 120,

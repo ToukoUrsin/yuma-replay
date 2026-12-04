@@ -2,14 +2,47 @@
 from __future__ import annotations
 
 import gzip, json, statistics, sys, time
+
+import numpy as np
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from yumareplay import explain, yuma  # noqa: E402
+from yumareplay import bonds, explain, yuma  # noqa: E402
 
 THRESH = 0.01
 STRICT = 0.001
+
+
+def bond_row(x, res) -> dict:
+    """Dividends, consensus and every mechanism's incentive replayed from data/bonds, against what the chain stored."""
+    f = ROOT / "data" / "bonds" / f"{x.netuid}.json.gz"
+    if not f.exists() or x.meta.get("epoch_consensus") not in (None, 0):
+        return {}
+    b = bonds.BondInputs.load(f)
+    if b.block != x.block:
+        return {}
+    s = bonds.replay(x, b)
+    n = x.n
+    cd = bonds.chain_vec(b.chain_dividends_u16, n)
+    cc = bonds.chain_vec(b.chain_consensus_u16, n)
+    em = bonds.chain_vec(b.chain_emission_rao, n)
+    mech_differ = sum(int((rm.incentive_u16 != bonds.chain_vec(m.chain_incentive_u16, n)).sum()) for m, rm, _ in s.mechanisms)
+    # why each UID that the chain paid nothing (not a validator, not the owner's UID) got nothing, from mechanism 0
+    vp = np.asarray(x.validator_permit[:n], bool)
+    causes = {}
+    immune = 0
+    for u in range(n):
+        if em[u] > 0 or u == x.owner_uid or (vp[u] and res.stake[u] > 0):
+            continue
+        code = explain._cause(x, res, u)["code"] if len(s.mechanisms) == 1 else "other_mechanism"
+        causes[code] = causes.get(code, 0) + 1
+        immune += x.block - int(x.block_at_registration[u]) < b.immunity_period
+    return dict(div_differ=int((s.dividends_u16 != cd).sum()), div_max_off=int(abs(s.dividends_u16 - cd).max()),
+                cons_differ=int((s.consensus_u16 != cc).sum()), mech_differ=mech_differ, mechanisms=len(s.mechanisms),
+                yuma3=b.yuma3, liquid_alpha=b.liquid_alpha, validators_paid=int((cd > 0).sum()),
+                zero=sum(causes.values()), zero_causes=causes, zero_immune=int(immune),
+                emission_alpha=round(float(em.sum()) / 1e9, 3))
 
 
 def main():
@@ -27,7 +60,7 @@ def main():
                          earning=sum(1 for c in ci if c > 1e-9), l1=round(yuma.l1(res.incentive, ci), 6),
                          l1_naive=round(yuma.l1(yuma.naive_incentive(x), ci), 6),
                          differ=int((q != c16).sum()), differ_naive=int((qn != c16).sum()),
-                         max_units_off=int(abs(q - c16).max()) if x.n else 0))
+                         max_units_off=int(abs(q - c16).max()) if x.n else 0, **bond_row(x, res)))
     (ROOT / "data" / "verify.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     ok = rows
     ym = [r for r in ok if r.get("consensus") == 0]
@@ -94,11 +127,34 @@ def main():
             "uids_differ_naive": sum(r["differ_naive"] for r in ym),
             "not_exact": [{"netuid": r["netuid"], "uids": r["differ"], "max_units_off": r["max_units_off"]} for r in ym if r["differ"]],
         },
+        "bonds": bonds_summary(ym),
         "history": hist,
         "example": example or {"netuid": ok[0]["netuid"], "uid": 0},
     }
     (ROOT / "numbers.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
+
+
+def bonds_summary(ym: list[dict]) -> dict:
+    br = [r for r in ym if "div_differ" in r]
+    zc = {}
+    for r in br:
+        for k, v in r["zero_causes"].items():
+            zc[k] = zc.get(k, 0) + v
+    return {
+        "subnets": len(br), "uids": sum(r["n"] for r in br),
+        "dividends_exact": sum(1 for r in br if r["div_differ"] == 0),
+        "dividends_uids_differ": sum(r["div_differ"] for r in br),
+        "consensus_exact": sum(1 for r in br if r["cons_differ"] == 0),
+        "consensus_uids_differ": sum(r["cons_differ"] for r in br),
+        "all_mechanisms_exact": sum(1 for r in br if r["mech_differ"] == 0),
+        "multi_mechanism": [r["netuid"] for r in br if r["mechanisms"] > 1],
+        "yuma3": sum(1 for r in br if r["yuma3"]), "liquid_alpha": sum(1 for r in br if r["yuma3"] and r["liquid_alpha"]),
+        "original": sum(1 for r in br if not r["yuma3"]),
+        "dividends_not_exact": [{"netuid": r["netuid"], "uids": r["div_differ"], "max_units_off": r["div_max_off"]} for r in br if r["div_differ"]],
+        "zero_paid": sum(r["zero"] for r in br), "zero_causes": dict(sorted(zc.items(), key=lambda kv: -kv[1])),
+        "zero_immune": sum(r["zero_immune"] for r in br),
+    }
 
 
 if __name__ == "__main__":

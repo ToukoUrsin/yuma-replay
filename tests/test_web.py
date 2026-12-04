@@ -22,6 +22,16 @@ def test_bad_uids():
     assert c.get("/api/explain", params={"netuid": 999, "uid": "1"}).status_code == 404
 
 
+def test_summary_and_block_pin():
+    s = c.get("/api/summary", params={"netuid": 18}).json()
+    assert s["top"][0]["uid"] == 200 and s["validators_top"] and all(isinstance(u, int) for u in s["zero_sample"])
+    d = c.get("/api/explain", params={"netuid": 18, "uid": "84", "block": s["block"]}).json()
+    assert d["source"]["kind"] == "pinned" and d["block"] == s["block"] and d["earnings"]["dividends_exact"]
+    w = c.get("/api/whatif", params={"netuid": 18, "uid": "106", "validator": 84, "weight": 0.37, "kappa": 0.4, "block": s["block"]}).json()
+    assert w["after"] > w["before"] and w["alpha_after"] > 0
+    assert c.get("/api/whatif", params={"netuid": 18, "uid": "106", "validator": 84}).status_code == 400
+
+
 def test_whatif_rejects_non_validator():
     r = c.get("/api/whatif", params={"netuid": 18, "uid": "106", "validator": 200, "weight": 0.2})
     assert r.status_code == 400 and "not a validator" in r.json()["detail"]

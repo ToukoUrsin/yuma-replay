@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 
 import bittensor as bt
+from bittensor._generated import storage as S
 
 from .yuma import EpochInputs
 
@@ -18,6 +19,89 @@ def _amount(x) -> float:
         except Exception:
             continue
     return float(x or 0)
+
+
+def _vec(v) -> list[int]:
+    out = []
+    for x in v or []:
+        x = getattr(x, "value", x)
+        if isinstance(x, dict):
+            x = next(iter(x.values()))
+        out.append(int(x))
+    return out
+
+
+MECH_STRIDE = 4096   # storage index of mechanism m of a subnet: m * 4096 + netuid
+
+
+def _plain(v):
+    v = getattr(v, "value", v)
+    if isinstance(v, dict) and len(v) == 1:
+        k, val = next(iter(v.items()))
+        return k if val in (None, ()) else _plain(val)
+    if isinstance(v, (list, tuple)):
+        return [_plain(a) for a in v]
+    return v
+
+
+def _bonds(view, index: int) -> dict:
+    out = {}
+    for uid, row in view.query_map(S.SubtensorModule.Bonds, [index]):
+        r = {int(j): int(_plain(w)) for j, w in (row or [])}
+        if r:
+            out[int(uid)] = r
+    return out
+
+
+def fetch_bond_inputs(st, netuid: int, E: int) -> dict:
+    """What the bonds and dividends step of epoch E needs, plus what the chain stored at E (see yumareplay.bonds)."""
+    vb, ve = st.at(E - 1), st.at(E)
+    M = S.SubtensorModule
+    q = lambda view, item, key=netuid: view.query(item, [key])  # noqa: E731
+    count = int(_plain(q(vb, M.MechanismCountCurrent)) or 1)
+    mechs = []
+    for m in range(count):
+        idx = m * MECH_STRIDE + netuid
+        mech = {
+            "mechid": m,
+            "bonds_u16": _bonds(vb, idx),
+            "prev_consensus_u16": _vec(q(vb, M.ConsensusByMechanism, idx)),
+            "chain_consensus_u16": _vec(q(ve, M.ConsensusByMechanism, idx)),
+            "chain_incentive_u16": _vec(q(ve, M.Incentive, idx)),
+        }
+        if m:   # mechanism 0's weights and last updates are in data/epochs already
+            mech["last_update"] = [int(_plain(a)) for a in (q(vb, M.LastUpdate, idx) or [])]
+            w = ve.weights.weights(netuid=netuid, mechid=m)
+            mech["weights"] = {int(v): {int(u): float(a) for u, a in row.items()} for v, row in w.items()}
+        mechs.append(mech)
+    split = _plain(q(vb, M.MechanismEmissionSplit))
+    av = _plain(q(vb, M.AlphaValues))
+    return {
+        "netuid": netuid,
+        "block": E,
+        "prev_block": int(_plain(q(vb, M.LastMechansimStepBlock)) or 0),
+        "bonds_penalty": int(_plain(q(vb, M.BondsPenalty)) or 0),
+        "bonds_moving_avg": int(_plain(q(vb, M.BondsMovingAverage)) or 0),
+        "immunity_period": int(_plain(q(vb, M.ImmunityPeriod)) or 0),
+        "tempo": int(_plain(q(vb, M.Tempo)) or 0),
+        "liquid_alpha": bool(_plain(q(vb, M.LiquidAlphaOn))),
+        "yuma3": bool(_plain(q(vb, M.Yuma3On))),
+        "alpha_values": [int(a) for a in av] if av else None,
+        "alpha_sigmoid_steepness": int(_plain(q(vb, M.AlphaSigmoidSteepness)) or 0),
+        "liquid_alpha_consensus_mode": str(_plain(q(vb, M.LiquidAlphaConsensusMode))),
+        "mechanism_split": [int(s) for s in split] if split else None,
+        "mechanisms": mechs,
+        "chain_dividends_u16": _vec(q(ve, M.Dividends)),
+        "chain_consensus_u16": _vec(q(ve, M.Consensus)),
+        "chain_emission_rao": _vec(q(ve, M.Emission)),
+        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+
+
+def fetch_bonds(st, netuid: int, E: int):
+    from .bonds import BondInputs
+    return BondInputs.from_dict(fetch_bond_inputs(st, netuid, E))
 
 
 def connect(network: str | None = None):

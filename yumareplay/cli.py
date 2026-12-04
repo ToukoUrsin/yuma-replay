@@ -3,15 +3,17 @@
   yumareplay explain NETUID UID       why this UID earned what it earned in the last epoch
   yumareplay history NETUID UID       the same UID across recorded epochs (bundled data only)
   yumareplay whatif NETUID UID --validator V --weight 0.2 | --kappa 0.6 | --drop V
-  yumareplay check NETUID [...]       replay vs the chain's stored incentive; exits 1 on a mismatch
+  yumareplay check NETUID [...]       replay vs what the chain stored (incentive, dividends, consensus);
+                                      exits 1 if any UID differs by more than --max-units (default 0)
 
 Without --offline every command reads the chain (finney by default).
 """
 from __future__ import annotations
 
-import argparse, json, sys
+import argparse, json, re, sys
+from pathlib import Path
 
-from . import explain, yuma
+from . import bonds, explain, yuma
 
 
 def _load(path: str, netuid: int):
@@ -47,7 +49,21 @@ def _fetch(st, netuid, network):
 
 
 def _inputs(netuid: int, network: str | None, offline: str | None):
-    return _load(offline, netuid) if offline else _fetch(_connect(network), netuid, network)
+    """The epoch plus its bond inputs: from the chain, or with --offline from FILE and data/bonds/N.json.gz beside it."""
+    if offline:
+        x = _load(offline, netuid)
+        f = Path(offline).resolve().parent.parent / "bonds" / f"{netuid}.json.gz"
+        b = bonds.BondInputs.load(f) if f.exists() else None
+        return x, (b if b is not None and b.block == x.block else None)
+    st = _connect(network)
+    x = _fetch(st, netuid, network)
+    from . import chain
+    try:
+        b = chain.fetch_bonds(st, netuid, x.block) if explain.is_yuma(x) else None
+    except Exception as e:
+        print(f"note: could not read bonds for subnet {netuid} ({type(e).__name__}); dividends are left out", file=sys.stderr)
+        b = None
+    return x, b
 
 
 def _uid(x, who: str) -> int:
@@ -56,6 +72,8 @@ def _uid(x, who: str) -> int:
         if not 0 <= u < x.n:
             sys.exit(f"error: UID {u} is not registered on subnet {x.netuid} (it has UIDs 0-{x.n - 1})")
         return u
+    if not re.fullmatch(r"5[1-9A-HJ-NP-Za-km-z]{40,60}", who):
+        sys.exit(f"error: {who!r} is neither a UID (a whole number) nor an SS58 hotkey")
     hks = x.meta.get("hotkeys") or []
     if who in hks:
         return hks.index(who)
@@ -80,24 +98,40 @@ def main(argv=None):
     w.add_argument("--kappa", type=float, help="consensus threshold, 0..1")
     w.add_argument("--drop", type=int, help="validator UID to remove")
     c = sub.add_parser("check"); c.add_argument("netuid", type=int, nargs="+")
-    c.add_argument("--max-l1", type=float, default=0.01, help="L1 distance that still counts as a match (default 0.01)")
+    c.add_argument("--max-units", type=int, default=0,
+                   help="largest per-UID difference, in 1/65535 units, that still passes (default 0: bit-exact)")
     a = p.parse_args(argv)
 
     if a.cmd == "check":
         if a.offline and len(a.netuid) > 1:
             sys.exit("error: --offline replays one file, so check takes one netuid with it")
-        st = None if a.offline else _connect(a.network)
         bad = 0
         for n in a.netuid:
-            x = _load(a.offline, n) if a.offline else _fetch(st, n, a.network)
+            x, b = _inputs(n, a.network, a.offline)
+            if not explain.is_yuma(x):
+                print(f"SN{n}: runs the Null consensus, not Yuma; skipped"); continue
             r = yuma.run_epoch(x)
-            d = yuma.l1(r.incentive, x.chain_incentive)
-            differ = int((r.incentive_u16 != yuma.chain_u16(x)).sum())
-            bad += d > a.max_l1
-            print(json.dumps({"netuid": n, "block": x.block, "l1": round(d, 6), "uids": x.n, "uids_differ": differ,
-                              "match": d <= a.max_l1}) if a.json
-                  else f"SN{n} epoch {x.block}: {x.n - differ}/{x.n} UIDs bit-exact, L1 = {d:.6f} ({'match' if d <= a.max_l1 else 'MISMATCH'})")
-        sys.exit(1 if bad else 0)   # non-zero exit lets CI fail on a mismatch
+            q, c = r.incentive_u16, yuma.chain_u16(x)
+            res = {"netuid": n, "block": x.block, "uids": x.n, "incentive_differ": int((q != c).sum()),
+                   "incentive_max_units": int(abs(q - c).max()) if x.n else 0}
+            if b is not None:
+                s = bonds.replay(x, b)
+                cd, cc = bonds.chain_vec(b.chain_dividends_u16, x.n), bonds.chain_vec(b.chain_consensus_u16, x.n)
+                res.update(dividends_differ=int((s.dividends_u16 != cd).sum()), dividends_max_units=int(abs(s.dividends_u16 - cd).max()),
+                           consensus_differ=int((s.consensus_u16 != cc).sum()), consensus_max_units=int(abs(s.consensus_u16 - cc).max()),
+                           mechanisms=len(s.mechanisms))
+            worst = max(v for k, v in res.items() if k.endswith("max_units"))
+            res["pass"] = worst <= a.max_units
+            bad += not res["pass"]
+            if a.json:
+                print(json.dumps(res)); continue
+            parts = [f"incentive {x.n - res['incentive_differ']}/{x.n}"]
+            if b is not None:
+                parts += [f"dividends {x.n - res['dividends_differ']}/{x.n}", f"consensus {x.n - res['consensus_differ']}/{x.n}"]
+            tail = "" if b is not None else " (no bond data: dividends not checked)"
+            verdict = "PASS" if res["pass"] else f"FAIL (largest difference {worst} of 65535)"
+            print(f"SN{n} epoch {x.block}: UIDs bit-exact with the chain: {', '.join(parts)}{tail} - {verdict}")
+        sys.exit(1 if bad else 0)   # non-zero exit lets CI fail on any mismatch
 
     if a.cmd == "history":
         from .store import Store
@@ -120,10 +154,10 @@ def main(argv=None):
                   f"{ch['weight_from']*100:.2f}% -> {ch['weight_to']*100:.2f}% (stake {ch['stake_from']*100:.1f}% -> {ch['stake_to']*100:.1f}%)")
         return
 
-    x = _inputs(a.netuid, a.network, a.offline)
+    x, b = _inputs(a.netuid, a.network, a.offline)
     uid = _uid(x, a.uid)
     if a.cmd == "explain":
-        out = explain.explain_uid(x, uid)
+        out = explain.explain_uid(x, uid, b)
         if a.json:
             print(json.dumps(out, indent=2)); return
         if not out["ok"]:
@@ -138,6 +172,8 @@ def main(argv=None):
             print("\n  miner     its weight  consensus  kept")
             for row in out["own_weights"]:
                 print(f"  {row['uid']:>5}  {row['weight']*100:9.2f}%  {row['consensus']*100:8.2f}%  {row['kept']*100:6.2f}%")
+        if out["is_validator"]:
+            return
         print("\n  validator   stake   weight  clipped-to  contribution")
         for row in out["validators"]:
             print(f"  {row['uid']:>9}  {row['stake_share']*100:5.1f}%  {row['weight']:.4f}  {row['clipped']:.4f}      {row['contribution']:.5f}{'  (outdated)' if row['outdated'] else ''}")
@@ -147,10 +183,15 @@ def main(argv=None):
         if (a.validator is None) != (a.weight is None):
             sys.exit("error: --validator and --weight go together")
         try:
-            out = explain.what_if(x, uid, validator=a.validator, weight=a.weight, kappa=a.kappa, drop_validator=a.drop)
+            out = explain.what_if(x, uid, validator=a.validator, weight=a.weight, kappa=a.kappa, drop_validator=a.drop, b=b)
         except ValueError as err:
             sys.exit(f"error: {err}")
-        print(json.dumps(out, indent=2) if a.json else f"UID {uid}: {out['before']*100:.3f}% -> {out['after']*100:.3f}%")
+        if a.json:
+            print(json.dumps(out, indent=2)); return
+        line = f"UID {uid}: {out['before']*100:.3f}% -> {out['after']*100:.3f}% of miner incentive"
+        if "alpha_after" in out:
+            line += f" ({out['alpha_before']:,.2f} -> {out['alpha_after']:,.2f} α per epoch, about {out['alpha_per_day_after']:,.0f} α a day)"
+        print(line)
 
 
 if __name__ == "__main__":
