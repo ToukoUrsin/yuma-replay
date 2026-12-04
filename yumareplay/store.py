@@ -10,7 +10,9 @@ from .yuma import EpochInputs
 DATA = Path(__file__).resolve().parents[1] / "data" / "epochs"
 HISTORY = DATA.parent / "history"
 BONDS = DATA.parent / "bonds"
-KEEP = 24   # live epochs kept in memory per subnet (block-pinned links to older ones re-read the chain)
+KEEP = 24          # live epochs kept in memory per subnet
+PINNED_MAX = 64    # epochs read for block-pinned links, kept in memory across all subnets (oldest dropped first)
+READS_PER_MIN = 12 # chain reads for block-pinned links, across all visitors
 
 
 class Store:
@@ -26,6 +28,10 @@ class Store:
         self.live: dict[int, dict[int, EpochInputs]] = {}      # netuid -> block -> epoch read live
         self.latest: dict[int, EpochInputs] = {}               # netuid -> newest epoch read live (never the default view)
         self._bonds: dict[tuple[int, int], BondInputs | None] = {}
+        self.pinned: dict[tuple[int, int], EpochInputs] = {}  # (netuid, block) -> epoch read for a pinned link; never part of history
+        self._reads: list[float] = []
+        self._read_lock = threading.Lock()
+        self._rl = threading.Lock()
         self._load()
 
     def _load(self):
@@ -72,26 +78,54 @@ class Store:
             return s, "ok"
         if block in self.live.get(netuid, {}):
             return self.live[netuid][block], "ok"
+        if (netuid, block) in self.pinned:
+            self.pinned[(netuid, block)] = self.pinned.pop((netuid, block))   # most recently used last
+            return self.pinned[(netuid, block)], "ok"
         for h in self.history(netuid):
             if h.block == block:
+                if (netuid, block) not in self._bonds and self._take_read():
+                    self._bonds[(netuid, block)] = self._chain_bonds(netuid, block)   # recorded history has no bonds; read once
                 return h, "ok"
+        if not self._take_read():
+            return None, "busy"
         from . import chain
-        try:
-            if self._st is None:
-                self._st = chain.connect()
-            y = chain.fetch_epoch_inputs(self._st, netuid, before_block=block)
-        except Exception as e:
-            self._st = None
-            return None, f"chain error: {type(e).__name__}"
+        with self._read_lock:   # one chain read at a time
+            try:
+                if self._st is None:
+                    self._st = chain.connect()
+                y = chain.fetch_epoch_inputs(self._st, netuid, before_block=block)
+            except Exception as e:
+                self._st = None
+                return None, f"chain error: {type(e).__name__}"
         if y is None or y.block != block:
             return None, f"no epoch of subnet {netuid} ran at block {block}"
-        b = None
-        try:
-            b = chain.fetch_bonds(self._st, netuid, block)
-        except Exception:
-            b = None
-        self._remember(y, b)
+        self._bonds[(netuid, block)] = self._chain_bonds(netuid, block)
+        self.pinned[(netuid, block)] = y
+        while len(self.pinned) > PINNED_MAX:
+            old = next(iter(self.pinned))
+            self.pinned.pop(old)
+            self._bonds.pop(old, None)
         return y, "ok"
+
+    def _take_read(self) -> bool:
+        """Rate limit for chain reads behind block-pinned links: READS_PER_MIN a minute across all visitors."""
+        now = time.time()
+        with self._rl:
+            self._reads = [t for t in self._reads if now - t < 60]
+            if len(self._reads) >= READS_PER_MIN:
+                return False
+            self._reads.append(now)
+            return True
+
+    def _chain_bonds(self, netuid: int, block: int) -> BondInputs | None:
+        from . import chain
+        with self._read_lock:
+            try:
+                if self._st is None:
+                    self._st = chain.connect()
+                return chain.fetch_bonds(self._st, netuid, block)
+            except Exception:
+                return None
 
     def _remember(self, x: EpochInputs, b: BondInputs | None = None):
         d = self.live.setdefault(x.netuid, {})
@@ -102,7 +136,8 @@ class Store:
             self._bonds[(x.netuid, x.block)] = b
 
     def history(self, netuid: int, upto: int | None = None) -> list[EpochInputs]:
-        """Recorded past epochs, the snapshot and any epochs read live since, oldest first; the last one is the current epoch."""
+        """Recorded past epochs, the snapshot and the latest-epoch reads since, oldest first. Epochs read only for a
+        block-pinned link are not added, so one visitor's links never change what another visitor's history shows."""
         if netuid not in self._hist:
             f = self.data_dir.parent / "history" / f"{netuid}.json.gz"
             try:

@@ -125,7 +125,7 @@ pre{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;paddi
   .standings th:nth-child(1){width:40px}.standings th:nth-child(2){width:64px}.standings th:nth-child(3){width:auto}.standings th:nth-child(5){width:72px}
   .hide-s{display:none}
   input[type=range]{width:100%}
-  button.chip,button.uidlink,button.link{flex:0 0 auto}
+  button.chip,.uidlink,button.link{flex:0 0 auto}
 }
 
 /* history strip: one column per recorded epoch, oldest first */
@@ -153,9 +153,11 @@ pre{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;paddi
 button.chip{height:44px;min-width:44px;padding:0 14px;background:var(--sheet);color:var(--ink);border:1px solid #cfccc2;font:500 15px/1 var(--sans)}
 button.chip:hover{background:var(--you-tint);border-color:var(--you);color:var(--you)}
 button.chip small{font-weight:400;color:var(--ink3);margin-left:6px}
-button.uidlink{height:auto;min-height:32px;min-width:32px;padding:0 4px;background:none;color:var(--you);font:inherit;text-decoration:underline;text-underline-offset:2px}
-button.uidlink:hover{background:none;color:var(--ink)}
-tr.me button.uidlink{color:var(--you)}
+.uidlink{display:inline-flex;align-items:center;justify-content:flex-end;min-height:32px;min-width:32px;padding:0 4px;color:var(--you);font:inherit;text-decoration:underline;text-underline-offset:2px}
+.uidlink:hover{color:var(--ink)}
+tr.me .uidlink{color:var(--you)}
+.hkline{margin:-4px 0 10px;font-size:13px;color:var(--ink3)}
+.hkline code{font:400 12.5px var(--mono);color:var(--ink2);word-break:break-all;user-select:all}
 button.link{min-height:44px;display:inline-flex;align-items:center}
 .sub button.link{min-height:32px}
 input[type=range]{min-height:44px}

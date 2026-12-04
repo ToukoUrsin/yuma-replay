@@ -4,6 +4,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const pct = (x, d) => { x = +x || 0; if (x <= 0) return "0%"; if (x < 0.001) return "<0.1%"; return (x * 100).toFixed(d ?? (x < 0.1 ? 1 : 0)) + "%"; };
 const fw = x => { x = +x || 0; if (x <= 0) return "0"; if (x < 0.0001) return "<0.01%"; return (x * 100).toFixed(x < 0.01 ? 2 : 1) + "%"; };
 const short = h => h ? h.slice(0, 6) + "…" + h.slice(-4) : "";
+// UID links are real links (open in a new tab, copy); a plain click replays in place
+const ulink = (d, u) => `<a class="uidlink" href="?netuid=${d.netuid}&uid=${u}&block=${d.block}" data-uid="${u}">${u}</a>`;
 let NUM = null, ctrl = null, current = null, wiTimer = null, wiSeq = 0;
 const ALPHA = x => { x = +x || 0; return x === 0 ? "0" : x >= 100 ? Math.round(x).toLocaleString("en") : x >= 1 ? x.toFixed(2) : x.toFixed(4); };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
@@ -103,7 +105,13 @@ async function run(push = true, live = false, block = null) {
   const netuid = $("#netuid").value, uid = $("#uid").value.trim();
   const bad = !uid ? "Enter a UID (a number like 42) or a hotkey (starts with 5)."
     : !/^\d+$/.test(uid) && !/^5[1-9A-HJ-NP-Za-km-z]{40,60}$/.test(uid) ? "That is neither a UID (a whole number) nor an SS58 hotkey." : "";
-  if (bad) { setErr(bad); $("#uid").focus(); return; }   // keep whatever result is on screen
+  if (bad) {
+    // the screen and the link must not keep showing the previous UID under an error about this input
+    setErr(bad); $("#uid").focus(); clearResult(); if (ctrl) ctrl.abort();
+    const url = `?netuid=${netuid}${uid ? "&uid=" + encodeURIComponent(uid) : ""}`;
+    if (location.search !== url) (push ? history.pushState : history.replaceState).call(history, {}, "", url);
+    return;
+  }
   setErr("");
   if (ctrl) ctrl.abort();
   ctrl = new AbortController();
@@ -141,8 +149,8 @@ function verdict(d) {
 function chart(d, width) {
   // validators sorted by weight to this UID; bar width = stake share, height = weight; line = consensus
   const vs = d.validators.filter(v => v.stake_share > 0).slice().sort((a, b) => b.weight - a.weight);
-  const W = Math.round(Math.min(720, Math.max(280, width || 560))), H = 226, L = 44, B = 36, T = 12, R = 18, iw = W - L - R, ih = H - T - B;
-  const maxW = Math.max(d.consensus, ...vs.map(v => v.weight), 1e-9) * 1.12;
+  const W = Math.round(Math.min(720, Math.max(280, width || 560))), H = 226, L = 50, B = 36, T = 12, R = 18, iw = W - L - R, ih = H - T - B;
+  const maxW = Math.min(1, Math.max(d.consensus, ...vs.map(v => v.weight), 1e-9) * 1.12);   // a share of a validator's weights tops out at 100%
   const y = w => T + ih - (w / maxW) * ih;
   let x = L, bars = "", kx = null, cum = 0;
   for (const v of vs) {
@@ -160,7 +168,7 @@ function chart(d, width) {
   const ticks = [0, .25, .5, .75, 1].map(f => `<text x="${L + f * iw}" y="${T + ih + 16}" text-anchor="${f === 1 ? "end" : f === 0 ? "start" : "middle"}">${f * 100}%</text>`).join("") + `<text x="${L + iw / 2}" y="${H - 2}" text-anchor="middle">cumulative share of validator stake</text>`;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight each validator gave UID ${d.uid}, width by stake, with the consensus line at ${fw(d.consensus)}">
     <g font-family="Barlow, sans-serif" font-size="12" fill="#4a4d55">${ticks}
-      <text x="${L - 8}" y="${T + 8}" text-anchor="end">${fw(maxW)}</text><text x="${L - 8}" y="${T + ih}" text-anchor="end">0</text></g>
+      <text x="${L - 8}" y="${T + 8}" text-anchor="end">${maxW >= 0.01 ? Math.round(maxW * 100) + "%" : fw(maxW)}</text><text x="${L - 8}" y="${T + ih}" text-anchor="end">0</text></g>
     <line x1="${L}" x2="${L + iw}" y1="${T + ih}" y2="${T + ih}" stroke="#16181d"/>
     ${bars}
     ${kx !== null ? `<line x1="${kx}" x2="${kx}" y1="${T}" y2="${T + ih}" stroke="#6b6e76" stroke-dasharray="3 3"/><text x="${kx > L + iw - 90 ? kx - 4 : kx + 4}" text-anchor="${kx > L + iw - 90 ? "end" : "start"}" y="${T + 10}" font-family="Barlow, sans-serif" font-size="12" fill="#6b6e76">kappa ${pct(d.kappa)}</text>` : ""}
@@ -180,16 +188,17 @@ function render(d) {
   const opts = d.validators.filter(v => v.uid !== d.uid).map(v => `<option value="${v.uid}" ${v.uid === d.lever_validator ? "selected" : ""}>Validator ${v.uid} (${pct(v.stake_share)} stake)</option>`).join("");
   const any = !d.is_validator && d.validators.some(v => v.weight > 0);
   const chainLine = d.chain_incentive == null || d.is_validator ? "" : ` The chain stored ${pct(d.chain_incentive, d.chain_incentive < 0.01 ? 2 : 1)}.`;
-  const off = d.chain_incentive != null && Math.abs(d.incentive - d.chain_incentive) > 0.0005;
+  const off = d.chain_u16 != null && !d.is_validator && d.chain_u16 !== d.incentive_u16;   // any difference in the stored u16, however small
   const src = d.source || {};
   const srcLine = src.kind === "live" ? `read live from the chain ${when(src.read_at)}` : src.kind === "pinned" ? `pinned by this link${src.latest_block && src.latest_block !== d.block ? ` (latest we hold: block ${src.latest_block.toLocaleString("en")})` : ""}` : `recorded ${when(src.read_at) || "from the chain"}`;
   const e = d.earnings;
   const money = e ? `<p class="money"><b>${ALPHA(e.emission_alpha)} α</b> emission at this epoch${e.emission_alpha > 0 ? `, about ${ALPHA(e.emission_alpha * e.epochs_per_day)} α a day at this rate` : ""}${d.is_validator ? ` · dividends ${e.dividends_exact ? "replayed bit-exact from bonds" : `replay ${Math.abs(Math.floor(e.dividends * 65535) - Math.round(e.chain_dividends * 65535))} of 65,535 off the chain's`}` : ""}</p>` : "";
-  const warn = [src.note, off ? `For this UID the replay (${pct(d.incentive, 2)}) differs from what the chain stored (${pct(d.chain_incentive, 2)}). Trust the chain's number; the reasons below describe the replay.` : ""].filter(Boolean);
+  const warn = [src.note, off ? `For this UID the replay is not bit-exact: it gives ${d.incentive_u16.toLocaleString("en")} of 65,535 (${pct(d.incentive, 2)}), the chain stored ${d.chain_u16.toLocaleString("en")} (${pct(d.chain_incentive, 2)}), ${Math.abs(d.chain_u16 - d.incentive_u16).toLocaleString("en")} of 65,535 apart. Trust the chain's number; the reasons below describe the replay.` : ""].filter(Boolean);
   $("#result").innerHTML = `
     <article class="panel">
       <h1 class="verdict">${verdict(d)}</h1>
       <p class="sub">SN${d.netuid}${s.name ? " · " + esc(s.name) : ""} · epoch at block ${d.block.toLocaleString("en")}, ${srcLine}.${chainLine} <button type="button" id="live" class="link">Replay the latest epoch</button></p>
+      ${d.hotkey ? `<p class="hkline">Hotkey <code title="Full SS58 hotkey">${esc(d.hotkey)}</code></p>` : ""}
       ${money}
       ${warn.map(w => `<p class="warn">${esc(w)}</p>`).join("")}
       <ul class="reasons">${d.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
@@ -222,7 +231,6 @@ function render(d) {
   const cb = $("#chartbox"); if (cb) cb.innerHTML = chart(d, cb.clientWidth);
   renderStandings(d);
   $("#live").addEventListener("click", () => run(true, true));
-  $("#result").querySelectorAll(".uidlink").forEach(b => b.addEventListener("click", () => { $("#uid").value = b.dataset.uid; run(true); }));
   const wv = $("#wi-v"), ww = $("#wi-w"), wk = $("#wi-k");
   if (wv && ww && wk) {
     const vNow = () => d.validators.find(x => x.uid === +wv.value);
@@ -256,7 +264,7 @@ function histHTML(d) {
       <small>${last ? "this epoch" : "−" + e.epochs_back}</small><em>${lab[e.code] || ""}</em></li>${""}`.replace("<li class=\"", gap ? "<li class=\"gap " : "<li class=\"");
   }).join("");
   const c = h.change, ex = eps.filter(e => e.exact).length;
-  const why = c ? `<p class="hnote">Between blocks ${c.from_block.toLocaleString("en")} and ${c.to_block.toLocaleString("en")}${c.epochs_apart > 1 ? ` (${c.epochs_apart} epochs apart)` : ""} it went from ${pct(c.from, 1)} to ${pct(c.to, 1)}. The biggest move: validator ${c.validator} (${pct(c.stake_to)} of stake) ${c.weight_to > c.weight_from ? "raised" : "cut"} its weight to this UID from ${fw(c.weight_from)} to ${fw(c.weight_to)} of its weights.</p>` : "";
+  const why = c ? `<p class="hnote">${c.epochs_apart > 1 ? `The epochs in between paid within 5% of this one. The last that paid noticeably differently was ${c.epochs_apart} epochs back (block ${c.from_block.toLocaleString("en")}): ${pct(c.from, 1)} then, ${pct(c.to, 1)} now.` : `It went from ${pct(c.from, 1)} at block ${c.from_block.toLocaleString("en")} to ${pct(c.to, 1)} now.`} The biggest move since: validator ${c.validator} (${pct(c.stake_to)} of stake) ${c.weight_to > c.weight_from ? "raised" : "cut"} its weight to this UID from ${fw(c.weight_from)} to ${fw(c.weight_to)} of its weights.</p>` : "";
   return `<div class="hist"><h3>Last ${eps.length} epochs</h3><ol>${cols}</ol>
     <p class="hnote fine">Chain-stored incentive per epoch, oldest first, labelled by how many epochs back${eps.some((e, i) => i > 0 && eps[i - 1].epochs_back - e.epochs_back > 1) ? " (a gap mark means epochs in between were not recorded)" : ""}. The replay matches it bit for bit in ${ex} of ${eps.length}.</p>${why}</div>`;
 }
@@ -284,7 +292,7 @@ async function whatIf() {
     const a = r.alpha_after != null ? ` That is about <b>${ALPHA(r.alpha_after)} α</b> per epoch (${ALPHA(r.alpha_per_day_after)} α a day) instead of ${ALPHA(r.alpha_before)}.` : "";
     $("#wi-res").innerHTML = same
       ? `With ${what}, UID ${d.uid} would still get <b>${p(r.after)}</b>${r.after <= 1e-9 ? ": the stake backing it stays below kappa" : ""}.`
-      : `With ${what}, UID ${d.uid} would get <b>${p(r.after)}</b> of miner incentive instead of ${p(r.before)}, everything else in this epoch unchanged.${a}`;
+      : `With ${what}, UID ${d.uid} would get <b>${p(r.after)}</b> of miner incentive instead of ${p(r.before)}. The validator's other weights are scaled down to make room (the chain normalises each row to 100%); everything else in this epoch is unchanged.${a}`;
     const dv = r.dividends;
     if (dv && Math.abs(dv.after - dv.before) >= 1 / 65535)
       $("#wi-res").innerHTML += ` Validator ${dv.uid}'s dividends: <b>${p(dv.after)}</b> instead of ${p(dv.before)} (${ALPHA(dv.alpha_after)} α instead of ${ALPHA(dv.alpha_before)} this epoch; its bonds carry the change into later epochs).`;
@@ -294,7 +302,7 @@ async function whatIf() {
 
 function srcHTML(d) {
   const e = d.earnings; if (!e || !e.dividend_sources.length) return "";
-  const rows = e.dividend_sources.map(t => `<tr><td class="num"><button type="button" class="uidlink" data-uid="${t.uid}">${t.uid}</button></td><td class="num">${pct(t.bond_share)}</td><td class="num">${pct(t.incentive, t.incentive < 0.01 ? 2 : 1)}</td><td class="num">${pct(t.part)}</td></tr>`).join("");
+  const rows = e.dividend_sources.map(t => `<tr><td class="num">${ulink(d, t.uid)}</td><td class="num">${pct(t.bond_share)}</td><td class="num">${pct(t.incentive, t.incentive < 0.01 ? 2 : 1)}</td><td class="num">${pct(t.part)}</td></tr>`).join("");
   return `<div id="divsrc"><h3>Where its dividends come from</h3>
     <p class="card-note" style="margin:0 0 10px">Its share of each miner's bonds (${e.yuma3 ? "Yuma3" : "original Yuma"}, bonds move ${pct(1 - e.bonds_moving_avg)} toward the weights each epoch${e.liquid_alpha ? ", liquid alpha on" : ""}) times what that miner earned.</p>
     <table class="table own"><thead><tr><th class="num">Miner</th><th class="num">Bond share</th><th class="num">Earned</th><th class="num">Of its dividends</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -306,15 +314,21 @@ function renderStandings(d) {
   const inTop = top.some(t => t.uid === d.uid);
   const mx = Math.max(...top.map(t => t.incentive), 1e-9);
   const sbar = x => `<td class="hide-s"><div class="bar"><i style="width:${(x / mx * 100).toFixed(1)}%"></i></div></td>`;
-  let html = top.map((t, i) => `<tr class="${t.uid === d.uid ? "me" : ""}"><td class="pos">${i + 1}</td><td class="num"><button type="button" class="uidlink" data-uid="${t.uid}">${t.uid}</button>${t.uid === s.owner_uid ? ' <span class="tag-own">owner</span>' : ""}</td><td class="hk">${esc(short(t.hotkey || ""))}</td>${sbar(t.incentive)}<td class="num">${pct(t.incentive, t.incentive < 0.01 ? 2 : 1)}</td></tr>`).join("");
-  if (!inTop) html += `<tr class="me"><td class="pos">${d.incentive > 1e-9 ? d.rank : "–"}</td><td class="num">${d.uid}</td><td class="hk">${esc(short(d.hotkey))}</td>${sbar(d.incentive)}<td class="num">${pct(d.incentive, 2)}</td></tr>`;
+  let html = top.map((t, i) => `<tr class="${t.uid === d.uid ? "me" : ""}"><td class="pos">${i + 1}</td><td class="num">${ulink(d, t.uid)}${t.uid === s.owner_uid ? ' <span class="tag-own">owner</span>' : ""}</td><td class="hk" title="${esc(t.hotkey || "")}">${esc(short(t.hotkey || ""))}</td>${sbar(t.incentive)}<td class="num">${pct(t.incentive, t.incentive < 0.01 ? 2 : 1)}</td></tr>`).join("");
+  if (!inTop) html += `<tr class="me"><td class="pos">${d.incentive > 1e-9 ? d.rank : "–"}</td><td class="num">${d.uid}</td><td class="hk" title="${esc(d.hotkey)}">${esc(short(d.hotkey))}</td>${sbar(d.incentive)}<td class="num">${pct(d.incentive, 2)}</td></tr>`;
   tb.innerHTML = html;
   $("#stand-note").textContent = `${s.earning} of ${s.n} UIDs earned incentive this epoch, from ${plural(s.validators, "validator")} with active stake.` + (s.owner_share > 0.05 ? ` The owner's UID ${s.owner_uid} took ${pct(s.owner_share)}.` : "");
   $("#standings").hidden = false;
-  tb.querySelectorAll(".uidlink").forEach(b => b.addEventListener("click", () => { $("#uid").value = b.dataset.uid; run(true); window.scrollTo({ top: 0, behavior: "smooth" }); }));
 }
 
 $("#q").addEventListener("submit", e => { e.preventDefault(); run(true); });
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a.uidlink");
+  if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;   // new tab, copy link: the browser's own
+  e.preventDefault();
+  $("#uid").value = a.dataset.uid; run(true);
+  if (a.closest("#standings")) window.scrollTo({ top: 0, behavior: "smooth" });
+});
 $("#uid").addEventListener("input", () => setErr(""));
 $("#netuid").addEventListener("change", () => {
   $("#uid").value = "";

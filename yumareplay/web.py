@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import explain
-from .store import Store
+from .store import READS_PER_MIN, Store
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
@@ -39,6 +39,9 @@ def _x(netuid: int, live: bool = False, block: int | None = None):
         x, status = store.at(netuid, block)
         cur = store.latest.get(netuid) or store.get(netuid)
         if x is None:
+            if status == "busy":
+                raise HTTPException(429, f"Too many chain reads right now: links to epochs we do not hold re-read the chain, at most "
+                                         f"{READS_PER_MIN} a minute for all visitors. Try again in a minute, or open the newest epoch we hold (block {cur.block:,}).")
             if status.startswith("no epoch"):
                 raise HTTPException(404, f"Subnet {netuid} did not run an epoch at block {block:,}. Links from this site carry the block of an epoch; "
                                          f"the newest one we hold is block {cur.block:,}.")
@@ -69,7 +72,8 @@ def _x(netuid: int, live: bool = False, block: int | None = None):
 
 
 def _hist(netuid: int, x):
-    return store.history(netuid, x.block)
+    # the recorded epochs up to this one, ending with this epoch itself (also when it was read only for a pinned link)
+    return [h for h in store.history(netuid, x.block) if h.block != x.block] + [x]
 
 
 def _uid(x, who: str) -> int:
@@ -134,6 +138,9 @@ def api_explain(netuid: int = Query(..., ge=0, le=4096), uid: str = Query(""), l
     if not out["ok"]:
         raise HTTPException(422 if out.get("unsupported") else 404, out["error"])
     out["source"] = src
+    if out["earnings"] is None and out["is_validator"]:
+        src["note"] = (src.get("note", "") + " " if src.get("note") else "") + \
+            "The bonds for this epoch are not recorded and the chain did not return them, so its dividends, α and dividend sources are not shown here."
     out["summary"] = explain.subnet_summary(explain.main_epoch(x, store.bonds(netuid, x.block))[0])
     out["history"] = explain.history(_hist(netuid, x), u)
     return out

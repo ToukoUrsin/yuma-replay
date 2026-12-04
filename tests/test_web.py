@@ -56,3 +56,27 @@ def test_null_consensus_refused():
     assert all(s["netuid"] not in nulls for s in c.get("/api/subnets").json())
     r = c.get("/api/explain", params={"netuid": nulls[0], "uid": "0"})
     assert r.status_code == 422 and "Null consensus" in r.json()["detail"]
+
+
+def test_pinned_reads_stay_out_of_shared_history():
+    import copy
+    from yumareplay import store as st_mod
+    x = store.get(64)
+    before = [h.block for h in store.history(64)]
+    old = copy.deepcopy(x)
+    old.block = min(before) - 7 * 360
+    store.pinned[(64, old.block)] = old              # as if a visitor opened a link to an older epoch
+    try:
+        assert [h.block for h in store.history(64)] == before
+        d = c.get("/api/explain", params={"netuid": 64, "uid": "0", "block": old.block}).json()
+        assert d["block"] == old.block and d["history"]["epochs"][-1]["block"] == old.block
+        assert len(c.get("/api/explain", params={"netuid": 64, "uid": "0"}).json()["history"]["epochs"]) == len(before)
+    finally:
+        store.pinned.pop((64, old.block), None)
+    saved = store._reads
+    store._reads = [__import__("time").time()] * st_mod.READS_PER_MIN   # the minute's chain reads are used up
+    try:
+        r = c.get("/api/explain", params={"netuid": 64, "uid": "0", "block": 123})
+        assert r.status_code == 429 and "Too many chain reads" in r.json()["detail"]
+    finally:
+        store._reads = saved

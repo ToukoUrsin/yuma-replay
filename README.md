@@ -38,7 +38,7 @@ Reproduce from the recorded chain inputs (no network needed):
 ```
 pip install -e ".[test]"
 python scripts/make_numbers.py      # recomputes every replay from data/epochs/*.json, rewrites data/verify.jsonl and numbers.json
-pytest -q                           # 32 tests: Yuma math on hand-made and recorded finney epochs, history, the CLI, the HTTP API
+pytest -q                           # 33 tests: Yuma math on hand-made and recorded finney epochs, history, the CLI, the HTTP API
 ```
 
 Re-record from the live chain (about 4 minutes for all 128 subnets on the public endpoint; it backs off when rate-limited):
@@ -124,7 +124,7 @@ Incentive is then stored as the chain stores it, `floor(I * 65535)`. `yumareplay
 
 ## Security
 
-Read-only. No wallet, no keys, no signing. Inputs are validated (UID must be an integer in range, hotkey must be registered on the subnet). Live chain reads are limited to one per subnet per two minutes; on any chain error the site serves the recorded snapshot and says so.
+Read-only. No wallet, no keys, no signing. Inputs are validated (UID must be an integer in range, hotkey must be registered on the subnet). "Replay the latest epoch" re-reads the chain at most once per subnet per two minutes. A link pinned to an epoch the server does not hold re-reads the chain too: at most 12 such reads a minute for all visitors, one at a time, at most 64 such epochs kept in memory, and they are never added to the history other visitors see. On any chain error the site serves the recorded snapshot and says so.
 
 ## Who it is for and how it spreads
 

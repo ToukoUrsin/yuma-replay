@@ -140,7 +140,7 @@ def explain_uid(x: EpochInputs, uid: int, b: "bondmath.BondInputs | None" = None
         own = [{"uid": u, "weight": w, "kept": k, "consensus": float(C[u]), "incentive": float(q[u] / U16)}
                for u, w, k in sorted(cut, key=lambda t: -t[1])[:15]]
         reasons.append(f"UID {uid} is a validator with {_pct(float(s[uid]))} of active stake. It earns dividends, not miner incentive.")
-        worst = [t for t in cut if t[1] - t[2] > EPS][:3]
+        worst = [t for t in cut if t[1] - t[2] >= 5e-4][:3]   # a clip below display precision would read as "gave 70.0%, consensus 70.0%"
         if not cut:
             msg = "It set no weights that count this epoch. "
         elif vtrust >= 0.9995:
