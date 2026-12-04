@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-03T22:14:39Z",
+ "generated_at": "2026-12-04T01:24:35Z",
  "source": "data/epochs/*.json recorded from Bittensor finney by scripts/verify_network.py; recomputed by scripts/make_numbers.py",
  "network": {
   "subnets_read": 128,
@@ -22,7 +22,39 @@
   "strict_matched": 99,
   "strict_naive_matched": 74,
   "spread_strict_matched": 60,
-  "spread_strict_naive_matched": 42
+  "spread_strict_naive_matched": 42,
+  "exact": 118,
+  "exact_naive": 70,
+  "spread_exact": 79,
+  "spread_exact_naive": 38,
+  "uids": 28749,
+  "uids_differ": 18,
+  "uids_differ_naive": 1924,
+  "not_exact": [
+   {
+    "netuid": 45,
+    "uids": 16,
+    "max_units_off": 7
+   },
+   {
+    "netuid": 60,
+    "uids": 1,
+    "max_units_off": 1
+   },
+   {
+    "netuid": 91,
+    "uids": 1,
+    "max_units_off": 1
+   }
+  ]
+ },
+ "history": {
+  "subnets": 120,
+  "epochs": 475,
+  "exact": 468,
+  "uids": 112690,
+  "differ": 7,
+  "block_min": 9615329
  },
  "example": {
   "netuid": 18,

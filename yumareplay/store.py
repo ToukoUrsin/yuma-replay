@@ -1,12 +1,13 @@
 """Epoch input cache: a bundled snapshot (data/epochs) plus live refreshes from the chain."""
 from __future__ import annotations
 
-import json, threading, time
+import gzip, json, threading, time
 from pathlib import Path
 
 from .yuma import EpochInputs
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "epochs"
+HISTORY = DATA.parent / "history"
 
 
 class Store:
@@ -17,6 +18,7 @@ class Store:
         self.locks: dict[int, threading.Lock] = {}
         self.min_refresh_s = min_refresh_s
         self._st = None
+        self._hist: dict[int, list[EpochInputs]] = {}
         self._load()
 
     def _load(self):
@@ -34,6 +36,19 @@ class Store:
 
     def get(self, netuid: int) -> EpochInputs | None:
         return self.cache.get(netuid)
+
+    def history(self, netuid: int) -> list[EpochInputs]:
+        """Recorded past epochs (oldest first) followed by the current one."""
+        if netuid not in self._hist:
+            f = self.data_dir.parent / "history" / f"{netuid}.json.gz"
+            try:
+                self._hist[netuid] = [EpochInputs.from_dict(e) for e in json.load(gzip.open(f, "rt"))] if f.exists() else []
+            except Exception:
+                self._hist[netuid] = []
+        cur = self.cache.get(netuid)
+        if cur is None:
+            return []
+        return [x for x in self._hist[netuid] if x.block < cur.block] + [cur]
 
     def source(self, netuid: int) -> dict:
         """Where the cached epoch for a subnet came from: the bundled recording or a live read (and when)."""

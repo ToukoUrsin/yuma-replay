@@ -7,3 +7,4 @@ data/*.log
 build/
 .impeccable/
 PRODUCT.md
+data/history/log-*

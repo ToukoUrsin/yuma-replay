@@ -126,3 +126,21 @@ pre{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;paddi
   .hide-s{display:none}
   input[type=range]{width:100%}
 }
+
+/* history strip: one column per recorded epoch, oldest first */
+.hist{margin:22px 0 4px;padding-top:18px;border-top:1px solid var(--rule)}
+.hist h3{margin:0 0 12px}
+.hist ol{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;max-width:560px}
+.hist li{display:grid;grid-template-rows:auto 72px auto auto;justify-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.hist li b{font:600 14px var(--cond);color:var(--ink)}
+.hist .hb{width:100%;max-width:44px;height:72px;display:flex;align-items:flex-end;border-bottom:1px solid var(--ink)}
+.hist .hb i{display:block;width:100%;background:var(--ink);opacity:.82;min-height:0;border-radius:2px 2px 0 0}
+.hist li.now .hb i{background:var(--you);opacity:1}
+.hist li.now b{color:var(--you)}
+.hist small{font-size:12px;color:var(--ink3)}
+.hist em{font-style:normal;font-size:11.5px;color:var(--ink2);text-align:center;line-height:1.2}
+.hnote{margin:10px 0 0;max-width:62ch;color:var(--ink2);font-size:15px}
+.hnote.fine{font-size:13px;color:var(--ink3)}
+.table.own td,.table.own th{text-align:right}
+.table.own{margin-bottom:22px}
+@media (max-width:520px){.hist ol{gap:6px}.hist li b{font-size:12.5px}.hist em{font-size:10.5px}}

@@ -34,19 +34,20 @@ def activity_cutoff(hp: dict) -> int:
     return int(hp.get("activity_cutoff") or 5000)
 
 
-def fetch_epoch_inputs(st, netuid: int, weights_at: str = "epoch") -> EpochInputs | None:
-    """Inputs for the most recent epoch of `netuid`.
+def fetch_epoch_inputs(st, netuid: int, weights_at: str = "epoch", before_block: int | None = None) -> EpochInputs | None:
+    """Inputs for the most recent epoch of `netuid` (or the last epoch at or before `before_block`).
 
     Stake and registrations are read one block before the epoch. Weights are read at the epoch
     block itself because commit-reveal subnets reveal rows in that block before the epoch runs
     (`weights_at="before"` reads them one block earlier instead).
     """
-    now = st.subnets.metagraph(netuid=netuid)
+    view = st.at(before_block) if before_block else st
+    now = view.subnets.metagraph(netuid=netuid)
     if now is None or not now.neurons:
         return None
     E = int(now.last_step)
-    hp = st.subnets.subnet_hyperparameters(netuid=netuid) or {}
     before = st.at(E - 1)
+    hp = (before if before_block else st).subnets.subnet_hyperparameters(netuid=netuid) or {}
     m0 = before.subnets.metagraph(netuid=netuid)
     at_e = st.at(E)
     wview = at_e if weights_at == "epoch" else before

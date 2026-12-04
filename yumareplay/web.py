@@ -87,7 +87,16 @@ def api_explain(netuid: int = Query(..., ge=0, le=4096), uid: str = Query(""), l
         raise HTTPException(422 if out.get("unsupported") else 404, out["error"])
     out["source"] = src
     out["summary"] = explain.subnet_summary(x)
+    out["history"] = explain.history(store.history(netuid), u)
     return out
+
+
+@app.get("/api/history")
+def api_history(netuid: int = Query(..., ge=0, le=4096), uid: str = Query("")):
+    """One UID across the recorded epochs: replayed and stored incentive per epoch, why, and which validator's weight moved."""
+    x, _ = _x(netuid)
+    _yuma(x)
+    return explain.history(store.history(netuid), _uid(x, uid))
 
 
 @app.get("/api/whatif")

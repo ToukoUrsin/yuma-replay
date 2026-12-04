@@ -1,2 +1,0 @@
-{"netuid": 76, "name": "Ormas", "block": 9643848, "n": 256, "consensus": 0, "yuma": 3, "commit_reveal": true, "weights_at": "epoch", "validators": 6, "earning": 3, "l1": 4e-05, "l1_naive": 1e-05}
-{"netuid": 89, "name": "InfiniteQuant", "block": 9643699, "n": 256, "consensus": 0, "yuma": 2, "commit_reveal": true, "weights_at": "epoch", "validators": 8, "earning": 30, "l1": 0.00036, "l1_naive": 0.05714}

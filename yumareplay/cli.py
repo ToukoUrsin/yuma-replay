@@ -1,60 +1,125 @@
 """yumareplay CLI.
 
   yumareplay explain NETUID UID       why this UID earned what it earned in the last epoch
-  yumareplay whatif NETUID UID --validator V --weight 0.2
-  yumareplay check NETUID [...]       replay vs chain incentive (L1 distance); exits 1 on a mismatch
+  yumareplay history NETUID UID       the same UID across recorded epochs (bundled data only)
+  yumareplay whatif NETUID UID --validator V --weight 0.2 | --kappa 0.6 | --drop V
+  yumareplay check NETUID [...]       replay vs the chain's stored incentive; exits 1 on a mismatch
+
+Without --offline every command reads the chain (finney by default).
 """
 from __future__ import annotations
 
 import argparse, json, sys
 
-from . import chain, explain, yuma
+from . import explain, yuma
+
+
+def _load(path: str, netuid: int):
+    try:
+        with open(path) as f:
+            x = yuma.EpochInputs.from_dict(json.load(f))
+    except FileNotFoundError:
+        sys.exit(f"error: no such file: {path}")
+    except (ValueError, KeyError, TypeError) as e:
+        sys.exit(f"error: {path} is not a saved epoch ({type(e).__name__}: {e})")
+    if x.netuid != netuid:
+        sys.exit(f"error: {path} holds subnet {x.netuid}, not subnet {netuid}")
+    return x
+
+
+def _connect(network):
+    from . import chain
+    try:
+        return chain.connect(network)
+    except Exception as e:
+        sys.exit(f"error: could not reach {network or chain.DEFAULT_NETWORK}: {type(e).__name__}: {e}")
+
+
+def _fetch(st, netuid, network):
+    from . import chain
+    try:
+        x = chain.fetch_epoch_inputs(st, netuid)
+    except Exception as e:
+        sys.exit(f"error: reading subnet {netuid} failed: {type(e).__name__}: {e}")
+    if x is None:
+        sys.exit(f"error: subnet {netuid} not found on {network or chain.DEFAULT_NETWORK}")
+    return x
 
 
 def _inputs(netuid: int, network: str | None, offline: str | None):
-    if offline:
-        return yuma.EpochInputs.from_dict(json.load(open(offline)))
-    x = chain.fetch_epoch_inputs(chain.connect(network), netuid)
-    if x is None:
-        sys.exit(f"subnet {netuid} not found on {network or chain.DEFAULT_NETWORK}")
-    return x
+    return _load(offline, netuid) if offline else _fetch(_connect(network), netuid, network)
 
 
 def _uid(x, who: str) -> int:
     if who.lstrip("-").isdigit():
-        return int(who)
+        u = int(who)
+        if not 0 <= u < x.n:
+            sys.exit(f"error: UID {u} is not registered on subnet {x.netuid} (it has UIDs 0-{x.n - 1})")
+        return u
     hks = x.meta.get("hotkeys") or []
     if who in hks:
         return hks.index(who)
-    sys.exit(f"hotkey {who} is not registered on subnet {x.netuid}")
+    sys.exit(f"error: hotkey {who} is not registered on subnet {x.netuid}")
+
+
+def _pct(v):
+    return "-" if v is None else f"{v*100:.3f}%"
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="yumareplay", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--network", help="finney (default), test, local, or a ws(s):// endpoint")
     p.add_argument("--json", action="store_true", help="machine-readable output")
-    p.add_argument("--offline", metavar="FILE", help="replay saved epoch inputs instead of reading the chain")
+    p.add_argument("--offline", metavar="FILE", help="replay a saved epoch (data/epochs/N.json) instead of reading the chain")
     sub = p.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("explain"); e.add_argument("netuid", type=int); e.add_argument("uid", help="UID or hotkey")
+    h = sub.add_parser("history"); h.add_argument("netuid", type=int); h.add_argument("uid", help="UID or hotkey")
     w = sub.add_parser("whatif"); w.add_argument("netuid", type=int); w.add_argument("uid")
-    w.add_argument("--validator", type=int); w.add_argument("--weight", type=float); w.add_argument("--kappa", type=float); w.add_argument("--drop", type=int)
+    w.add_argument("--validator", type=int, help="validator UID whose weight to change")
+    w.add_argument("--weight", type=float, help="new weight for UID in that validator's row, 0..1")
+    w.add_argument("--kappa", type=float, help="consensus threshold, 0..1")
+    w.add_argument("--drop", type=int, help="validator UID to remove")
     c = sub.add_parser("check"); c.add_argument("netuid", type=int, nargs="+")
     c.add_argument("--max-l1", type=float, default=0.01, help="L1 distance that still counts as a match (default 0.01)")
     a = p.parse_args(argv)
 
     if a.cmd == "check":
-        st = None if a.offline else chain.connect(a.network)
+        if a.offline and len(a.netuid) > 1:
+            sys.exit("error: --offline replays one file, so check takes one netuid with it")
+        st = None if a.offline else _connect(a.network)
         bad = 0
         for n in a.netuid:
-            x = yuma.EpochInputs.from_dict(json.load(open(a.offline))) if a.offline else chain.fetch_epoch_inputs(st, n)
-            if x is None:
-                print(f"SN{n}: not found"); bad += 1; continue
+            x = _load(a.offline, n) if a.offline else _fetch(st, n, a.network)
             r = yuma.run_epoch(x)
             d = yuma.l1(r.incentive, x.chain_incentive)
+            differ = int((r.incentive_u16 != yuma.chain_u16(x)).sum())
             bad += d > a.max_l1
-            print(json.dumps({"netuid": n, "block": x.block, "l1": round(d, 6), "match": d <= a.max_l1}) if a.json
-                  else f"SN{n} epoch {x.block}: replay vs chain L1 = {d:.6f} ({'match' if d <= a.max_l1 else 'MISMATCH'})")
+            print(json.dumps({"netuid": n, "block": x.block, "l1": round(d, 6), "uids": x.n, "uids_differ": differ,
+                              "match": d <= a.max_l1}) if a.json
+                  else f"SN{n} epoch {x.block}: {x.n - differ}/{x.n} UIDs bit-exact, L1 = {d:.6f} ({'match' if d <= a.max_l1 else 'MISMATCH'})")
         sys.exit(1 if bad else 0)   # non-zero exit lets CI fail on a mismatch
+
+    if a.cmd == "history":
+        from .store import Store
+        s = Store()
+        x = s.get(a.netuid)
+        if x is None:
+            sys.exit(f"error: subnet {a.netuid} is not in the bundled data")
+        uid = _uid(x, a.uid)
+        out = explain.history(s.history(a.netuid), uid)
+        if a.json:
+            print(json.dumps(out, indent=2)); return
+        print(f"SN{a.netuid} UID {uid}: {len(out['epochs'])} recorded epochs, oldest first")
+        for ep in out["epochs"]:
+            if ep["code"] == "other_hotkey":
+                print(f"  {ep['block']:>9}  another hotkey held this UID"); continue
+            print(f"  {ep['block']:>9}  replay {_pct(ep['incentive']):>9}  chain {_pct(ep['chain']):>9}  {'exact' if ep['exact'] else 'DIFFERS'}  {ep['code']}")
+        ch = out["change"]
+        if ch:
+            print(f"Biggest change {ch['from_block']} -> {ch['to_block']}: validator {ch['validator']} weight to this UID "
+                  f"{ch['weight_from']*100:.2f}% -> {ch['weight_to']*100:.2f}% (stake {ch['stake_from']*100:.1f}% -> {ch['stake_to']*100:.1f}%)")
+        return
+
     x = _inputs(a.netuid, a.network, a.offline)
     uid = _uid(x, a.uid)
     if a.cmd == "explain":
@@ -64,17 +129,27 @@ def main(argv=None):
         if not out["ok"]:
             sys.exit(out["error"])
         print(f"SN{x.netuid} {x.meta.get('name','')} - epoch at block {x.block} - UID {uid}")
-        print(f"incentive {out['incentive']*100:.3f}%  (chain: {out['chain_incentive']*100:.3f}%)" if out["chain_incentive"] is not None else "")
+        if out["chain_incentive"] is not None:
+            same = "bit-exact" if out["incentive_u16"] == out["chain_u16"] else f"differs by {abs(out['incentive_u16'] - out['chain_u16'])} u16 units"
+            print(f"incentive {out['incentive']*100:.3f}%  (chain stored {out['chain_incentive']*100:.3f}%, {same})")
         for line in out["reasons"]:
             print(" -", line)
+        if out["is_validator"] and out["own_weights"]:
+            print("\n  miner     its weight  consensus  kept")
+            for row in out["own_weights"]:
+                print(f"  {row['uid']:>5}  {row['weight']*100:9.2f}%  {row['consensus']*100:8.2f}%  {row['kept']*100:6.2f}%")
         print("\n  validator   stake   weight  clipped-to  contribution")
         for row in out["validators"]:
             print(f"  {row['uid']:>9}  {row['stake_share']*100:5.1f}%  {row['weight']:.4f}  {row['clipped']:.4f}      {row['contribution']:.5f}{'  (outdated)' if row['outdated'] else ''}")
     else:
+        if not explain.is_yuma(x):
+            sys.exit(f"error: subnet {x.netuid} runs the Null consensus, not Yuma")
+        if (a.validator is None) != (a.weight is None):
+            sys.exit("error: --validator and --weight go together")
         try:
             out = explain.what_if(x, uid, validator=a.validator, weight=a.weight, kappa=a.kappa, drop_validator=a.drop)
         except ValueError as err:
-            sys.exit(str(err))
+            sys.exit(f"error: {err}")
         print(json.dumps(out, indent=2) if a.json else f"UID {uid}: {out['before']*100:.3f}% -> {out['after']*100:.3f}%")
 
 

@@ -8,3 +8,4 @@ scripts/diag.py
 scripts/owner_patch.py
 scripts/arch_test.py
 scripts/budget.py
+data/history/log-*

@@ -35,6 +35,19 @@ class EpochInputs:
         return cls(**d)
 
 
+U16 = 65535   # the chain stores incentive as a u16 share of u16::MAX
+
+
+def to_u16(v) -> np.ndarray:
+    """What the chain stores: floor(normalised value * 65535)."""
+    return np.floor(np.asarray(v, float) * U16).astype(np.int64)
+
+
+def chain_u16(x: "EpochInputs") -> np.ndarray:
+    """The chain's stored incentive as integers (the SDK hands them over as u16 / 65535)."""
+    return np.rint(np.asarray(x.chain_incentive[: x.n], float) * U16).astype(np.int64)
+
+
 @dataclass
 class EpochResult:
     stake: np.ndarray        # normalised active validator stake
@@ -45,6 +58,10 @@ class EpochResult:
     incentive: np.ndarray
     active: np.ndarray
     outdated: np.ndarray     # bool matrix: weight dropped because miner re-registered after the validator's last update
+
+    @property
+    def incentive_u16(self) -> np.ndarray:
+        return to_u16(self.incentive)
 
 
 def weighted_quantile_consensus(stake: np.ndarray, W: np.ndarray, kappa: float) -> np.ndarray:
