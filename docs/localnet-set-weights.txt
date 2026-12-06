@@ -1,0 +1,92 @@
+# localnet set_weights demo transcript - 2026-12-06 18:29:59 UTC
+# image: ghcr.io/opentensor/subtensor-localnet:devnet-ready (ghcr.io/opentensor/subtensor-localnet@sha256:592aa28d528ebadba5f83807d0d38e29fa954dd91ac3e180b48259d64a654e8f, created 2026-07-01T15:11:22.003625798Z)
+
+$ docker run -d --name yr-localnet -p 127.0.0.1:19944:9944 -p 127.0.0.1:19945:9945 ghcr.io/opentensor/subtensor-localnet:devnet-ready
+1c122cafec5e54fed2e2514bcb6da3a5b6bd627f8de94b70ab0d9c20096d9525
+
+$ uv run --extra web python scripts/localnet_demo.py --ws ws://127.0.0.1:19944
+# yumareplay set_weights guard on a local subtensor chain
+# date: 2026-12-06 18:30:06 UTC
+# image: ghcr.io/opentensor/subtensor-localnet:devnet-ready
+# endpoint: ws://127.0.0.1:19944  spec_version 424  head #3  bittensor SDK 11.3.8
+# compat shim on: storage items newer than this runtime read as their older equivalent or None (see top of script)
+
+== wallet (temp dir /tmp/yr-localnet-wallet-dy8hsm6d)
+coldkey 5DPKJNFiMJkuiVruzt2pB779nHGqCzTaPiQ5HzownyiFwAM1
+  hotkey owner   5Cvr4xu4DTPm2aVCBxXCVRoq7fPzjDJ2tAfANxJSKJRpFDiR
+  hotkey val1    5E7BHgCt7AbwiLewRiwbiRZWyLA6SmaQarWbiHsGvMABLgKm
+  hotkey val2    5Cr2HFSxpUUUgHA6M1WzPN1C8rco4KzqG6pzaQjwedkRBYZV
+  hotkey minerA  5FpwWVfMPBf4KxWSvYZnThrZmdg5EErvmtWW5ZfW6WK3y79q
+  hotkey minerB  5EfS467NzCL7FD1CyE5nSHLV37EdkqKzvKXmxNeSeNhV6eCB
+  hotkey minerC  5CfTCAJiBAPAD1auEsMxntqY3aFsm1WBEcqzNtPELNN3Pa41
+== fund the coldkey from //Alice
+transfer 20000 TAO: block 0x8982dcf68c4612179de69ecffe38ec2bdea28e22021cd2142d4c73021ca2bb74 ext 5-0002; balance τ20,000.000000000
+sudo network_rate_limit=0: ok (ext 14-0002)
+sudo admin_freeze_window=0: ok (ext 22-0002)
+sudo start_call_delay=0: ok (ext 27-0002)
+== register a subnet
+subnet 2 registered: ext 36-0002
+sudo tempo=100: ok (ext 44-0002)
+sudo commit_reveal_weights_enabled=false: ok (ext 49-0002)
+sudo weights_set_rate_limit=0: ok (ext 57-0002)
+sudo min_allowed_weights=1: ok (ext 62-0002)
+sudo max_registrations_per_block=16: ok (ext 70-0002)
+sudo target_registrations_per_interval=16: ok (ext 75-0002)
+start_call: ok (ext 83-0002)
+== register 2 validator hotkeys and 3 miner hotkeys
+burned_register val1: ext 88-0002
+burned_register val2: ext 96-0002
+burned_register minerA: ext 101-0002
+burned_register minerB: ext 109-0002
+burned_register minerC: ext 114-0002
+uids: owner=0, val1=1, val2=2, minerA=3, minerB=4, minerC=5
+== stake: val2 3000 TAO, then val1 1000 TAO (val1 alone stays under kappa, so it cannot move consensus by itself)
+add_stake val2: ext 122-0002
+add_stake val1: ext 127-0003
+== wait for an epoch (validator permits)
+  uid 0 permit=True stake=10.979720742β
+  uid 1 permit=True stake=52.993803438β
+  uid 2 permit=True stake=789.960818808β
+  uid 3 permit=False stake=0.000000000β
+  uid 4 permit=False stake=0.000000000β
+  uid 5 permit=False stake=0.000000000β
+== both validators score miners A and B (plain bt.set_weights, no guard)
+set_weights val1 {3: 0.6, 4: 0.4}: ext 145-0002
+set_weights val2 {3: 0.5, 4: 0.5}: ext 153-0002
+== wait for an epoch (validator trust stored)
+epoch at block 244: ValidatorTrust val1=0.899992 val2=1.000000
+
+== STEP 1: yumareplay preflight with the bad row (everything on miner C, whom nobody else scores)
+$ yumareplay --network ws://127.0.0.1:19944 preflight 2 1 --weights 5:1.0 --max-drop 0.05
+  (run as a subprocess: python scripts/localnet_demo.py --as-cli ..., i.e. yumareplay.cli.main with the compat shim)
+SN2 validator UID 1 - next epoch at block 344 (~19 min)
+validator trust 0.9000 -> 0.0000   clipped away 100.00% of the row
+dividends share 5.640% -> 2.757% of the validator pool (2.312 -> 1.130 alpha per epoch)
+  miner   your weight  consensus   kept   lost
+      5     100.00%      0.00%   0.00%  100.00%
+miners whose incentive moves: 2; note: Other validators may still change their rows before the epoch.
+FAIL: validator trust falls by 0.9000, more than 0.05
+(exit 1)
+
+== STEP 2: set_weights_checked with the bad row
+on chain before: Weights[2][1] = {3: 65535, 4: 43690}  LastUpdate = 145
+>>> set_weights_checked(2, {5: 1.0}, wallet=Wallet('yrdemo','val1'), network='ws://127.0.0.1:19944', max_drop=0.05)
+PreflightBlocked: pre-flight blocked set_weights: validator trust falls by 0.9000, more than 0.05
+  report: vtrust_before=0.9 vtrust_after=0.0 clipped_share=1.0 epoch_block=344 blocks_left=97
+on chain after:  Weights[2][1] = {3: 65535, 4: 43690}  LastUpdate = 145  (head #250)
+unchanged: True
+
+== STEP 3: set_weights_checked with the good row
+(epoch ran at block 344; head #344)
+>>> set_weights_checked(2, {3: 0.55, 4: 0.45}, wallet=Wallet('yrdemo','val1'), network='ws://127.0.0.1:19944', max_drop=0.05)
+pre-flight: pass=True vtrust_before=0.9 vtrust_after=0.950002 forecast=0.950002 (replay) clipped_share=0.049998 epoch_block=444 blocks_left=100
+ExtrinsicResult: {"success": true, "message": "Success", "block_hash": "0xb4962899571d4e8e236b1891764e3915f07ca005c06040bc36dafcbefbf3dd3b", "extrinsic_id": "345-0002", "fee_tao": 0.0}
+extrinsic hash 0x06d90723a12b7e41e4b3a8adb5e00e8f752505399c57dc1756fb559257b80539  in block #345 0xb4962899571d4e8e236b1891764e3915f07ca005c06040bc36dafcbefbf3dd3b
+on chain now: Weights[2][1] = {3: 65535, 4: 53620}  LastUpdate = 345
+expected (good row max-upscaled to u16): {3: 65535, 4: 53620}  match: True
+next epoch ran at block 444 (pre-flight said 444)
+ValidatorTrust val1 stored: 0.949996   pre-flight predicted: 0.950002   diff -0.000006
+(val2 stored 1.000000)
+compat shim reads in this process: ['SubtensorModule.SubnetEpochConsensus -> None', 'SubtensorModule.ConsensusByMechanism -> SubtensorModule.Consensus', 'SubtensorModule.LiquidAlphaConsensusMode -> None']
+done; temp wallet /tmp/yr-localnet-wallet-dy8hsm6d removed
+(exit 0)

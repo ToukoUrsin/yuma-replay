@@ -133,6 +133,7 @@ def main():
         "preflight": preflight_summary(ROOT / "data" / "preflight_backtest.jsonl"),
         "preflight_example": preflight_example(),
         "clipping": clipping_scan(),
+        "localnet": localnet_run(),
     }
     (ROOT / "numbers.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
@@ -158,6 +159,22 @@ def bonds_summary(ym: list[dict]) -> dict:
         "zero_paid": sum(r["zero"] for r in br), "zero_causes": dict(sorted(zc.items(), key=lambda kv: -kv[1])),
         "zero_immune": sum(r["zero_immune"] for r in br),
     }
+
+
+def localnet_run() -> dict | None:
+    """The set_weights guard on a local subtensor chain, read from its transcript (docs/localnet-set-weights.txt,
+    written by scripts/localnet_demo.py)."""
+    import re
+    f = ROOT / "docs" / "localnet-set-weights.txt"
+    if not f.exists():
+        return None
+    t = f.read_text()
+    g = lambda p: (re.search(p, t) or [None, None])[1]
+    stored, pred = g(r"ValidatorTrust val1 stored: ([\d.]+)"), g(r"pre-flight predicted: ([\d.]+)")
+    return {"source": "docs/localnet-set-weights.txt", "bad_row_blocked": "PreflightBlocked" in t and "unchanged: True" in t,
+            "bad_row_vtrust_after": float(g(r"vtrust_after=([\d.]+) clipped_share=1") or "nan"),
+            "good_row_extrinsic": g(r'"extrinsic_id": "([\d-]+)"'), "good_row_weights_match": "match: True" in t,
+            "vtrust_predicted": float(pred), "vtrust_stored": float(stored), "vtrust_diff": round(float(stored) - float(pred), 6)}
 
 
 def clipping_scan() -> dict:
