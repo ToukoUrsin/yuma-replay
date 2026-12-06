@@ -132,6 +132,7 @@ def main():
         "example": example or {"netuid": ok[0]["netuid"], "uid": 0},
         "preflight": preflight_summary(ROOT / "data" / "preflight_backtest.jsonl"),
         "preflight_example": preflight_example(),
+        "clipping": clipping_scan(),
     }
     (ROOT / "numbers.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
@@ -157,6 +158,29 @@ def bonds_summary(ym: list[dict]) -> dict:
         "zero_paid": sum(r["zero"] for r in br), "zero_causes": dict(sorted(zc.items(), key=lambda kv: -kv[1])),
         "zero_immune": sum(r["zero_immune"] for r in br),
     }
+
+
+def clipping_scan() -> dict:
+    """Share of each active validator's row that consensus clipped away, at the recorded epoch of every Yuma subnet
+    (data/epochs): what pre-flight would have shown each of them before they sent."""
+    import numpy as np
+    from yumareplay import explain
+    c, subs, over = [], set(), set()
+    for f in sorted((ROOT / "data" / "epochs").glob("*.json"), key=lambda p: int(p.stem)):
+        x = yuma.EpochInputs.from_dict(json.loads(f.read_text()))
+        if not explain.is_yuma(x):
+            continue
+        r = yuma.run_epoch(x)
+        for v in range(x.n):
+            if r.stake[v] > 0 and r.W[v].sum() > 0:
+                k = float(r.W[v].sum() - r.Wc[v].sum())
+                c.append(k); subs.add(x.netuid)
+                if k > 0.10:
+                    over.add(x.netuid)
+    c = np.array(c)
+    return {"subnets": len(subs), "validators": len(c), "clipped_over_10pct": int((c > 0.10).sum()),
+            "clipped_over_25pct": int((c > 0.25).sum()), "clipped_over_50pct": int((c > 0.50).sum()),
+            "subnets_with_one_over_10pct": len(over), "mean_clipped": round(float(c.mean()), 4)}
 
 
 def preflight_example() -> dict | None:

@@ -648,6 +648,11 @@ async function pfBoot() {
   const sel = $("#pf-netuid");
   sel.innerHTML = subs.map(s => `<option value="${s.netuid}">SN${s.netuid}${s.name ? " · " + esc(s.name) : ""}</option>`).join("");
   sel.value = H ? H.netuid : "13";
+  const k = num.clipping;
+  if (k && k.validators) {
+    $("#clip-stat").innerHTML = `At the last recorded epoch of ${k.subnets} subnets, <b>${k.clipped_over_10pct} of ${k.validators} active validators</b> had more than 10% of their weights clipped away by consensus; ${k.clipped_over_50pct} lost more than half.`;
+    $("#clip-stat").hidden = false;
+  }
   const p = num.preflight;
   const w60 = p && p.within_60_blocks, far = p && p.over_60_blocks;
   if (p && p.cases && w60 && w60.n && far && far.n) {

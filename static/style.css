@@ -334,3 +334,6 @@ button.copy:hover{background:var(--you-tint);border-color:var(--you);color:var(-
   .pf-picks>*{flex:0 0 auto}
   .hero-h{font-size:40px}
 }
+
+.lede-stat{margin:-6px 0 18px;max-width:62ch;font-size:15px;color:var(--ink2,#555)}
+.lede-stat b{color:var(--ink)}
