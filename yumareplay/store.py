@@ -10,9 +10,12 @@ from .yuma import EpochInputs
 DATA = Path(__file__).resolve().parents[1] / "data" / "epochs"
 HISTORY = DATA.parent / "history"
 BONDS = DATA.parent / "bonds"
-KEEP = 24          # live epochs kept in memory per subnet
+KEEP = 6           # live epochs kept in memory per subnet
 PINNED_MAX = 64    # epochs read for block-pinned links, kept in memory across all subnets (oldest dropped first)
 READS_PER_MIN = 12 # chain reads for block-pinned links, across all visitors
+CURRENT_TTL = 60   # seconds a pre-flight read of the chain head is reused
+CURRENT_MAX = 8    # subnets whose head state is kept for pre-flight
+STALE_S = 3 * 3600 # a default view older than this is re-read when a visitor opens the subnet
 
 
 class Store:
@@ -32,6 +35,8 @@ class Store:
         self._reads: list[float] = []
         self._read_lock = threading.Lock()
         self._rl = threading.Lock()
+        self._current: dict[int, tuple[float, object, object, dict]] = {}   # netuid -> (read time, x, bonds, info)
+        self.view_read_at: dict[int, float] = {}   # netuid -> when the default view was last replaced by a live read
         self._load()
 
     def _load(self):
@@ -157,7 +162,58 @@ class Store:
     def source(self, netuid: int) -> dict:
         """Where the cached epoch for a subnet came from: the bundled recording or a live read (and when)."""
         x = self.cache.get(netuid)
-        return {"kind": "snapshot", "read_at": (x.meta.get("recorded_at") if x else None)}
+        kind = "live" if netuid in self.view_read_at else "snapshot"
+        return {"kind": kind, "read_at": (x.meta.get("recorded_at") if x else None)}
+
+    def stale(self, netuid: int) -> bool:
+        t = self.view_read_at.get(netuid)
+        if t is None:
+            x = self.cache.get(netuid)
+            try:
+                t = time.mktime(time.strptime(x.meta.get("recorded_at"), "%Y-%m-%dT%H:%M:%SZ")) - time.timezone
+            except Exception:
+                t = 0
+        return time.time() - t > STALE_S
+
+    def freshen(self, netuid: int) -> str:
+        """Make the subnet's default view its newest epoch on chain (bit-exact checks still compare with what the chain
+        stored at that epoch). Rate-limited with the pinned-link reads; keeps one epoch per subnet in memory."""
+        if netuid not in self.cache or not self._take_read():
+            return "busy"
+        x, status = self.refresh(netuid)
+        if x is None:
+            return status
+        old = self.cache.get(netuid)
+        if old is None or x.block >= old.block:
+            self.cache[netuid] = x
+            self.view_read_at[netuid] = time.time()
+            if old is not None and old.block != x.block and old is not self._snapshot.get(netuid):
+                self._bonds.pop((netuid, old.block), None)
+        return status
+
+    def current(self, netuid: int):
+        """The chain head as inputs of the subnet's next epoch (for pre-flight): (x, bonds, info, status)."""
+        hit = self._current.get(netuid)
+        if hit and time.time() - hit[0] < CURRENT_TTL:
+            return hit[1], hit[2], hit[3], "recent"
+        if not self._take_read():
+            return None, None, None, "busy"
+        from . import chain
+        with self._read_lock:
+            try:
+                if self._st is None:
+                    self._st = chain.connect()
+                x, bd, info = chain.fetch_current_inputs(self._st, netuid)
+            except Exception as e:
+                self._st = None
+                return None, None, None, f"chain error: {type(e).__name__}"
+        if x is None:
+            return None, None, None, "subnet not found"
+        b = BondInputs.from_dict(bd)
+        self._current[netuid] = (time.time(), x, b, info)
+        while len(self._current) > CURRENT_MAX:
+            self._current.pop(min(self._current, key=lambda k: self._current[k][0]))
+        return x, b, info, "live"
 
     def read_at(self, netuid: int) -> str | None:
         t = self.fetched_at.get(netuid)

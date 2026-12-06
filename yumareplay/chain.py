@@ -53,9 +53,12 @@ def _bonds(view, index: int) -> dict:
     return out
 
 
-def fetch_bond_inputs(st, netuid: int, E: int) -> dict:
-    """What the bonds and dividends step of epoch E needs, plus what the chain stored at E (see yumareplay.bonds)."""
-    vb, ve = st.at(E - 1), st.at(E)
+def fetch_bond_inputs(st, netuid: int, E: int, vb=None, ve=None) -> dict:
+    """What the bonds and dividends step of epoch E needs, plus what the chain stored at E (see yumareplay.bonds).
+
+    vb/ve: the views to read the inputs and the stored results from (default: E-1 and E). Pre-flight passes the
+    current head for both, for an epoch that has not run yet."""
+    vb, ve = vb or st.at(E - 1), ve or st.at(E)
     M = S.SubtensorModule
     q = lambda view, item, key=netuid: view.query(item, [key])  # noqa: E731
     count = int(_plain(q(vb, M.MechanismCountCurrent)) or 1)
@@ -168,3 +171,51 @@ def fetch_epoch_inputs(st, netuid: int, weights_at: str = "epoch", before_block:
             "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         },
     )
+
+
+def fetch_current_inputs(st, netuid: int):
+    """The chain as it stands now, set up as the inputs of the subnet's NEXT epoch (which has not run yet).
+
+    Returns (EpochInputs, bond-input dict, info). Stake, permits, weights and bonds are read at one pinned head block;
+    `block` is the block the chain says the next epoch starts at. chain_incentive is empty: the epoch has not run.
+    On commit-reveal subnets other validators' newest weights are still encrypted, so their last revealed rows are used.
+    """
+    m = st.subnets.metagraph(netuid=netuid)
+    if m is None or not m.neurons:
+        return None, None, None
+    head = int(m.block)
+    v = st.at(head)
+    hp = v.subnets.subnet_hyperparameters(netuid=netuid) or {}
+    try:
+        nxt = v.epochs.next_epoch_start_block(netuid=netuid)
+    except Exception:
+        nxt = None
+    tempo = int(m.tempo or hp.get("tempo") or 360)
+    E = int(nxt) if nxt else int(m.last_step) + tempo + 1
+    weights = v.weights.weights(netuid=netuid)
+    n = len(m.neurons)
+    owner_hk = str(getattr(m, "owner_hotkey", "") or "")
+    owner_uid = next((int(x.uid) for x in m.neurons if str(x.hotkey) == owner_hk), -1)
+    kappa = hp.get("kappa", 32767)
+    kappa = kappa / 65535 if kappa > 1 else float(kappa)
+    x = EpochInputs(
+        netuid=netuid, block=E, n=n, kappa=kappa, activity_cutoff=activity_cutoff(hp),
+        stake=[_amount(a.total_stake) for a in m.neurons],
+        validator_permit=[bool(a.validator_permit) for a in m.neurons],
+        last_update=[int(a.last_update) for a in m.neurons],
+        block_at_registration=[int(a.block_at_registration) for a in m.neurons],
+        weights={int(a): {int(u): float(w) for u, w in row.items()} for a, row in weights.items()},
+        chain_incentive=[], owner_uid=owner_uid,
+        meta={"name": str(m.name or ""), "tempo": tempo, "yuma_version": hp.get("yuma_version"),
+              "epoch_consensus": hp.get("epoch_consensus"), "commit_reveal": bool(hp.get("commit_reveal_weights_enabled")),
+              "hotkeys": [str(a.hotkey) for a in m.neurons], "network": getattr(st, "network", DEFAULT_NETWORK),
+              "head": head, "last_epoch": int(m.last_step),
+              "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
+    )
+    try:   # what the chain stored at the last epoch: the base of the delta forecast
+        x.meta["vtrust_last"] = [a / 65535 for a in _vec(v.query(S.SubtensorModule.ValidatorTrust, [netuid]))]
+    except Exception:
+        pass
+    b = fetch_bond_inputs(st, netuid, E, vb=v, ve=v)
+    return x, b, {"head": head, "next_epoch": E, "last_epoch": int(m.last_step), "tempo": tempo,
+                  "blocks_left": max(0, E - head), "commit_reveal": x.meta["commit_reveal"]}

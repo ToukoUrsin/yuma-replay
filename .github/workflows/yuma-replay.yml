@@ -1,0 +1,45 @@
+# Uses this repo's own GitHub Action (action.yml) the way a subnet or validator repo would.
+name: yuma-replay
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"   # daily: replay live subnets against what the chain stored
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[test,web]"
+      - run: scripts/ci.sh
+  replay-live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replay SN18 and SN64's latest epochs, bit-exact against the chain
+        uses: ./
+        with: { command: check, netuid: "18 64" }
+  preflight-pass:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Pre-flight, live: SN13 validator UID 3, its current row, must keep 50% validator trust"
+        uses: ./
+        with: { command: preflight, netuid: "13", validator: "3", min-vtrust: "0.5" }
+  preflight-blocks-a-bad-row:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Pre-flight, recorded epoch: moving SN13 UID 3's whole row to miner 10 must be refused"
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with: { command: preflight, netuid: "13", validator: "3", weights: '{"10": 1}', max-drop: "0.05", offline: data/epochs/13.json }
+      - name: The guard said no
+        shell: bash
+        run: |
+          test "${{ steps.bad.outcome }}" = failure
+          echo "Blocked as expected: ${{ steps.bad.outputs.result }}" | head -c 600

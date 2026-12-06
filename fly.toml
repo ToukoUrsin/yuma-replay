@@ -3,6 +3,9 @@ primary_region = "arn"
 
 [build]
 
+[env]
+  YR_FRESHEN = "1"
+
 [http_service]
   internal_port = 8080
   force_https = true

@@ -1,0 +1,177 @@
+"""Pre-flight: what a validator's new weights will do at the subnet's next epoch, before it sends them.
+
+Takes the chain as it stands now (stake, permits, every other validator's current row, bonds), swaps in the new row,
+and runs the same Yuma code that matches the chain bit for bit on past epochs (see `yumareplay check`). Reports the
+validator's trust after clipping (validator trust), the miners whose weight consensus will clip, its share of the
+validator pool and the miners whose incentive moves.
+
+What it cannot see: other validators' weights sent after this read (on commit-reveal subnets, rows still encrypted),
+stake moving before the epoch, and new registrations. The backtest in data/preflight_backtest.jsonl measures how much
+that costs on real epochs.
+"""
+from __future__ import annotations
+
+import copy
+from dataclasses import dataclass
+
+import numpy as np
+
+from . import bonds as bondmath
+from .yuma import EpochInputs, run_epoch
+
+U16 = 65535
+RAO = 1e9
+
+
+def quantise(row: dict[int, float]) -> dict[int, float]:
+    """The row as the chain will store it: max-upscaled to u16 (the largest weight becomes 65535), zeros dropped."""
+    row = {int(u): float(w) for u, w in row.items() if float(w) > 0}
+    if not row:
+        return {}
+    top = max(row.values())
+    q = {u: int(round(w / top * U16)) for u, w in row.items()}
+    return {u: float(v) for u, v in q.items() if v > 0}
+
+
+def _vstanding(x: EpochInputs, b, v: int) -> dict:
+    r = run_epoch(x)
+    if r.stake[v] <= 0:
+        raise ValueError(f"UID {v} has no active validator stake on subnet {x.netuid} (needs a validator permit and stake).")
+    W, Wc = r.W[v], r.Wc[v]
+    vt = float(Wc.sum())
+    div = None
+    if b is not None and len(b.mechanisms) == 1:
+        try:
+            div = float(bondmath.run_bonds(x, r, b, b.mechanisms[0]).dividends[v])
+        except Exception:
+            div = None
+    return {"r": r, "vtrust": vt, "dividends": div, "W": W, "Wc": Wc}
+
+
+def _pool(b) -> float | None:
+    """Alpha (not rao) one epoch pays validators, from the subnet's last epoch emission."""
+    if b is None or not b.chain_emission_rao:
+        return None
+    R = float(sum(b.chain_emission_rao))
+    return R / RAO / 2
+
+
+def preflight(x: EpochInputs, b, validator: int, new_row: dict[int, float] | None, *,
+              min_vtrust: float | None = None, max_drop: float | None = None, max_clipped: float | None = None) -> dict:
+    """Run the next epoch with `validator`'s row replaced by `new_row` (None: keep its current row).
+
+    min_vtrust: fail if validator trust after < this. max_drop: fail if it falls by more than this.
+    max_clipped: fail if more than this share of the row's weight is clipped away.
+    """
+    v = int(validator)
+    if not 0 <= v < x.n:
+        raise ValueError(f"UID {v} is not registered on subnet {x.netuid} (it has UIDs 0-{x.n - 1}).")
+    before = _vstanding(x, b, v)
+    y = copy.deepcopy(x)
+    if new_row is not None:
+        bad = [u for u in new_row if not 0 <= int(u) < x.n]
+        if bad:
+            raise ValueError(f"The row names UIDs that are not registered on subnet {x.netuid}: {bad[:5]}.")
+        q = quantise(new_row)
+        if not q:
+            raise ValueError("The new row has no positive weight.")
+        y.weights[v] = q
+        y.last_update[v] = max(int(y.block), int(y.last_update[v]))   # a fresh set: counts as updated for this epoch
+    after = _vstanding(y, b, v)
+    ra, rb = after["r"], before["r"]
+    W, Wc = after["W"], after["Wc"]
+    lost = W - Wc
+    clipped = [{"uid": int(j), "weight": round(float(W[j]), 6), "consensus": round(float(ra.consensus[j]), 6),
+                "kept": round(float(Wc[j]), 6), "lost": round(float(lost[j]), 6)}
+               for j in np.argsort(-lost) if lost[j] > 1e-9][:12]
+    inc0, inc1 = rb.incentive_u16, ra.incentive_u16
+    d = inc1.astype(np.int64) - inc0.astype(np.int64)
+    movers = [{"uid": int(j), "before": round(float(inc0[j] / U16), 6), "after": round(float(inc1[j] / U16), 6)}
+              for j in np.argsort(-np.abs(d)) if d[j] != 0][:10]
+    pool = _pool(b)
+    out = {
+        "netuid": x.netuid, "validator": v, "epoch_block": int(x.block),
+        "hotkey": (x.meta.get("hotkeys") or [None] * x.n)[v] if x.meta.get("hotkeys") else None,
+        "commit_reveal": bool(x.meta.get("commit_reveal")),
+        "stake_share": round(float(ra.stake[v]), 6),
+        "vtrust_before": round(before["vtrust"], 6), "vtrust_after": round(after["vtrust"], 6),
+        "clipped_share": round(float(lost.sum()), 6), "clipped": clipped,
+        "dividends_before": None if before["dividends"] is None else round(before["dividends"], 6),
+        "dividends_after": None if after["dividends"] is None else round(after["dividends"], 6),
+        "pool_alpha": None if pool is None else round(pool, 4),
+        "miners_moved": int((d != 0).sum()), "movers": movers,
+        "earning_before": int((inc0 > 0).sum()), "earning_after": int((inc1 > 0).sum()),
+    }
+    if out["dividends_after"] is not None and pool is not None:
+        out["alpha_before"] = round(out["dividends_before"] * pool, 4)
+        out["alpha_after"] = round(out["dividends_after"] * pool, 4)
+    fails = []
+    if min_vtrust is not None and after["vtrust"] < min_vtrust:
+        fails.append(f"validator trust {after['vtrust']:.4f} is below {min_vtrust}")
+    if max_drop is not None and before["vtrust"] - after["vtrust"] > max_drop:
+        fails.append(f"validator trust falls by {before['vtrust'] - after['vtrust']:.4f}, more than {max_drop}")
+    if max_clipped is not None and float(lost.sum()) > max_clipped:
+        fails.append(f"{float(lost.sum()) * 100:.1f}% of the row is clipped away, more than {max_clipped * 100:.1f}%")
+    last = (x.meta.get("vtrust_last") or [])
+    if v < len(last):
+        # delta forecast: what the chain stored last epoch plus the change this row makes against the same state
+        out["vtrust_last"] = round(float(last[v]), 6)
+        out["vtrust_forecast"] = round(min(1.0, max(0.0, float(last[v]) + after["vtrust"] - before["vtrust"])), 6)
+    out["pass"], out["fails"] = not fails, fails
+    out["caveat"] = ("Other validators' rows are their last revealed ones; rows committed since are encrypted until the epoch."
+                     if out["commit_reveal"] else "Other validators may still change their rows before the epoch.")
+    return out
+
+
+class PreflightBlocked(Exception):
+    def __init__(self, report: dict):
+        self.report = report
+        super().__init__("pre-flight blocked set_weights: " + "; ".join(report["fails"]))
+
+
+def set_weights_checked(netuid: int, weights: dict[int, float], *, wallet=None, hotkey: str | None = None,
+                        network: str | None = None, min_vtrust: float | None = None, max_drop: float | None = None,
+                        max_clipped: float | None = None, dry_run: bool = False, validator: int | None = None, **kw):
+    """Drop-in for bittensor.set_weights that runs pre-flight first and refuses to send if a threshold fails.
+
+        from yumareplay.preflight import set_weights_checked
+        set_weights_checked(1, {0: 0.1, 1: 0.7, 2: 0.2}, wallet="my_coldkey", hotkey="my_hotkey", max_drop=0.05)
+
+    Returns (report, ExtrinsicResult or None when dry_run). Raises PreflightBlocked with the report attached.
+    """
+    import bittensor as bt
+    from . import chain
+    st = chain.connect(network)
+    x, b, info = chain.fetch_current_inputs(st, netuid)
+    if x is None:
+        raise ValueError(f"subnet {netuid} not found")
+    if validator is None:
+        ss58 = _hotkey_ss58(wallet, hotkey)
+        hks = x.meta.get("hotkeys") or []
+        if ss58 not in hks:
+            raise ValueError(f"hotkey {ss58} is not registered on subnet {netuid}")
+        validator = hks.index(ss58)
+    rep = preflight(x, bondmath.BondInputs.from_dict(b) if isinstance(b, dict) else b, validator, weights,
+                    min_vtrust=min_vtrust, max_drop=max_drop, max_clipped=max_clipped)
+    rep["blocks_left"] = info["blocks_left"]
+    if not rep["pass"]:
+        raise PreflightBlocked(rep)
+    if dry_run:
+        return rep, None
+    kwargs = {"wallet": wallet, "hotkey": hotkey, **kw}
+    if network:
+        kwargs["network"] = network
+    return rep, bt.set_weights(netuid, weights, **kwargs)
+
+
+def _hotkey_ss58(wallet, hotkey) -> str:
+    if hotkey and str(hotkey).startswith("5") and len(str(hotkey)) > 40:
+        return str(hotkey)
+    import bittensor as bt
+    w = wallet if wallet is not None and not isinstance(wallet, str) else bt.Wallet(name=wallet or "default", hotkey=hotkey or "default")
+    for attr in ("hotkeypub", "hotkey"):
+        try:
+            return getattr(w, attr).ss58_address
+        except Exception:
+            continue
+    raise ValueError("could not read the wallet's hotkey address; pass validator=UID or hotkey=SS58")

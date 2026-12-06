@@ -3,6 +3,9 @@
   yumareplay explain NETUID UID       why this UID earned what it earned in the last epoch
   yumareplay history NETUID UID       the same UID across recorded epochs (bundled data only)
   yumareplay whatif NETUID UID --validator V --weight 0.2 | --kappa 0.6 | --drop V
+  yumareplay preflight NETUID VALIDATOR --weights '{"12": 0.6, "40": 0.4}' [--max-drop 0.05] [--min-vtrust 0.9]
+                                      what new weights will do at the next epoch, before you send them;
+                                      exits 1 if a threshold fails (--weights current: your row as it stands)
   yumareplay check NETUID [...]       replay vs what the chain stored (incentive, dividends, consensus);
                                       exits 1 if any UID differs by more than --max-units (default 0),
                                       2 if a subnet could not be read (after backing off on rate limits)
@@ -116,6 +119,11 @@ def main(argv=None):
     w.add_argument("--weight", type=float, help="new weight for UID in that validator's row, 0..1")
     w.add_argument("--kappa", type=float, help="consensus threshold, 0..1")
     w.add_argument("--drop", type=int, help="validator UID to remove")
+    f = sub.add_parser("preflight"); f.add_argument("netuid", type=int); f.add_argument("validator", help="validator UID or hotkey")
+    f.add_argument("--weights", default="current", help='new row as JSON {"uid": weight}, @file.json, or "current" (default)')
+    f.add_argument("--min-vtrust", type=float, help="fail if validator trust after the change is below this (0..1)")
+    f.add_argument("--max-drop", type=float, help="fail if validator trust falls by more than this")
+    f.add_argument("--max-clipped", type=float, help="fail if more than this share of the row is clipped away (0..1)")
     c = sub.add_parser("check"); c.add_argument("netuid", type=int, nargs="+")
     c.add_argument("--max-units", type=int, default=0,
                    help="largest per-UID difference, in 1/65535 units, that still passes (default 0: bit-exact)")
@@ -163,6 +171,9 @@ def main(argv=None):
         if len(a.netuid) > 1 and not a.json:
             print(f"{len(a.netuid) - bad - unread} passed, {bad} failed, {unread} not checked")
         sys.exit(1 if bad else 2 if unread else 0)   # non-zero exit lets CI fail on any mismatch
+
+    if a.cmd == "preflight":
+        return _preflight(a)
 
     if a.cmd == "history":
         from .store import Store
@@ -223,6 +234,65 @@ def main(argv=None):
         if "alpha_after" in out:
             line += f" ({out['alpha_before']:,.2f} -> {out['alpha_after']:,.2f} α per epoch, about {out['alpha_per_day_after']:,.0f} α a day)"
         print(line)
+
+
+def _row(spec: str):
+    if spec == "current":
+        return None
+    try:
+        raw = json.load(open(spec[1:])) if spec.startswith("@") else json.loads(spec)
+    except (OSError, ValueError) as e:
+        sys.exit(f"error: --weights is not a JSON object of uid: weight ({e})")
+    if isinstance(raw, list):
+        raw = dict(enumerate(raw))
+    try:
+        return {int(k): float(v) for k, v in raw.items()}
+    except (AttributeError, ValueError, TypeError):
+        sys.exit('error: --weights must look like {"12": 0.6, "40": 0.4}')
+
+
+def _preflight(a):
+    from . import preflight as pf
+    info = None
+    if a.offline:
+        x, b = _inputs(a.netuid, a.network, a.offline)
+    else:
+        from . import chain
+        st = _connect(a.network)
+        try:
+            x, bd, info = chain.fetch_current_inputs(st, a.netuid)
+        except Exception as e:
+            sys.exit(f"error: reading subnet {a.netuid} failed: {type(e).__name__}: {e}")
+        if x is None:
+            sys.exit(f"error: subnet {a.netuid} not found on {a.network or chain.DEFAULT_NETWORK}")
+        b = bonds.BondInputs.from_dict(bd)
+    if not explain.is_yuma(x):
+        sys.exit(f"error: subnet {x.netuid} runs the Null consensus, not Yuma")
+    v = _uid(x, a.validator)
+    try:
+        out = pf.preflight(x, b, v, _row(a.weights), min_vtrust=a.min_vtrust, max_drop=a.max_drop, max_clipped=a.max_clipped)
+    except ValueError as err:
+        sys.exit(f"error: {err}")
+    if info:
+        out.update(blocks_left=info["blocks_left"], read_at_block=info["head"])
+    if a.json:
+        print(json.dumps(out, indent=2))
+    else:
+        when = f"next epoch at block {out['epoch_block']:,}" + (f" (~{info['blocks_left'] * 12 // 60} min)" if info else " (replaying a saved epoch)")
+        print(f"SN{x.netuid} validator UID {v} - {when}")
+        print(f"validator trust {out['vtrust_before']:.4f} -> {out['vtrust_after']:.4f}   clipped away {out['clipped_share']*100:.2f}% of the row")
+        if out["dividends_after"] is not None:
+            d = f"dividends share {out['dividends_before']*100:.3f}% -> {out['dividends_after']*100:.3f}% of the validator pool"
+            if "alpha_after" in out:
+                d += f" ({out['alpha_before']:,.3f} -> {out['alpha_after']:,.3f} alpha per epoch)"
+            print(d)
+        if out["clipped"]:
+            print("  miner   your weight  consensus   kept   lost")
+            for r in out["clipped"][:8]:
+                print(f"  {r['uid']:>5}  {r['weight']*100:9.2f}%  {r['consensus']*100:8.2f}%  {r['kept']*100:5.2f}%  {r['lost']*100:5.2f}%")
+        print(f"miners whose incentive moves: {out['miners_moved']}; note: {out['caveat']}")
+        print("PASS" if out["pass"] else "FAIL: " + "; ".join(out["fails"]))
+    sys.exit(0 if out["pass"] else 1)
 
 
 if __name__ == "__main__":

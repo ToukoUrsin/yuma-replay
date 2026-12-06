@@ -1,0 +1,65 @@
+name: Yuma Replay
+description: Replay a Bittensor subnet's Yuma epoch bit-exact against the chain, or pre-flight a validator's weights before they are sent.
+author: Touko Ursin
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  command:
+    description: "check (replay vs what the chain stored) or preflight (a validator's next-epoch trust before sending weights)"
+    default: check
+  netuid:
+    description: Subnet id (check accepts several, space separated)
+    required: true
+  validator:
+    description: "preflight: validator UID or hotkey"
+    default: ""
+  weights:
+    description: 'preflight: the new row as JSON {"uid": weight}, @file.json, or "current"'
+    default: current
+  min-vtrust:
+    description: "preflight: fail below this validator trust (0..1)"
+    default: ""
+  max-drop:
+    description: "preflight: fail if validator trust falls by more than this"
+    default: ""
+  max-clipped:
+    description: "preflight: fail if more than this share of the row is clipped away (0..1)"
+    default: ""
+  max-units:
+    description: "check: largest per-UID difference in 1/65535 units that still passes (default 0: bit-exact)"
+    default: "0"
+  offline:
+    description: Replay a saved epoch file (data/epochs/N.json) instead of reading the chain
+    default: ""
+  network:
+    description: finney (default), test, local or a ws(s):// endpoint
+    default: finney
+outputs:
+  result:
+    description: The JSON report of the last subnet
+    value: ${{ steps.run.outputs.result }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install yumareplay
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}"
+    - name: Run
+      id: run
+      shell: bash
+      env:
+        YR_CMD: ${{ inputs.command }}
+        YR_NETUID: ${{ inputs.netuid }}
+        YR_VALIDATOR: ${{ inputs.validator }}
+        YR_WEIGHTS: ${{ inputs.weights }}
+        YR_MIN_VTRUST: ${{ inputs.min-vtrust }}
+        YR_MAX_DROP: ${{ inputs.max-drop }}
+        YR_MAX_CLIPPED: ${{ inputs.max-clipped }}
+        YR_MAX_UNITS: ${{ inputs.max-units }}
+        YR_OFFLINE: ${{ inputs.offline }}
+        YR_NET: ${{ inputs.network }}
+      run: bash "${{ github.action_path }}/scripts/action_run.sh"

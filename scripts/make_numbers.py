@@ -130,6 +130,7 @@ def main():
         "bonds": bonds_summary(ym),
         "history": hist,
         "example": example or {"netuid": ok[0]["netuid"], "uid": 0},
+        "preflight": preflight_summary(ROOT / "data" / "preflight_backtest.jsonl"),
     }
     (ROOT / "numbers.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
@@ -154,6 +155,54 @@ def bonds_summary(ym: list[dict]) -> dict:
         "dividends_not_exact": [{"netuid": r["netuid"], "uids": r["div_differ"], "max_units_off": r["div_max_off"]} for r in br if r["div_differ"]],
         "zero_paid": sum(r["zero"] for r in br), "zero_causes": dict(sorted(zc.items(), key=lambda kv: -kv[1])),
         "zero_immune": sum(r["zero_immune"] for r in br),
+    }
+
+
+def preflight_summary(path: Path) -> dict | None:
+    """Backtest of pre-flight (scripts/backtest_preflight.py): for real weight changes, the validator trust pre-flight
+    predicted when the validator set (or committed) its row vs what the chain stored at the next epoch, and vs
+    persistence (the value the chain stored at the epoch before). Subnet-epochs where the chain stored no validator
+    trust at all are left out. Predictions are rounded to u16 like the chain's."""
+    import numpy as np
+    if not path.exists():
+        return None
+    rows = {}
+    for line in path.read_text().splitlines():
+        r = json.loads(line)
+        if "uid" in r:
+            rows[(r["netuid"], r["E"], r["uid"])] = r
+    groups = {}
+    for r in rows.values():
+        groups.setdefault((r["netuid"], r["E"]), []).append(r)
+    live = [r for g in groups.values() if any(z["vt_chain"] or z["vt_prev"] for z in g) for r in g if r["row_changed"]]
+    rng = np.random.default_rng(7)
+
+    def stats(S):
+        if not S:
+            return {"n": 0}
+        p = np.array([round(r["vt_pred"] * 65535) / 65535 for r in S])
+        c = np.array([r["vt_chain"] for r in S]); q = np.array([r["vt_prev"] for r in S])
+        ep, eq = np.abs(p - c), np.abs(q - c)
+        d = eq - ep
+        boot = np.sort([d[rng.integers(0, len(d), len(d))].mean() for _ in range(4000)])
+        moved = np.abs(c - q) > 0.01
+        flag = np.abs(p - q) > 0.01
+        right = flag & moved & (np.sign(p - q) == np.sign(c - q))
+        return {"n": len(S), "subnets": len({r["netuid"] for r in S}),
+                "mae_pred": round(float(ep.mean()), 5), "mae_persist": round(float(eq.mean()), 5),
+                "diff_ci95": [round(float(boot[100]), 5), round(float(boot[3899]), 5)],
+                "pred_closer": int((ep < eq - 1e-9).sum()), "persist_closer": int((eq < ep - 1e-9).sum()),
+                "within_0_01_pred": int((ep <= 0.01).sum()), "within_0_01_persist": int((eq <= 0.01).sum()),
+                "moved": int(moved.sum()), "moved_caught": int(right.sum()), "flagged": int(flag.sum())}
+
+    near = [r for r in live if r["lead_blocks"] <= 60]
+    return {
+        "source": "data/preflight_backtest.jsonl", "cases": len(live), "subnets": len({r["netuid"] for r in live}),
+        "epochs": sorted({r["E"] for r in live})[:1] + sorted({r["E"] for r in live})[-1:],
+        "all": stats(live), "plain": stats([r for r in live if not r["cr"]]), "commit_reveal": stats([r for r in live if r["cr"]]),
+        "within_60_blocks": stats(near), "within_60_blocks_plain": stats([r for r in near if not r["cr"]]),
+        "within_60_blocks_commit_reveal": stats([r for r in near if r["cr"]]),
+        "over_60_blocks": stats([r for r in live if r["lead_blocks"] > 60]),
     }
 
 

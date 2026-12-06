@@ -1,7 +1,7 @@
 """HTTP API + static UI. Run: uvicorn yumareplay.web:app"""
 from __future__ import annotations
 
-import json, re
+import json, os, re
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -16,6 +16,7 @@ from .store import READS_PER_MIN, Store
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
 store = Store()
+FRESHEN = os.environ.get("YR_FRESHEN") == "1"   # the deployed site: a stale default view is re-read from the chain
 
 
 def _version() -> str:
@@ -63,6 +64,8 @@ def _x(netuid: int, live: bool = False, block: int | None = None):
         elif status != "live":
             note = f"The chain did not answer ({status}); showing the recorded epoch."
     if src is None:
+        if FRESHEN and store.stale(netuid):
+            store.freshen(netuid)   # the default view is its newest epoch on chain, not the bundled snapshot
         x = store.get(netuid)
         src = store.source(netuid)
     src["block"] = x.block
@@ -170,6 +173,37 @@ def api_whatif(netuid: int = Query(..., ge=0, le=4096), uid: str = Query(""), va
                                dividends_of=dividends_of)
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+@app.get("/api/preflight")
+def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Query(""), weights: str = Query("current"),
+                  min_vtrust: float | None = Query(None, ge=0, le=1), max_drop: float | None = Query(None, ge=0, le=1),
+                  max_clipped: float | None = Query(None, ge=0, le=1)):
+    """Before a validator sends weights: its validator trust, clipped miners and dividends at the subnet's NEXT epoch,
+    run on the chain as it stands now with the new row swapped in. weights: JSON {"uid": weight} or "current".
+    pass=false when a threshold fails. Reads the chain head (reused for 60 s)."""
+    from . import preflight as pf
+    x, b, info, status = store.current(netuid)
+    if x is None:
+        if status == "busy":
+            raise HTTPException(429, f"Too many chain reads right now (at most {READS_PER_MIN} a minute for all visitors). Try again in a minute.")
+        raise HTTPException(404 if status == "subnet not found" else 503, f"Could not read subnet {netuid} from the chain ({status}).")
+    _yuma(x)
+    v = _uid(x, validator)
+    row = None
+    if weights.strip() != "current":
+        try:
+            raw = json.loads(weights)
+            row = {int(k): float(w) for k, w in (raw.items() if isinstance(raw, dict) else enumerate(raw))}
+        except (ValueError, TypeError, AttributeError):
+            raise HTTPException(400, 'weights must be JSON like {"12": 0.6, "40": 0.4}, or "current".')
+    try:
+        out = pf.preflight(x, b, v, row, min_vtrust=min_vtrust, max_drop=max_drop, max_clipped=max_clipped)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    out.update(blocks_left=info["blocks_left"], read_at_block=info["head"], last_epoch=info["last_epoch"],
+               row_now={str(k): round(w, 6) for k, w in sorted(x.weights.get(v, {}).items(), key=lambda kv: -kv[1])[:64]})
+    return out
 
 
 @app.get("/")
