@@ -80,3 +80,11 @@ def test_pinned_reads_stay_out_of_shared_history():
         assert r.status_code == 429 and "Too many chain reads" in r.json()["detail"]
     finally:
         store._reads = saved
+
+
+def test_clipping_wall_matches_numbers():
+    rows = c.get("/api/clipping").json()
+    k = c.get("/api/numbers").json()["clipping"]
+    assert len(rows) == k["validators"]
+    assert sum(r["clipped"] > 0.5 for r in rows) == k["clipped_over_50pct"]
+    assert sum(r["clipped"] > 0.1 for r in rows) == k["clipped_over_10pct"]

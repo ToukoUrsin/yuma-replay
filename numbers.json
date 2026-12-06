@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-06T18:33:33Z",
+ "generated_at": "2026-12-06T19:02:14Z",
  "source": "data/epochs/*.json recorded from Bittensor finney by scripts/verify_network.py; recomputed by scripts/make_numbers.py",
  "network": {
   "subnets_read": 128,
@@ -466,6 +466,7 @@
   }
  },
  "clipping": {
+  "source": "data/clipping_scan.json",
   "subnets": 121,
   "validators": 950,
   "clipped_over_10pct": 44,

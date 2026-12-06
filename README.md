@@ -8,7 +8,7 @@ Know your validator trust before you set weights, and why any UID earns what it 
 
 ## Pre-flight: your validator trust before you set weights
 
-Validators whose weights disagree with consensus get clipped, and lose validator trust and dividends at the next epoch; today they find out after it. At the last recorded epoch of each of 121 subnets, 44 of 950 active validators had more than 10% of their weights clipped away, and 28 lost more than half (`numbers.json` `clipping`). `yumareplay preflight` runs the subnet's next epoch on the chain as it stands now, with the row you are about to send swapped in, on the same Yuma code that matches the chain bit for bit above:
+Validators whose weights disagree with consensus get clipped, and lose validator trust and dividends at the next epoch; today they find out after it. At the last recorded epoch of each of 121 subnets, 44 of 950 active validators had more than 10% of their weights clipped away, and 28 lost more than half (`numbers.json` `clipping`). `yumareplay preflight` runs the subnet's next epoch on the chain as it stands now, with the row you are about to send swapped in, on the same Yuma code that matches the chain bit for bit on 118 of 121 subnets (below):
 
 ```
 $ yumareplay preflight 13 3

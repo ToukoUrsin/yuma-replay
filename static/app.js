@@ -631,6 +631,29 @@ async function pfPicks(netuid, choose) {
   }
 }
 
+async function clipWall(k) {
+  // one square per active validator at the recorded epoch, subnet by subnet; red: more than half of its row clipped
+  let rows;
+  try { rows = await j("/api/clipping"); } catch (e) { return; }
+  if (!rows || !rows.length) return;
+  const cls = c => c > 0.5 ? "c3" : c > 0.25 ? "c2" : c > 0.1 ? "c1" : "c0";
+  const box = $("#clip-wall");
+  box.innerHTML = rows.map(r => `<button type="button" class="cw ${cls(r.clipped)}" data-n="${r.netuid}" data-u="${r.uid}" title="SN${r.netuid} validator UID ${r.uid}: ${pct(r.clipped)} of its row clipped at the recorded epoch. Pre-flight it now."></button>`).join("") +
+    `<p class="cw-key"><span class="cw c3"></span> more than half clipped (${k.clipped_over_50pct}) <span class="cw c2"></span> 25-50% <span class="cw c1"></span> 10-25% <span class="cw c0"></span> under 10% · each square is one of ${k.validators} validators; pick one to pre-flight it</p>`;
+  box.hidden = false;
+  box.addEventListener("click", ev => {
+    const b = ev.target.closest("button.cw");
+    if (!b) return;
+    const sel = $("#pf-netuid");
+    if (![...sel.options].some(o => o.value === b.dataset.n)) sel.insertAdjacentHTML("beforeend", `<option value="${b.dataset.n}">SN${b.dataset.n}</option>`);
+    sel.value = b.dataset.n; $("#pf-val").value = b.dataset.u;
+    PF.boot = false;
+    pfPicks(+b.dataset.n, false);
+    pfRun(true);
+    $("#pf").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
 async function pfBoot() {
   // the default demo: SN13 validator 3, whose row gives 30% to a miner consensus ignores
   $("#pf-rows").innerHTML = '<li class="sk"></li><li class="sk"></li><li class="sk"></li>';
@@ -657,6 +680,7 @@ async function pfBoot() {
   if (k && k.validators) {
     $("#clip-stat").innerHTML = `At the last recorded epoch of ${k.subnets} subnets, <b>${k.clipped_over_10pct} of ${k.validators} active validators</b> had more than 10% of their weights clipped away by consensus; ${k.clipped_over_50pct} lost more than half.`;
     $("#clip-stat").hidden = false;
+    clipWall(k);
   }
   const p = num.preflight;
   const w60 = p && p.within_60_blocks, far = p && p.over_60_blocks;

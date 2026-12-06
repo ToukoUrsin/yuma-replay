@@ -111,6 +111,12 @@ def numbers():
     return JSONResponse(json.loads((ROOT / "numbers.json").read_text()))
 
 
+@app.get("/api/clipping")
+def clipping():
+    """Every active validator at the recorded epoch of each Yuma subnet, with the share of its row consensus clipped away."""
+    return JSONResponse(json.loads((ROOT / "data" / "clipping_scan.json").read_text()))
+
+
 @app.get("/api/subnets")
 def subnets():
     """Subnets that run Yuma consensus (Null-consensus subnets are not replayed)."""

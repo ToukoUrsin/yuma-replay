@@ -26,8 +26,9 @@
 <main class="wrap">
   <section id="preflight" class="hero" aria-labelledby="hero-h">
     <h1 id="hero-h" class="hero-h">Know your validator trust before you set&nbsp;weights.</h1>
-    <p class="lede">Edit the weights you are about to send. We run the subnet's next epoch with your row swapped in, on Yuma code that matches the chain bit for bit, and show what consensus will clip before you pay for it.</p>
+    <p class="lede">Edit the weights you are about to send. We run the subnet's next epoch with your row swapped in, on Yuma code that matches the chain bit for bit on 118 of 121 subnets, and show what consensus will clip before you pay for it.</p>
     <p class="lede-stat" id="clip-stat" hidden></p>
+    <div class="clip-wall" id="clip-wall" hidden role="group" aria-label="Every active validator, coloured by how much of its row consensus clipped away. Pick one to pre-flight it."></div>
 
     <div class="pf" id="pf">
       <div class="pf-bar" aria-hidden="true"></div>
@@ -142,7 +143,7 @@
   <section class="method" id="how">
     <h2>How it works</h2>
     <h3>Pre-flight</h3>
-    <p>We read the subnet as it stands at the chain head: stake, validator permits, bonds and every other validator's current row (on commit-reveal subnets, the last revealed one). Then we swap in your new row, quantised the way the chain stores it, and run the next epoch with the same code that reproduces past epochs bit for bit. Validator trust is the share of your row that survives consensus clipping; a weight above a miner's consensus is cut back to it. What we cannot see: rows other validators send after our read, stake that moves before the epoch, and new registrations.</p>
+    <p>We read the subnet as it stands at the chain head: stake, validator permits, bonds and every other validator's current row (on commit-reveal subnets, the last revealed one). Then we swap in your new row, quantised the way the chain stores it, and run the next epoch with the same code that reproduces past epochs bit for bit on 118 of 121 subnets. Validator trust is the share of your row that survives consensus clipping; a weight above a miner's consensus is cut back to it. What we cannot see: rows other validators send after our read, stake that moves before the epoch, and new registrations.</p>
     <pre><code>yumareplay preflight 13 3 --weights '{"162": 1}' --max-drop 0.05
 yumareplay preflight 13 3 --weights current --min-vtrust 0.9</code></pre>
     <p>It exits 1 when a threshold fails, so it can gate a deploy. In Python, <code>set_weights_checked</code> runs the same check and refuses to send weights that fail it.</p>
