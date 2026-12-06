@@ -28,6 +28,9 @@ class Store:
         self.locks: dict[int, threading.Lock] = {}
         self.min_refresh_s = min_refresh_s
         self._st = None
+        self._st_head = None                      # pre-flight's own connection and lock: a slow epoch read never blocks it
+        self._head_lock = threading.Lock()
+        self._freshening: set[int] = set()
         self._hist: dict[int, list[EpochInputs]] = {}
         self.live: dict[int, dict[int, EpochInputs]] = {}      # netuid -> block -> epoch read live
         self.latest: dict[int, EpochInputs] = {}               # netuid -> newest epoch read live (never the default view)
@@ -195,6 +198,21 @@ class Store:
                 self._bonds.pop((netuid, old.block), None)
         return status
 
+    def freshen_later(self, netuid: int) -> None:
+        """freshen() in a background thread, once at a time per subnet: the request that noticed is served the held
+        epoch at once instead of waiting on a chain read."""
+        with self._rl:
+            if netuid in self._freshening:
+                return
+            self._freshening.add(netuid)
+
+        def run():
+            try:
+                self.freshen(netuid)
+            finally:
+                self._freshening.discard(netuid)
+        threading.Thread(target=run, daemon=True).start()
+
     def current(self, netuid: int):
         """The chain head as inputs of the subnet's next epoch (for pre-flight): (x, bonds, info, status)."""
         hit = self._current.get(netuid)
@@ -205,16 +223,16 @@ class Store:
         if not self._take_read("head"):
             return (fallback[1], fallback[2], fallback[3], "stale") if fallback else (None, None, None, "busy")
         from . import chain
-        with self._read_lock:
+        with self._head_lock:
             again = self._current.get(netuid)   # another request may have read it while this one waited
             if again and time.time() - again[0] < CURRENT_TTL:
                 return again[1], again[2], again[3], "recent"
             try:
-                if self._st is None:
-                    self._st = chain.connect()
-                x, bd, info = chain.fetch_current_inputs(self._st, netuid)
+                if self._st_head is None:
+                    self._st_head = chain.connect()
+                x, bd, info = chain.fetch_current_inputs(self._st_head, netuid)
             except Exception as e:
-                self._st = None
+                self._st_head = None
                 if fallback:
                     return fallback[1], fallback[2], fallback[3], "stale"
                 return None, None, None, f"chain error: {type(e).__name__}"

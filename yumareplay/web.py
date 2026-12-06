@@ -65,7 +65,7 @@ def _x(netuid: int, live: bool = False, block: int | None = None):
             note = f"The chain did not answer ({status}); showing the recorded epoch."
     if src is None:
         if FRESHEN and store.stale(netuid):
-            store.freshen(netuid)   # the default view is its newest epoch on chain, not the bundled snapshot
+            store.freshen_later(netuid)   # the default view moves to its newest epoch on chain, read in the background
         x = store.get(netuid)
         src = store.source(netuid)
     src["block"] = x.block
@@ -213,3 +213,7 @@ def index():
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+if FRESHEN:   # warm the first screen's pre-flight (SN13) so the first visitor after a cold start does not wait on the chain
+    import threading
+    threading.Thread(target=lambda: store.current(13), daemon=True).start()
