@@ -273,7 +273,7 @@ function histHTML(d) {
   }).join("");
   const c = h.change, ex = eps.filter(e => e.exact).length;
   const why = c ? `<p class="hnote">${c.epochs_apart > 1 ? `Among the recorded epochs, the last one that paid noticeably differently was ${c.epochs_apart} epochs back (block ${c.from_block.toLocaleString("en")}): ${pct(c.from, 1)} then, ${pct(c.to, 1)} now.` : `It went from ${pct(c.from, 1)} at block ${c.from_block.toLocaleString("en")} to ${pct(c.to, 1)} now.`} The biggest move since: validator ${c.validator} (${pct(c.stake_to)} of stake) ${c.weight_to > c.weight_from ? "raised" : "cut"} its weight to this UID from ${fw(c.weight_from)} to ${fw(c.weight_to)} of its weights.</p>` : "";
-  return `<div class="hist"><h3>Last ${eps.length} epochs</h3><ol>${cols}</ol>
+  return `<div class="hist"><h3>${eps.some((e, i) => i > 0 && eps[i - 1].epochs_back - e.epochs_back > 1) ? `${eps.length} recorded epochs` : `Last ${eps.length} epochs`}</h3><ol>${cols}</ol>
     <p class="hnote fine">Chain-stored incentive per epoch, oldest first, labelled by how many epochs back${eps.some((e, i) => i > 0 && eps[i - 1].epochs_back - e.epochs_back > 1) ? " (a gap mark means epochs in between were not recorded)" : ""}. The replay matches it bit for bit in ${ex} of ${eps.length}.</p>${why}</div>`;
 }
 
@@ -662,23 +662,33 @@ async function pfBoot() {
   $("#pf-rows").innerHTML = '<li class="sk"></li><li class="sk"></li><li class="sk"></li>';
   const H = pfFromHash();
   PF.boot = !H;
+  // an explain link (?netuid=N) without a #pf check opens pre-flight on that subnet's top validator, not on the SN13 demo
+  let Q = null;
+  if (!H) {
+    const n = readURL().netuid;
+    const qu = readURL().uid;
+    if (n && /^\d+$/.test(n) && (n !== "13" || qu)) { const [subs] = await BOOT; if (subs.some(s => String(s.netuid) === n)) Q = n; }
+  }
+  const QU = Q && /^\d+$/.test(readURL().uid || "") ? readURL().uid : null;
+  if (Q) { $("#pf-netuid").innerHTML = `<option value="${Q}">SN${Q}</option>`; $("#pf-netuid").value = Q; if (QU) $("#pf-val").value = QU; }
   if (H) {
     $("#pf-netuid").innerHTML = `<option value="${H.netuid}">SN${H.netuid}</option>`; $("#pf-netuid").value = H.netuid;
     $("#pf-val").value = H.v;
     if (H.max_drop != null) $("#pf-drop").value = H.max_drop;
     if (H.min_vtrust != null) $("#pf-min").value = H.min_vtrust;
   }
-  const first = pfRun(true).then(() => {
+  // the link's UID when it is a validator, else the subnet's top validator by stake
+  const first = Q ? (QU ? pfRun(true).then(() => { if (!PF.d || String(PF.d.validator) !== QU) return pfPicks(+Q, true); return pfPicks(+Q, false); }) : pfPicks(+Q, true)) : pfRun(true).then(() => {
     if (!H || !Object.keys(H.w).length || !PF.d) return;
     const tot = Object.values(H.w).reduce((s, x) => s + x, 0) || 1;
     PF.row = Object.entries(H.w).map(([u, x]) => ({ uid: +u, w: x / tot * 100 })).sort((a, b) => b.w - a.w);
     pfRows(); return pfRun(false);
   });
-  pfPicks(H ? +H.netuid : 13, false);
+  if (!Q) pfPicks(H ? +H.netuid : 13, false);
   const [subs, num] = await BOOT;
   const sel = $("#pf-netuid");
   sel.innerHTML = subs.map(s => `<option value="${s.netuid}">SN${s.netuid}${s.name ? " · " + esc(s.name) : ""}</option>`).join("");
-  sel.value = H ? H.netuid : "13";
+  sel.value = H ? H.netuid : Q || "13";
   const k = num.clipping;
   if (k && k.validators) {
     $("#clip-stat").innerHTML = `At the last recorded epoch of ${k.subnets} subnets, <b>${k.clipped_over_10pct} of ${k.validators} active validators</b> had more than 10% of their weights clipped away by consensus; ${k.clipped_over_50pct} lost more than half.`;
