@@ -8,6 +8,7 @@ COPY static ./static
 COPY data/epochs ./data/epochs
 COPY data/history ./data/history
 COPY data/bonds ./data/bonds
+COPY data/clipping_scan.json ./data/clipping_scan.json
 COPY numbers.json ./
 EXPOSE 8080
 CMD ["uvicorn", "yumareplay.web:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
