@@ -416,7 +416,7 @@ async function pfRun(reset = false) {
       : e instanceof TypeError ? "Could not reach the server. Check your connection, then try again."
       : e.message;
     const retry = e.status === 429 || e.status >= 500 || e instanceof TypeError;
-    pfFail(msg + (e.status === 400 && /validator stake/.test(msg) ? " Pick one of the validators listed above." : ""), { retry, clear: reset || !PF.d });
+    pfFail(msg + (e.status === 400 && /validator stake/.test(msg) ? " Pick one of the validators listed above." : ""), { retry, clear: reset || !PF.d || (e.status >= 400 && e.status < 500 && e.status !== 429) });
   } finally {
     if (seq === PF.seq) { $("#pf").classList.remove("busy"); $("#pf-body").setAttribute("aria-busy", "false"); }
   }
@@ -436,6 +436,7 @@ function pfFail(msg, { retry = false, clear = false, field = false } = {}) {
     $("#pf-verdict").innerHTML = ""; $("#pf-clipbox").innerHTML = ""; $("#pf-out").innerHTML = "";
     $("#pf-rows").innerHTML = ""; $("#pf-more").innerHTML = ""; $("#pf-edit-note").textContent = "The validator's current weights appear here once it is found.";
     $("#pf-reset").disabled = true; clearInterval(PF.clock); $("#pf-clock").textContent = ""; $("#pf-caveat").textContent = "";
+    for (const id of ["#pf-cli", "#pf-py"]) { const el = $(id); if (el) el.textContent = "Run a pre-flight first: the commands for it appear here."; }
   }
   $("#pf-say").innerHTML = '<span class="err">' + esc(msg) + '</span>' + (retry ? ' <button type="button" class="link" id="pf-retry">Try again</button>' : "");
   const rb = $("#pf-retry"); if (rb) rb.addEventListener("click", () => pfRun(!PF.d));

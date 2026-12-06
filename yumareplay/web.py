@@ -180,7 +180,7 @@ def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Quer
                   min_vtrust: float | None = Query(None, ge=0, le=1), max_drop: float | None = Query(None, ge=0, le=1),
                   max_clipped: float | None = Query(None, ge=0, le=1)):
     """Before a validator sends weights: its validator trust, clipped miners and dividends at the subnet's NEXT epoch,
-    run on the chain as it stands now with the new row swapped in. weights: JSON {"uid": weight} or "current".
+    run on the chain as it stands now with the new row swapped in. weights: 162:0.7,72:0.3, JSON {"162": 0.7} or "current".
     pass=false when a threshold fails. Reads the chain head (reused for 60 s)."""
     from . import preflight as pf
     x, b, info, status = store.current(netuid)
@@ -190,13 +190,10 @@ def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Quer
         raise HTTPException(404 if status == "subnet not found" else 503, f"Could not read subnet {netuid} from the chain ({status}).")
     _yuma(x)
     v = _uid(x, validator)
-    row = None
-    if weights.strip() != "current":
-        try:
-            raw = json.loads(weights)
-            row = {int(k): float(w) for k, w in (raw.items() if isinstance(raw, dict) else enumerate(raw))}
-        except (ValueError, TypeError, AttributeError):
-            raise HTTPException(400, 'weights must be JSON like {"12": 0.6, "40": 0.4}, or "current".')
+    try:
+        row = pf.parse_row(weights)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     try:
         out = pf.preflight(x, b, v, row, min_vtrust=min_vtrust, max_drop=max_drop, max_clipped=max_clipped)
     except ValueError as e:

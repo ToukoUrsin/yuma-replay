@@ -120,7 +120,7 @@ def main(argv=None):
     w.add_argument("--kappa", type=float, help="consensus threshold, 0..1")
     w.add_argument("--drop", type=int, help="validator UID to remove")
     f = sub.add_parser("preflight"); f.add_argument("netuid", type=int); f.add_argument("validator", help="validator UID or hotkey")
-    f.add_argument("--weights", default="current", help='new row as JSON {"uid": weight}, @file.json, or "current" (default)')
+    f.add_argument("--weights", default="current", help='new row: 162:0.7,72:0.3, JSON {"162": 0.7}, @file.json, or "current" (default)')
     f.add_argument("--min-vtrust", type=float, help="fail if validator trust after the change is below this (0..1)")
     f.add_argument("--max-drop", type=float, help="fail if validator trust falls by more than this")
     f.add_argument("--max-clipped", type=float, help="fail if more than this share of the row is clipped away (0..1)")
@@ -237,18 +237,16 @@ def main(argv=None):
 
 
 def _row(spec: str):
-    if spec == "current":
-        return None
+    from .preflight import parse_row
+    if spec.startswith("@"):
+        try:
+            spec = open(spec[1:]).read()
+        except OSError as e:
+            sys.exit(f"error: cannot read {spec[1:]}: {e}")
     try:
-        raw = json.load(open(spec[1:])) if spec.startswith("@") else json.loads(spec)
-    except (OSError, ValueError) as e:
-        sys.exit(f"error: --weights is not a JSON object of uid: weight ({e})")
-    if isinstance(raw, list):
-        raw = dict(enumerate(raw))
-    try:
-        return {int(k): float(v) for k, v in raw.items()}
-    except (AttributeError, ValueError, TypeError):
-        sys.exit('error: --weights must look like {"12": 0.6, "40": 0.4}')
+        return parse_row(spec)
+    except ValueError as e:
+        sys.exit(f"error: {e}")
 
 
 def _preflight(a):
@@ -279,6 +277,8 @@ def _preflight(a):
         print(json.dumps(out, indent=2))
     else:
         when = f"next epoch at block {out['epoch_block']:,}" + (f" (~{info['blocks_left'] * 12 // 60} min)" if info else " (replaying a saved epoch)")
+        if out["commit_reveal"] and info:
+            when += f"; a row committed now is used near block {out['applies_at_block']:,}"
         print(f"SN{x.netuid} validator UID {v} - {when}")
         print(f"validator trust {out['vtrust_before']:.4f} -> {out['vtrust_after']:.4f}   clipped away {out['clipped_share']*100:.2f}% of the row")
         if out["dividends_after"] is not None:

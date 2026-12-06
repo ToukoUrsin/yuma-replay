@@ -33,6 +33,29 @@ def quantise(row: dict[int, float]) -> dict[int, float]:
     return {u: float(v) for u, v in q.items() if v > 0}
 
 
+def parse_row(spec: str) -> dict[int, float] | None:
+    """A row from JSON {"uid": w} / [w0, w1, ...] or the plain form "162:0.7,72:0.3"; "current" -> None."""
+    import json
+    spec = (spec or "").strip()
+    if spec in ("", "current"):
+        return None
+    try:
+        raw = json.loads(spec)
+    except ValueError:
+        try:
+            raw = {a.split(":")[0].strip(): a.split(":")[1].strip() for a in spec.split(",") if a.strip()}
+        except IndexError:
+            raise ValueError('weights must look like 162:0.7,72:0.3 or {"162": 0.7, "72": 0.3}')
+    if isinstance(raw, list):
+        raw = dict(enumerate(raw))
+    if not isinstance(raw, dict):
+        raise ValueError('weights must look like 162:0.7,72:0.3 or {"162": 0.7, "72": 0.3}')
+    try:
+        return {int(k): float(w) for k, w in raw.items()}
+    except (TypeError, ValueError):
+        raise ValueError('weights must look like 162:0.7,72:0.3 or {"162": 0.7, "72": 0.3}')
+
+
 def _vstanding(x: EpochInputs, b, v: int) -> dict:
     r = run_epoch(x)
     if r.stake[v] <= 0:
@@ -116,8 +139,18 @@ def preflight(x: EpochInputs, b, validator: int, new_row: dict[int, float] | Non
     if v < len(last):
         out["vtrust_last"] = round(float(last[v]), 6)   # what the chain stored at the last epoch, for comparison
     out["pass"], out["fails"] = not fails, fails
-    out["caveat"] = ("Other validators' rows are their last revealed ones; rows committed since are encrypted until the epoch."
-                     if out["commit_reveal"] else "Other validators may still change their rows before the epoch.")
+    rp = int(x.meta.get("reveal_period") or 1)
+    tempo = int(x.meta.get("tempo") or 360)
+    if out["commit_reveal"]:
+        # a commit is revealed at the first epoch after its drand reveal round: with reveal period N, usually N epochs
+        # after the next one, so a row committed now is first used then, not at the next epoch
+        out["applies_at_block"] = int(x.block) + rp * (tempo + 1)
+        out["caveat"] = (f"Commit-reveal subnet (reveal period {rp}): a row you commit now is revealed and first used about "
+                         f"{rp} epoch{'s' if rp != 1 else ''} after the next one, near block {out['applies_at_block']:,}. Pre-flight runs it "
+                         "against the rows revealed so far; other validators' newer rows stay encrypted until then.")
+    else:
+        out["applies_at_block"] = int(x.block)
+        out["caveat"] = "Other validators may still change their rows before the epoch."
     return out
 
 

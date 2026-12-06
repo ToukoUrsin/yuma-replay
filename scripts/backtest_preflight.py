@@ -42,15 +42,24 @@ def epoch_inputs_at(st, netuid, view_block, E):
         meta={"commit_reveal": bool(hp.get("commit_reveal_weights_enabled")), "hotkeys": [str(a.hotkey) for a in m.neurons]})
     return x, m
 
+def _pending(st, netuid, block):
+    out = set()
+    for key, val in st.at(block).query_map(S.SubtensorModule.TimelockedWeightCommits, [netuid]):
+        for c in (getattr(val, "value", val) or []):
+            c = getattr(c, "value", c)
+            out.add((str(c[0]), int(c[1]), int(c[3])))
+    return out
+
+
 def commit_blocks(st, netuid, E):
-    """hotkey -> latest commit block among the commits pending one block before E (revealed at E)."""
+    """hotkey -> commit block of the newest commit REVEALED at E: pending one block before E and gone at E.
+    (A commit is revealed at the first epoch after its drand reveal round; with reveal period 1 that is usually the
+    epoch after the one it was committed in, so the newest pending commit is often not the one revealed at E.)"""
     out = {}
     try:
-        for key, val in st.at(E - 1).query_map(S.SubtensorModule.TimelockedWeightCommits, [netuid]):
-            for c in (getattr(val, "value", val) or []):
-                c = getattr(c, "value", c)
-                hk = str(c[0]); cb = int(c[1])
-                out[hk] = max(out.get(hk, 0), cb)
+        before, after = retry(_pending, st, netuid, E - 1), retry(_pending, st, netuid, E)
+        for hk, cb, rr in before - after:
+            out[hk] = max(out.get(hk, 0), cb)
     except Exception as e:
         print(json.dumps({"netuid": netuid, "warn": "commits " + repr(e)[:120]}), file=sys.stderr)
     return out
@@ -90,13 +99,13 @@ def run(st, netuid, back):
             continue
         if cr:
             b = cbs.get(hot[v])
-            if not b or b <= E_prev:
+            if not b:
                 continue
         else:
             b = lu_prev[v]
             if b <= E_prev:
                 continue
-        at = max(b - 1, E_prev + 1)
+        at = b - 1 if cr else max(b - 1, E_prev + 1)
         if at not in cache:
             cache[at] = epoch_inputs_at(st, netuid, at, E)
         x0, _ = cache[at]

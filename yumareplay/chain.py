@@ -212,10 +212,15 @@ def fetch_current_inputs(st, netuid: int):
               "head": head, "last_epoch": int(m.last_step),
               "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
     )
-    try:   # what the chain stored at the last epoch: the base of the delta forecast
+    try:
+        x.meta["reveal_period"] = int(_plain(v.query(S.SubtensorModule.RevealPeriodEpochs, [netuid])) or 1)
+    except Exception:
+        x.meta["reveal_period"] = 1
+    try:   # what the chain stored at the last epoch, shown beside the pre-flight
         x.meta["vtrust_last"] = [a / 65535 for a in _vec(v.query(S.SubtensorModule.ValidatorTrust, [netuid]))]
     except Exception:
         pass
     b = fetch_bond_inputs(st, netuid, E, vb=v, ve=v)
     return x, b, {"head": head, "next_epoch": E, "last_epoch": int(m.last_step), "tempo": tempo,
-                  "blocks_left": max(0, E - head), "commit_reveal": x.meta["commit_reveal"]}
+                  "blocks_left": max(0, E - head), "commit_reveal": x.meta["commit_reveal"],
+                  "reveal_period": x.meta.get("reveal_period", 1)}

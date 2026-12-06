@@ -330,8 +330,7 @@ button.copy:hover{background:var(--you-tint);border-color:var(--you);color:var(-
   .vt-delta{margin-bottom:18px}
   .pf-say{font-size:17px}
   .pf-verdict{align-items:flex-start}
-  .pf-picks{flex-wrap:nowrap;overflow-x:auto;margin:0 -18px;padding:2px 18px;scrollbar-width:none}
-  .pf-picks::-webkit-scrollbar{display:none}
+  .pf-picks{gap:6px}
   .pf-picks>*{flex:0 0 auto}
   .hero-h{font-size:40px}
 }
