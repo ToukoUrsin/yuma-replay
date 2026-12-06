@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-06T17:26:35Z",
+ "generated_at": "2026-12-06T17:27:42Z",
  "source": "data/epochs/*.json recorded from Bittensor finney by scripts/verify_network.py; recomputed by scripts/make_numbers.py",
  "network": {
   "subnets_read": 128,
@@ -270,6 +270,64 @@
    "big_moves": 26,
    "big_moves_mae_pred": 0.1645,
    "big_moves_mae_persist": 0.1903
+  }
+ },
+ "preflight_example": {
+  "netuid": 13,
+  "validator": 3,
+  "block": 9644134,
+  "current": {
+   "vtrust_before": 0.699906,
+   "vtrust_after": 0.699906,
+   "clipped_share": 0.300094,
+   "dividends_before": 0.023915,
+   "dividends_after": 0.023915,
+   "alpha_before": 3.5299,
+   "alpha_after": 3.5299,
+   "miners_moved": 0,
+   "pass": true
+  },
+  "clipped_top": [
+   {
+    "uid": 72,
+    "weight": 0.299997,
+    "consensus": 0.0,
+    "kept": 0.0,
+    "lost": 0.299997
+   },
+   {
+    "uid": 162,
+    "weight": 0.700003,
+    "consensus": 0.699906,
+    "kept": 0.699906,
+    "lost": 9.7e-05
+   }
+  ],
+  "all_to_miner_10": {
+   "vtrust_before": 0.699906,
+   "vtrust_after": 0.001282,
+   "clipped_share": 0.998718,
+   "dividends_before": 0.023915,
+   "dividends_after": 0.021306,
+   "alpha_before": 3.5299,
+   "alpha_after": 3.1448,
+   "miners_moved": 244,
+   "pass": false,
+   "fails": [
+    "validator trust falls by 0.6986, more than 0.05"
+   ]
+  },
+  "spread_30pct": {
+   "vtrust_before": 0.699906,
+   "vtrust_after": 0.993592,
+   "clipped_share": 0.006408,
+   "dividends_before": 0.023915,
+   "dividends_after": 0.024776,
+   "alpha_before": 3.5299,
+   "alpha_after": 3.657,
+   "miners_moved": 245,
+   "pass": true,
+   "miners": 245
   }
  }
 }

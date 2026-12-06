@@ -131,6 +131,7 @@ def main():
         "history": hist,
         "example": example or {"netuid": ok[0]["netuid"], "uid": 0},
         "preflight": preflight_summary(ROOT / "data" / "preflight_backtest.jsonl"),
+        "preflight_example": preflight_example(),
     }
     (ROOT / "numbers.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
@@ -156,6 +157,27 @@ def bonds_summary(ym: list[dict]) -> dict:
         "zero_paid": sum(r["zero"] for r in br), "zero_causes": dict(sorted(zc.items(), key=lambda kv: -kv[1])),
         "zero_immune": sum(r["zero_immune"] for r in br),
     }
+
+
+def preflight_example() -> dict | None:
+    """SN13 validator UID 3 at the recorded epoch: its own row, a row moved wholly to miner 10, and the same 70% kept
+    on miner 162 with the other 30% spread over the miners consensus scores (as the larger validators do)."""
+    from yumareplay import bonds as B, preflight as pf, yuma
+    f, bf = ROOT / "data/epochs/13.json", ROOT / "data/bonds/13.json.gz"
+    if not f.exists():
+        return None
+    x = yuma.EpochInputs.from_dict(json.loads(f.read_text()))
+    b = B.BondInputs.load(bf) if bf.exists() else None
+    b = b if b is not None and b.block == x.block else None
+    cur = pf.preflight(x, b, 3, None)
+    bad = pf.preflight(x, b, 3, {10: 1.0}, max_drop=0.05)
+    c = yuma.run_epoch(x).consensus
+    rest = [u for u in range(x.n) if c[u] > 0 and u not in (72, 162)]
+    fix = pf.preflight(x, b, 3, {162: 0.7, **{u: 0.3 / len(rest) for u in rest}})
+    pick = lambda o: {k: o.get(k) for k in ("vtrust_before", "vtrust_after", "clipped_share", "dividends_before",
+                                            "dividends_after", "alpha_before", "alpha_after", "miners_moved", "pass")}
+    return {"netuid": 13, "validator": 3, "block": x.block, "current": pick(cur), "clipped_top": cur["clipped"][:2],
+            "all_to_miner_10": {**pick(bad), "fails": bad["fails"]}, "spread_30pct": {**pick(fix), "miners": len(rest) + 1}}
 
 
 def preflight_summary(path: Path) -> dict | None:
