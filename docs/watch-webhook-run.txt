@@ -1,0 +1,9 @@
+# 2026-12-06 18:37:39 UTC  (finney, public endpoint)
+$ yumareplay watch 13 3 --max-clipped 0.05 --once --webhook http://127.0.0.1:PORT/hook
+2026-12-06 18:37:44 SN13 UID 3 epoch 9,665,014: validator trust 0.7000, clipped 30.0% - ALERT: 30.0% of the row is clipped away, more than 5.0%
+(exit 1)
+
+# the webhook received 1 POST
+Content-Type: application/json
+text: Yuma Replay: SN13 UID 3: 30.0% of the row is clipped away, more than 5.0%
+report keys: alpha_after, alpha_before, applies_at_block, blocks_left, caveat, clipped, clipped_share, commit_reveal, dividends_after, dividends_before, earning_after, earning_before, epoch_block, fails, forecast, forecast_basis, hotkey, miners_moved, movers, netuid, pass, pool_alpha, range, read_at_block, stake_share, validator, vtrust_after, vtrust_before, vtrust_last

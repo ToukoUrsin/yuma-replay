@@ -163,6 +163,10 @@ def preflight(x: EpochInputs, b, validator: int, new_row: dict[int, float] | Non
     # encrypted now; there the last stored value was closer (scripts/make_numbers.py, forecast rule)
     if out["commit_reveal"] and "vtrust_last" in out:
         out["forecast"], out["forecast_basis"] = out["vtrust_last"], "last_stored"
+        if abs(out["vtrust_after"] - out["vtrust_before"]) > 0.01:
+            out["forecast_note"] = ("This row moves the replay from {:.4f} to {:.4f}; on commit-reveal subnets the chain uses it an epoch later, "
+                                    "against rows that are still encrypted, and in the backtest the stored value stayed nearer last epoch's. "
+                                    "The pass/fail check uses the replay.").format(out["vtrust_before"], out["vtrust_after"])
     else:
         out["forecast"], out["forecast_basis"] = out["vtrust_after"], "replay"
     return out

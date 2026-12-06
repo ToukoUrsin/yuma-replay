@@ -8,6 +8,7 @@ const short = h => h ? h.slice(0, 6) + "…" + h.slice(-4) : "";
 const ulink = (d, u) => `<a class="uidlink" href="?netuid=${d.netuid}&uid=${u}&block=${d.block}" data-uid="${u}">${u}</a>`;
 let NUM = null, ctrl = null, current = null, wiTimer = null, wiSeq = 0;
 const ALPHA = x => { x = +x || 0; return x === 0 ? "0" : x >= 100 ? Math.round(x).toLocaleString("en") : x >= 1 ? x.toFixed(2) : x.toFixed(4); };
+const exactNote = (s) => s.uids_differ == null ? "" : s.uids_differ === 0 ? ` Replay vs chain at this epoch: all ${s.n} UIDs bit-exact.` : ` Replay vs chain at this epoch: ${s.uids_differ} of ${s.n} UIDs differ (open one to see by how much; the chain's number is shown).`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
 const when = iso => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC"; };
 
@@ -82,7 +83,7 @@ async function pick() {
     const zero = (s.zero_sample || []).map(u => btn(u, `UID ${u}`)).join("");
     $("#result").innerHTML = `<div class="panel pick" style="grid-column:1/-1">
       <h2>SN${s.netuid}${s.name ? " · " + esc(s.name) : ""}: pick a UID</h2>
-      <p class="sub">Epoch at block ${s.block.toLocaleString("en")}: ${s.earning} of ${s.n} UIDs earned miner incentive, ${plural(s.validators, "validator")} with active stake. Or type a UID or hotkey above.</p>
+      <p class="sub">Epoch at block ${s.block.toLocaleString("en")}: ${s.earning} of ${s.n} UIDs earned miner incentive, ${plural(s.validators, "validator")} with active stake.${exactNote(s)} Or type a UID or hotkey above.</p>
       <h3>Top earners</h3><div class="chips">${top || "<span class='card-note'>Nobody earned this epoch.</span>"}</div>
       ${vals ? `<h3>Validators</h3><div class="chips">${vals}</div>` : ""}
       ${zero ? `<h3>Earned nothing</h3><div class="chips">${zero}</div>` : ""}</div>`;
@@ -322,7 +323,7 @@ function renderStandings(d) {
   let html = top.map((t, i) => `<tr class="${t.uid === d.uid ? "me" : ""}"><td class="pos">${i + 1}</td><td class="num">${ulink(d, t.uid)}${t.uid === s.owner_uid ? ' <span class="tag-own">owner</span>' : ""}</td><td class="hk" title="${esc(t.hotkey || "")}">${esc(short(t.hotkey || ""))}</td>${sbar(t.incentive)}<td class="num">${pct(t.incentive, t.incentive < 0.01 ? 2 : 1)}</td></tr>`).join("");
   if (!inTop) html += `<tr class="me"><td class="pos">${d.incentive > 1e-9 ? d.rank : "–"}</td><td class="num">${d.uid}</td><td class="hk" title="${esc(d.hotkey)}">${esc(short(d.hotkey))}</td>${sbar(d.incentive)}<td class="num">${pct(d.incentive, 2)}</td></tr>`;
   tb.innerHTML = html;
-  $("#stand-note").textContent = `${s.earning} of ${s.n} UIDs earned incentive this epoch, from ${plural(s.validators, "validator")} with active stake.` + (s.owner_share > 0.05 ? ` The owner's UID ${s.owner_uid} took ${pct(s.owner_share)}.` : "");
+  $("#stand-note").textContent = `${s.earning} of ${s.n} UIDs earned incentive this epoch, from ${plural(s.validators, "validator")} with active stake.` + (s.owner_share > 0.05 ? ` The owner's UID ${s.owner_uid} took ${pct(s.owner_share)}.` : "") + exactNote(s);
   $("#standings").hidden = false;
 }
 
