@@ -115,6 +115,16 @@ def test_rejects_bad_weights_and_self_only_rows(sn13):
         pf.preflight(x, b, 3, {3: 1.0})   # only itself: the chain masks it
 
 
+def test_stale_validator_is_explained_and_can_send_a_new_row(sn13):
+    import copy
+    x, b = copy.deepcopy(sn13[0]), sn13[1]
+    x.last_update[3] = int(x.block) - int(x.activity_cutoff) - 10   # its weights will be too old at the next epoch
+    with pytest.raises(ValueError, match="activity cutoff"):
+        pf.preflight(x, b, 3, None)
+    out = pf.preflight(x, b, 3, {162: 0.7, 72: 0.3})
+    assert "before_note" in out and out["vtrust_before"] > 0
+
+
 def test_validator_targets_are_named(sn13):
     x, b = sn13
     out = pf.preflight(x, b, 3, None)

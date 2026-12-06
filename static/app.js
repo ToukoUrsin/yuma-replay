@@ -528,7 +528,7 @@ function pfRender(d, fresh) {
   }
   if (bt && bt.all && bt.all.in_range != null && d.range) guide += ` The trust the chain stores usually lands between ${d.range[0].toFixed(3)} and ${d.range[1].toFixed(3)}: the replay and the last stored value, ±0.01 (that range held ${bt.all.in_range} of ${bt.all.n} real changes in the backtest).`;
   const stale = d.stale ? `Chain reads are busy, so this uses the head read from ${Math.round(d.read_age_s / 60)} min ago. ` : "";
-  $("#pf-caveat").textContent = `${stale}${d.caveat}${guide} Stake, permits and bonds read at block ${d.read_at_block.toLocaleString("en")}; one read serves everyone for up to a minute.`;
+  $("#pf-caveat").textContent = `${d.before_note ? d.before_note + " " : ""}${stale}${d.caveat}${guide} Stake, permits and bonds read at block ${d.read_at_block.toLocaleString("en")}; one read serves everyone for up to a minute.`;
   document.querySelectorAll("#pf-picks .chip").forEach(c => c.setAttribute("aria-pressed", String(+c.dataset.uid === d.validator)));
 }
 

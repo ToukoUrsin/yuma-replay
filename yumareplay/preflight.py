@@ -61,9 +61,18 @@ def parse_row(spec: str) -> dict[int, float] | None:
     return row
 
 
+def _stale(x: EpochInputs, v: int) -> bool:
+    """A permitted, staked validator whose last weights will be past the activity cutoff at this epoch."""
+    return bool(x.validator_permit[v]) and float(x.stake[v]) > 0 and int(x.block) - int(x.last_update[v]) > int(x.activity_cutoff)
+
+
 def _vstanding(x: EpochInputs, b, v: int) -> dict:
     r = run_epoch(x)
     if r.stake[v] <= 0:
+        if _stale(x, v):
+            raise ValueError(f"UID {v}'s last weights (block {int(x.last_update[v]):,}) will be older than subnet {x.netuid}'s activity cutoff "
+                             f"({int(x.activity_cutoff):,} blocks) at the next epoch (block {int(x.block):,}), so the chain will not count it "
+                             "as a validator then. Give a new row to check what sending it would do.")
         raise ValueError(f"UID {v} has no active validator stake on subnet {x.netuid} (needs a validator permit and stake).")
     W, Wc = r.W[v], r.Wc[v]
     vt = float(Wc.sum())
@@ -94,7 +103,14 @@ def preflight(x: EpochInputs, b, validator: int, new_row: dict[int, float] | Non
     v = int(validator)
     if not 0 <= v < x.n:
         raise ValueError(f"UID {v} is not registered on subnet {x.netuid} (it has UIDs 0-{x.n - 1}).")
-    before = _vstanding(x, b, v)
+    stale_before = new_row is not None and _stale(x, v)
+    if stale_before:
+        # its weights would be too old to count at the next epoch; compare against its current row sent again now
+        x0 = copy.deepcopy(x)
+        x0.last_update[v] = max(int(x0.block), int(x0.last_update[v]))
+        before = _vstanding(x0, b, v)
+    else:
+        before = _vstanding(x, b, v)
     y = copy.deepcopy(x)
     if new_row is not None:
         bad = [u for u in new_row if not 0 <= int(u) < x.n]
@@ -145,6 +161,9 @@ def preflight(x: EpochInputs, b, validator: int, new_row: dict[int, float] | Non
         fails.append(f"validator trust falls by {before['vtrust'] - after['vtrust']:.4f}, more than {max_drop}")
     if max_clipped is not None and float(lost.sum()) > max_clipped:
         fails.append(f"{float(lost.sum()) * 100:.1f}% of the row is clipped away, more than {max_clipped * 100:.1f}%")
+    if stale_before:
+        out["before_note"] = (f"Its last weights (block {int(x.last_update[v]):,}) will be past the activity cutoff at the next epoch, "
+                              "so 'before' is its current row sent again now.")
     last = (x.meta.get("vtrust_last") or [])
     if v < len(last):
         out["vtrust_last"] = round(float(last[v]), 6)   # what the chain stored at the last epoch, for comparison

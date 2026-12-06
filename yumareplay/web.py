@@ -204,6 +204,8 @@ def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Quer
         row = pf.parse_row(weights)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    if row is None and pf._stale(x, v) and x.weights.get(v):
+        row = dict(x.weights[v])   # its weights are too old to count at the next epoch: show its current row sent again now
     try:
         out = pf.preflight(x, b, v, row, min_vtrust=min_vtrust, max_drop=max_drop, max_clipped=max_clipped)
     except ValueError as e:
