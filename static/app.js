@@ -272,7 +272,7 @@ function histHTML(d) {
       <small>${last ? "this epoch" : "−" + e.epochs_back}</small><em>${lab[e.code] || ""}</em></li>${""}`.replace("<li class=\"", gap ? "<li class=\"gap " : "<li class=\"");
   }).join("");
   const c = h.change, ex = eps.filter(e => e.exact).length;
-  const why = c ? `<p class="hnote">${c.epochs_apart > 1 ? `Among the recorded epochs, the last one that paid noticeably differently was ${c.epochs_apart} epochs back (block ${c.from_block.toLocaleString("en")}): ${pct(c.from, 1)} then, ${pct(c.to, 1)} now.` : `It went from ${pct(c.from, 1)} at block ${c.from_block.toLocaleString("en")} to ${pct(c.to, 1)} now.`} The biggest move since: validator ${c.validator} (${pct(c.stake_to)} of stake) ${c.weight_to > c.weight_from ? "raised" : "cut"} its weight to this UID from ${fw(c.weight_from)} to ${fw(c.weight_to)} of its weights.</p>` : "";
+  const why = c ? `<p class="hnote">${c.epochs_apart > 1 ? `Among the recorded epochs, the last one that paid noticeably differently was ${c.epochs_apart} epochs back (block ${c.from_block.toLocaleString("en")}): ${pct(c.from, 1)} then, ${pct(c.to, 1)} now.` : `It went from ${pct(c.from, 1)} at block ${c.from_block.toLocaleString("en")} to ${pct(c.to, 1)} now.`} ${c.unrecorded ? `The largest difference between those two epochs (${c.unrecorded} epoch${c.unrecorded > 1 ? "s" : ""} in between were not recorded, so when it moved is not known): validator` : "The biggest move since: validator"} ${c.validator} (${pct(c.stake_to)} of stake) ${c.weight_to > c.weight_from ? "raised" : "cut"} its weight to this UID from ${fw(c.weight_from)} to ${fw(c.weight_to)} of its weights.</p>` : "";
   return `<div class="hist"><h3>${eps.some((e, i) => i > 0 && eps[i - 1].epochs_back - e.epochs_back > 1) ? `${eps.length} recorded epochs` : `Last ${eps.length} epochs`}</h3><ol>${cols}</ol>
     <p class="hnote fine">Chain-stored incentive per epoch, oldest first, labelled by how many epochs back${eps.some((e, i) => i > 0 && eps[i - 1].epochs_back - e.epochs_back > 1) ? " (a gap mark means epochs in between were not recorded)" : ""}. The replay matches it bit for bit in ${ex} of ${eps.length}.</p>${why}</div>`;
 }
@@ -427,9 +427,9 @@ async function pfRun(reset = false) {
     }
     PF.d = d; PF.lastW = w; PF.th = th.out;
     // on commit-reveal subnets a row sent now is first used an epoch or more after the next one
-    $(".pf-label").textContent = d.commit_reveal ? "Validator trust, replayed with this row" : "Validator trust at the next epoch";
+    $(".pf-label").textContent = d.commit_reveal ? "Your row against the rows revealed so far (validator trust)" : "Validator trust at the next epoch";
     if (PF.boot) PF.boot = false; else pfHash(netuid, v, w, th.out);   // the default demo keeps a clean address
-    $("#pf").classList.remove("failed");
+    $("#pf").classList.remove("failed", "blank");
     pfRender(d, fresh);
   } catch (e) {
     if (e.name === "AbortError" || seq !== PF.seq) return;
@@ -451,6 +451,7 @@ function pfFail(msg, { retry = false, clear = false, field = false } = {}) {
   $("#pf").classList.add("failed");
   if (field) $("#pf-val").setAttribute("aria-invalid", "true");
   if (clear) {
+    $("#pf").classList.add("blank");   // no result to show: hide the empty gauge rather than leave placeholder dashes
     if (/^#pf=/.test(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);   // the link must not bring back the previous check
     PF.d = null; PF.row = []; PF.row0 = [];
     for (const id of ["#vt-before", "#vt-after"]) { $(id).textContent = "–.–––"; delete $(id).dataset.v; }
@@ -581,7 +582,7 @@ function pfTotal() {
   $("#pf-reset").disabled = !edited;
   const capped = PF.row0.length >= 64 ? " Shows its 64 largest weights; an edited row sends only these." : "";
   $("#pf-edit-note").innerHTML = !n ? "No weights in the row. Add a miner below."
-    : `${plural(n, "miner")} · row total <b>${num4(total.toFixed(1))}%</b>${Math.abs(total - 100) > 0.05 ? "; the chain scales it to 100%" : ""}.${capped}`;
+    : `${plural(n, "miner")} · row total <b>${num4(total.toFixed(1))}%</b>${total > 105 ? `; <span class="err">check for a typo: the chain scales any total to 100%, so every weight below counts as ${num4((100 / total).toFixed(2))}× what it shows</span>` : Math.abs(total - 100) > 0.05 ? "; the chain scales it to 100%" : ""}.${capped}`;
 }
 
 function pfFlags() {

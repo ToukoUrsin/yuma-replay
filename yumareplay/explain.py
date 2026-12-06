@@ -236,7 +236,7 @@ def history(epochs: list[EpochInputs], uid: int) -> dict:
     change = None
     if len(runs) >= 2:
         (x1, r1) = runs[0]
-        for (x0, r0) in runs[1:]:
+        for i, (x0, r0) in enumerate(runs[1:], 1):
             q0, q1 = int(r0.incentive_u16[uid]), int(r1.incentive_u16[uid])
             if abs(q1 - q0) <= max(1, 0.05 * max(q0, q1)):
                 continue
@@ -247,7 +247,9 @@ def history(epochs: list[EpochInputs], uid: int) -> dict:
                 change = {"from_block": x0.block, "to_block": x1.block, "epochs_apart": back(x0.block) - back(x1.block),
                           "from": q0 / U16, "to": q1 / U16, "validator": v,
                           "stake_from": float(r0.stake[v]), "stake_to": float(r1.stake[v]),
-                          "weight_from": float(r0.W[v, uid]), "weight_to": float(r1.W[v, uid])}
+                          "weight_from": float(r0.W[v, uid]), "weight_to": float(r1.W[v, uid]),
+                          # epochs between the two that were not recorded: the move happened in one of them, which one is unknown
+                          "unrecorded": max(0, back(x0.block) - back(x1.block) - i)}
             break
     return {"epochs": out, "change": change, "tempo": tempo}
 

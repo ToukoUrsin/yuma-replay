@@ -347,3 +347,4 @@ button.copy:hover{background:var(--you-tint);border-color:var(--you);color:var(-
 .cw-key{flex-basis:100%;margin:6px 0 0;font-size:13px;color:var(--ink2,#555);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cw-key .cw{display:inline-block;cursor:default}
 @media (max-width:600px){.clip-wall button.cw,.clip-wall .cw{flex:0 0 auto;width:7px;height:7px}}
+#pf.blank .vt-nums, #pf.blank .vt-scale, #pf.blank .vt-legend { display: none; }

@@ -227,3 +227,4 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 if FRESHEN:   # warm the first screen's pre-flight (SN13) so the first visitor after a cold start does not wait on the chain
     import threading
     threading.Thread(target=lambda: store.current(13), daemon=True).start()
+    store.warm()   # then every subnet's default view moves to its newest epoch on chain, a few a minute

@@ -182,7 +182,7 @@ def clipping_scan() -> dict:
     (data/epochs): what pre-flight would have shown each of them before they sent."""
     import numpy as np
     from yumareplay import explain
-    c, subs, over, rows = [], set(), set(), []
+    c, st, subs, over, rows = [], [], set(), set(), []
     for f in sorted((ROOT / "data" / "epochs").glob("*.json"), key=lambda p: int(p.stem)):
         x = yuma.EpochInputs.from_dict(json.loads(f.read_text()))
         if not explain.is_yuma(x):
@@ -191,15 +191,20 @@ def clipping_scan() -> dict:
         for v in range(x.n):
             if r.stake[v] > 0 and r.W[v].sum() > 0:
                 k = float(r.W[v].sum() - r.Wc[v].sum())
-                c.append(k); subs.add(x.netuid); rows.append({"netuid": x.netuid, "uid": v, "clipped": round(k, 4)})
+                c.append(k); st.append(float(r.stake[v])); subs.add(x.netuid)
+                rows.append({"netuid": x.netuid, "uid": v, "clipped": round(k, 4), "stake": round(float(r.stake[v]), 4)})
                 if k > 0.10:
                     over.add(x.netuid)
-    c = np.array(c)
+    c, st = np.array(c), np.array(st)   # st: the validator's share of its subnet's active stake
     # every validator's clipped share, for the page and the film (one row per active validator)
     (ROOT / "data" / "clipping_scan.json").write_text(json.dumps(rows) + "\n")
     return {"source": "data/clipping_scan.json", "subnets": len(subs), "validators": len(c), "clipped_over_10pct": int((c > 0.10).sum()),
             "clipped_over_25pct": int((c > 0.25).sum()), "clipped_over_50pct": int((c > 0.50).sum()),
-            "subnets_with_one_over_10pct": len(over), "mean_clipped": round(float(c.mean()), 4)}
+            "subnets_with_one_over_10pct": len(over), "mean_clipped": round(float(c.mean()), 4),
+            # most heavily clipped rows belong to small validators: how many hold at least 1% of their subnet's stake
+            "clipped_over_10pct_with_1pct_stake": int(((c > 0.10) & (st >= 0.01)).sum()),
+            "clipped_over_50pct_with_1pct_stake": int(((c > 0.50) & (st >= 0.01)).sum()),
+            "validators_with_1pct_stake": int((st >= 0.01).sum())}
 
 
 def preflight_example() -> dict | None:

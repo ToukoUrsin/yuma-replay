@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-06T19:02:14Z",
+ "generated_at": "2026-12-06T21:56:51Z",
  "source": "data/epochs/*.json recorded from Bittensor finney by scripts/verify_network.py; recomputed by scripts/make_numbers.py",
  "network": {
   "subnets_read": 128,
@@ -473,7 +473,10 @@
   "clipped_over_25pct": 36,
   "clipped_over_50pct": 28,
   "subnets_with_one_over_10pct": 28,
-  "mean_clipped": 0.0326
+  "mean_clipped": 0.0326,
+  "clipped_over_10pct_with_1pct_stake": 21,
+  "clipped_over_50pct_with_1pct_stake": 13,
+  "validators_with_1pct_stake": 628
  },
  "localnet": {
   "source": "docs/localnet-set-weights.txt",

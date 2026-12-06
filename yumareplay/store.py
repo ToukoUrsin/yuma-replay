@@ -213,6 +213,43 @@ class Store:
                 self._freshening.discard(netuid)
         threading.Thread(target=run, daemon=True).start()
 
+    def warm(self, every_s: float = 6.0, rss_cap_mb: float = 360.0) -> None:
+        """Background loop for the deployed site: move each subnet's default view to its newest epoch on chain, the
+        stalest first, one every few seconds (so /api/subnets and every first view are fresh within minutes of a start).
+        Pauses while memory is near the VM's limit."""
+        import os
+
+        def rss_mb() -> float:
+            try:
+                return int(open("/proc/self/statm").read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2**20
+            except Exception:
+                return 0.0
+
+        tried: dict[int, float] = {}   # a subnet whose read failed waits its turn again instead of being retried at once
+
+        def age(n: int) -> float:
+            return max(self.view_read_at.get(n, 0.0), tried.get(n, 0.0))
+
+        def run():
+            time.sleep(20)
+            while True:
+                try:
+                    if rss_mb() < rss_cap_mb:
+                        todo = [n for n in self.netuids() if self.stale(n) and n not in self._freshening]
+                        if todo:
+                            n = min(todo, key=age)
+                            tried[n] = time.time()
+                            with self._rl:
+                                self._freshening.add(n)
+                            try:
+                                self.freshen(n)
+                            finally:
+                                self._freshening.discard(n)
+                except Exception:
+                    pass
+                time.sleep(every_s)
+        threading.Thread(target=run, daemon=True).start()
+
     def current(self, netuid: int):
         """The chain head as inputs of the subnet's next epoch (for pre-flight): (x, bonds, info, status)."""
         hit = self._current.get(netuid)

@@ -8,7 +8,7 @@ Know your validator trust before you set weights, and why any UID earns what it 
 
 ## Pre-flight: your validator trust before you set weights
 
-Validators whose weights disagree with consensus get clipped, and lose validator trust and dividends at the next epoch; today they find out after it. At the last recorded epoch of each of 121 subnets, 44 of 950 active validators had more than 10% of their weights clipped away, and 28 lost more than half (`numbers.json` `clipping`). `yumareplay preflight` runs the subnet's next epoch on the chain as it stands now, with the row you are about to send swapped in, on the same Yuma code that matches the chain bit for bit on 118 of 121 subnets (below):
+Validators whose weights disagree with consensus get clipped, and lose validator trust and dividends at the next epoch; today they find out after it. At the last recorded epoch of each of 121 subnets, 44 of 950 active validators had more than 10% of their weights clipped away, and 28 lost more than half; 13 of those 28 hold at least 1% of their subnet's stake, the rest are small validators (`numbers.json` `clipping`). `yumareplay preflight` runs the subnet's next epoch on the chain as it stands now, with the row you are about to send swapped in, on the same Yuma code that matches the chain bit for bit on 118 of 121 subnets (below):
 
 ```
 $ yumareplay preflight 13 3
@@ -71,7 +71,7 @@ Reproduce from the recorded chain inputs (no network needed):
 ```
 pip install -e ".[test]"
 python scripts/make_numbers.py      # recomputes every replay from data/epochs/*.json, rewrites data/verify.jsonl and numbers.json
-pytest -q                           # 45 tests: Yuma math on hand-made and recorded finney epochs, history, pre-flight, the CLI, the HTTP API
+pytest -q                           # 47 tests: Yuma math on hand-made and recorded finney epochs, history, pre-flight, the CLI, the HTTP API
 ```
 
 Re-record from the live chain (about 4 minutes for all 128 subnets on the public endpoint; it backs off when rate-limited):
@@ -86,7 +86,7 @@ python scripts/make_numbers.py
 
 ## Use it
 
-Web: pick a subnet (you get its top earners, its validators and some UIDs that earned nothing, one click each), or type a UID or hotkey and press Explain. You get a plain-language verdict, the alpha the chain paid that UID at that epoch, the UID's incentive over the recorded epochs with the validator whose weight moved most, a chart of each validator's weight to that UID against the consensus line, the per-validator table, and a what-if: change one validator's weight to the UID and kappa together and see the new share, what it is worth in alpha per epoch and per day, and what the same change does to that validator's dividends. A miner that earned nothing gets the reason and, if it is out of immunity, its place in line to be replaced. A validator's UID shows its dividends (replayed from bonds), which miners they came from, its own weights, its validator trust and what consensus kept of each. Every result's link carries its epoch block, so a shared link shows the same numbers later. The page opens on each subnet's newest epoch it holds (re-read from the chain when the held one is over 3 hours old, and after anyone presses "Replay the latest epoch"); every result's link is pinned to its epoch block. If the replay and the chain disagree for a UID, the page says so and shows the chain's number.
+Web: pick a subnet (you get its top earners, its validators and some UIDs that earned nothing, one click each), or type a UID or hotkey and press Explain. You get a plain-language verdict, the alpha the chain paid that UID at that epoch, the UID's incentive over the recorded epochs with the validator whose weight moved most, a chart of each validator's weight to that UID against the consensus line, the per-validator table, and a what-if: change one validator's weight to the UID and kappa together and see the new share, what it is worth in alpha per epoch and per day, and what the same change does to that validator's dividends. A miner that earned nothing gets the reason and, if it is out of immunity, its place in line to be replaced. A validator's UID shows its dividends (replayed from bonds), which miners they came from, its own weights, its validator trust and what consensus kept of each. Every result's link carries its epoch block, so a shared link shows the same numbers later. The page opens on each subnet's newest epoch it holds: the site starts from the 3 Dec recording and, within minutes of starting, re-reads every subnet's newest epoch from the chain in the background (again whenever the held one is over 3 hours old, and when anyone presses "Replay the latest epoch"); every result's link is pinned to its epoch block. If the replay and the chain disagree for a UID, the page says so and shows the chain's number.
 
 CLI:
 
@@ -142,7 +142,7 @@ Incentive is then stored as the chain stores it, `floor(I * 65535)`. `yumareplay
 
 ## Real vs synthetic
 
-- Real: every subnet, UID, hotkey, weight and stake shown comes from Bittensor finney, recorded by `scripts/verify_network.py` and `scripts/record_history.py` on 3 Dec 2026. The site opens on that recording so it loads fast and says so on each result; "Replay the latest epoch", `/api/explain?live=1` and the CLI re-read the chain.
+- Real: every subnet, UID, hotkey, weight and stake shown comes from Bittensor finney, recorded by `scripts/verify_network.py` and `scripts/record_history.py` on 3 Dec 2026. The site starts from that recording so it loads fast, then moves each subnet to its newest epoch on chain in the background; every result names its epoch block and whether it came from the recording or a live read. "Replay the latest epoch", `/api/explain?live=1` and the CLI re-read the chain on demand.
 - Synthetic: only the unit tests in `tests/test_yuma.py` that build small hand-made epochs. The other tests replay recorded finney epochs from `tests/fixtures`.
 - What-if results are counterfactual replays of a recorded epoch, not predictions of the next one.
 
@@ -170,7 +170,7 @@ Plan: the web page, CLI, pre-flight, `watch` and the Action stay free and open s
 ## Related tools and prior work
 
 - [bactensor/yuma-simulation](https://github.com/bactensor/yuma-simulation) simulates Yuma versions on synthetic cases and archived metagraphs and compares dividends between simulated runs. Yuma Replay does a different job: it reproduces the incentive the chain actually stored, checks itself against it, and explains one UID.
-- Taostats and similar explorers show what a UID earned, not why.
+- Taostats and similar explorers show each UID's trust, consensus and validator trust as the chain stored them; they do not replay the epoch, so they cannot say which validator's weight was clipped or what a different row would have done.
 
 Yuma Replay itself has no prior work: started during the 2026 Bittensor Global Hackathon.
 
