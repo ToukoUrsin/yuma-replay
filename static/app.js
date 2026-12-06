@@ -426,6 +426,8 @@ async function pfRun(reset = false) {
       PF.all = false;
     }
     PF.d = d; PF.lastW = w; PF.th = th.out;
+    // on commit-reveal subnets a row sent now is first used an epoch or more after the next one
+    $(".pf-label").textContent = d.commit_reveal ? "Validator trust, replayed with this row" : "Validator trust at the next epoch";
     if (PF.boot) PF.boot = false; else pfHash(netuid, v, w, th.out);   // the default demo keeps a clean address
     $("#pf").classList.remove("failed");
     pfRender(d, fresh);
