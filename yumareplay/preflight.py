@@ -51,9 +51,14 @@ def parse_row(spec: str) -> dict[int, float] | None:
     if not isinstance(raw, dict):
         raise ValueError('weights must look like 162:0.7,72:0.3 or {"162": 0.7, "72": 0.3}')
     try:
-        return {int(k): float(w) for k, w in raw.items()}
+        row = {int(k): float(w) for k, w in raw.items()}
     except (TypeError, ValueError):
         raise ValueError('weights must look like 162:0.7,72:0.3 or {"162": 0.7, "72": 0.3}')
+    import math
+    bad = [k for k, w in row.items() if not math.isfinite(w) or w < 0]
+    if bad:
+        raise ValueError(f"weights must be finite numbers of 0 or more; UID {bad[0]} has {row[bad[0]]}")
+    return row
 
 
 def _vstanding(x: EpochInputs, b, v: int) -> dict:
@@ -101,6 +106,9 @@ def preflight(x: EpochInputs, b, validator: int, new_row: dict[int, float] | Non
         y.weights[v] = q
         y.last_update[v] = max(int(y.block), int(y.last_update[v]))   # a fresh set: counts as updated for this epoch
     after = _vstanding(y, b, v)
+    if new_row is not None and float(after["W"].sum()) <= 0:
+        raise ValueError("Nothing in this row would count: the chain drops a validator's weight to itself (except the "
+                         "subnet owner's UID) and weights to UIDs registered after the row was set. Give weight to other UIDs.")
     ra, rb = after["r"], before["r"]
     W, Wc = after["W"], after["Wc"]
     lost = W - Wc
@@ -124,6 +132,8 @@ def preflight(x: EpochInputs, b, validator: int, new_row: dict[int, float] | Non
         "pool_alpha": None if pool is None else round(pool, 4),
         "miners_moved": int((d != 0).sum()), "movers": movers,
         "earning_before": int((inc0 > 0).sum()), "earning_after": int((inc1 > 0).sum()),
+        # UIDs in the row that are themselves validators (with active stake), so they are not called miners
+        "validator_targets": sorted(int(j) for j in np.nonzero(W > 0)[0] if ra.stake[j] > 0),
     }
     if out["dividends_after"] is not None and pool is not None:
         out["alpha_before"] = round(out["dividends_before"] * pool, 4)
@@ -179,13 +189,15 @@ class PreflightBlocked(Exception):
 
 
 def set_weights_checked(netuid: int, weights: dict[int, float], *, wallet=None, hotkey: str | None = None,
-                        network: str | None = None, min_vtrust: float | None = None, max_drop: float | None = None,
+                        network: str | None = None, min_vtrust: float | None = 0.5, max_drop: float | None = None,
                         max_clipped: float | None = None, dry_run: bool = False, validator: int | None = None, **kw):
     """Drop-in for bittensor.set_weights that runs pre-flight first and refuses to send if a threshold fails.
 
         from yumareplay.preflight import set_weights_checked
         set_weights_checked(1, {0: 0.1, 1: 0.7, 2: 0.2}, wallet="my_coldkey", hotkey="my_hotkey", max_drop=0.05)
 
+    min_vtrust defaults to 0.5: a row that would leave the validator keeping under half of its weight is refused even
+    when nothing changed (pass min_vtrust=None to turn that off).
     Returns (report, ExtrinsicResult or None when dry_run). Raises PreflightBlocked with the report attached.
     """
     import bittensor as bt

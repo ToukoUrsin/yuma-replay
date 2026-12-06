@@ -26,7 +26,7 @@
 <main class="wrap">
   <section id="preflight" class="hero" aria-labelledby="hero-h">
     <h1 id="hero-h" class="hero-h">Know your validator trust before you set&nbsp;weights.</h1>
-    <p class="lede">Edit the weights you are about to send. We run the subnet's next epoch with your row swapped in, on Yuma code that matches the chain bit for bit on 118 of 121 subnets, and show what consensus will clip before you pay for it.</p>
+    <p class="lede">Edit the weights you are about to send. We run the subnet's next epoch with your row swapped in, on Yuma code that matches the chain bit for bit on 118 of 121 subnets, and show what consensus will clip before it costs you dividends.</p>
     <p class="lede-stat" id="clip-stat" hidden></p>
     <div class="clip-wall" id="clip-wall" hidden role="group" aria-label="Every active validator, coloured by how much of its row consensus clipped away. Pick one to pre-flight it."></div>
 
@@ -47,7 +47,7 @@
         </label>
         <label class="field pf-t">
           <span>Min trust <small>optional</small></span>
-          <input id="pf-min" name="min_vtrust" type="number" inputmode="decimal" min="0" max="1" step="0.01" placeholder="none">
+          <input id="pf-min" name="min_vtrust" type="number" inputmode="decimal" min="0" max="1" step="0.01" placeholder="none" value="0.5">
         </label>
         <p class="pf-clock" id="pf-clock" aria-live="off"></p>
         <div class="pf-picks" id="pf-picks"></div>

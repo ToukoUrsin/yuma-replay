@@ -8,6 +8,7 @@ const short = h => h ? h.slice(0, 6) + "…" + h.slice(-4) : "";
 const ulink = (d, u) => `<a class="uidlink" href="?netuid=${d.netuid}&uid=${u}&block=${d.block}" data-uid="${u}">${u}</a>`;
 let NUM = null, ctrl = null, current = null, wiTimer = null, wiSeq = 0;
 const ALPHA = x => { x = +x || 0; return x === 0 ? "0" : x >= 100 ? Math.round(x).toLocaleString("en") : x >= 1 ? x.toFixed(2) : x.toFixed(4); };
+const lab = u => ((typeof PF !== "undefined" && PF.d && PF.d.validator_targets) || []).includes(+u) ? `UID ${u} (a validator)` : `Miner ${u}`;
 const exactNote = (s) => s.uids_differ == null ? "" : s.uids_differ === 0 ? ` Replay vs chain at this epoch: all ${s.n} UIDs bit-exact.` : ` Replay vs chain at this epoch: ${s.uids_differ} of ${s.n} UIDs differ (open one to see by how much; the chain's number is shown).`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
 const when = iso => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC"; };
@@ -52,6 +53,7 @@ async function boot() {
   sel.value = String(start.netuid);
   $("#uid").value = start.uid ?? "";
   if (u.netuid && !u.uid && missing == null) await pick(); else await run(false, false, missing == null ? u.block : null);
+  if (!u.netuid && location.search) history.replaceState(history.state, "", location.pathname + location.hash);   // the default example keeps a clean address
   if (u.netuid) $("#explain").scrollIntoView({ block: "start" });   // a shared explain link opens on its result, not on the pre-flight hero
   if (missing != null) {
     let why = `"${String(missing).slice(0, 12)}" is not a subnet number.`;
@@ -447,6 +449,7 @@ function pfFail(msg, { retry = false, clear = false, field = false } = {}) {
   $("#pf").classList.add("failed");
   if (field) $("#pf-val").setAttribute("aria-invalid", "true");
   if (clear) {
+    if (/^#pf=/.test(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);   // the link must not bring back the previous check
     PF.d = null; PF.row = []; PF.row0 = [];
     for (const id of ["#vt-before", "#vt-after"]) { $(id).textContent = "–.–––"; delete $(id).dataset.v; }
     $("#vt-limit-l").textContent = ""; $("#pf").classList.remove("verdict-fail"); $("#vt-fill").classList.remove("fail");
@@ -495,8 +498,8 @@ function pfRender(d, fresh) {
   else {
     say = `${lead} will clip away <b>${pct(cs, 1)}</b> of it. `;
     say += top.consensus < 1e-6
-      ? `Miner ${top.uid} gets ${fw(top.weight)} of the row, but the validators holding most of the stake give it nothing, so all of that is lost.`
-      : `Miner ${top.uid} gets ${fw(top.weight)} of the row, more than its consensus of ${fw(top.consensus)}; the ${fw(top.lost)} above that is lost.`;
+      ? `${lab(top.uid)} gets ${fw(top.weight)} of the row, but the validators holding most of the stake give it nothing, so all of that is lost.`
+      : `${lab(top.uid)} gets ${fw(top.weight)} of the row, more than its consensus of ${fw(top.consensus)}; the ${fw(top.lost)} above that is lost.`;
   }
   $("#pf-say").innerHTML = say;
 
@@ -533,8 +536,8 @@ function pfClip(d) {
   const mx = Math.max(...d.clipped.map(c => c.weight), 1e-9), P = x => (Math.min(x, mx) / mx * 100).toFixed(2) + "%";
   const shown = d.clipped.reduce((s, c) => s + c.lost, 0);
   box.innerHTML = `<ul class="clips">${d.clipped.map(c => `<li>
-      <span class="c-uid">Miner ${c.uid}</span>
-      <span class="c-bar" role="img" aria-label="Miner ${c.uid}: weight ${fw(c.weight)}, consensus ${fw(c.consensus)}, ${fw(c.lost)} clipped">
+      <span class="c-uid">${lab(c.uid)}</span>
+      <span class="c-bar" role="img" aria-label="${lab(c.uid)}: weight ${fw(c.weight)}, consensus ${fw(c.consensus)}, ${fw(c.lost)} clipped">
         <i class="c-kept" style="width:${P(c.kept)}"></i><i class="c-lost" style="left:${P(c.kept)};width:${P(c.lost)}"></i><i class="c-cons" style="left:${P(c.consensus)}"></i>
       </span>
       <span class="c-val"><b>−${fw(c.lost)}</b><small>gave ${fw(c.weight)} · consensus ${fw(c.consensus)}</small></span></li>`).join("")}</ul>
@@ -548,7 +551,7 @@ function pfOut(d) {
   const div = !dv ? `<dd>Not computed for this subnet: its bonds were not read or it runs several mechanisms.</dd>`
     : `<dd><b>${p2(d.dividends_before)}</b>${same(d.dividends_before, d.dividends_after, 5e-6) ? " of the validator pool, unchanged" : ` → <b>${p2(d.dividends_after)}</b> of the validator pool`}${d.alpha_after != null ? `<small>${ALPHA(d.alpha_before)} α${same(d.alpha_before, d.alpha_after, 5e-5) ? "" : ` → ${ALPHA(d.alpha_after)} α`} per epoch, of a ${ALPHA(d.pool_alpha)} α pool</small>` : ""}</dd>`;
   const dp = m => { for (let k = 1; k < 5; k++) if (pct(m.before, k) !== pct(m.after, k)) return k; return 4; };
-  const mv = d.movers.slice(0, 3).map(m => `<span class="mv">Miner ${m.uid}: ${pct(m.before, dp(m))} → ${pct(m.after, dp(m))}</span>`).join("");
+  const mv = d.movers.slice(0, 3).map(m => `<span class="mv">${lab(m.uid)}: ${pct(m.before, dp(m))} → ${pct(m.after, dp(m))}</span>`).join("");
   const moved = !d.miners_moved ? `<dd>No miner's incentive moves.</dd>`
     : `<dd><b>${plural(d.miners_moved, "miner")}</b> ${d.miners_moved === 1 ? "sees its" : "see their"} incentive move${d.earning_after !== d.earning_before ? `; ${d.earning_after} earn instead of ${d.earning_before}` : ""}.<small class="mvs">${d.miners_moved > 3 ? "Largest: " : ""}${mv}</small></dd>`;
   $("#pf-out").innerHTML = `<dl class="facts">
@@ -561,9 +564,9 @@ function pfOut(d) {
 function pfRows() {
   const ol = $("#pf-rows"), n = PF.row.length, list = PF.all ? PF.row : PF.row.slice(0, TOP_ROWS);
   ol.innerHTML = list.map(r => `<li data-uid="${r.uid}">
-      <label class="r-uid" for="pfw-${r.uid}">Miner ${r.uid}<span class="r-flag"></span></label>
+      <label class="r-uid" for="pfw-${r.uid}">${lab(r.uid)}<span class="r-flag"></span></label>
       <input type="range" id="pfw-${r.uid}" name="r-${r.uid}" min="0" max="100" step="0.1" value="${r.w}">
-      <span class="r-num"><input type="number" name="w-${r.uid}" min="0" max="100" step="0.1" value="${num4(r.w.toFixed(2))}" aria-label="Miner ${r.uid} weight, percent"><span aria-hidden="true">%</span></span>
+      <span class="r-num"><input type="number" name="w-${r.uid}" min="0" max="100" step="0.1" value="${num4(r.w.toFixed(2))}" aria-label="${lab(r.uid)} weight, percent"><span aria-hidden="true">%</span></span>
       <button type="button" class="r-x" aria-label="Remove miner ${r.uid}" title="Remove miner ${r.uid}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></li>`).join("");
   $("#pf-more").innerHTML = n > TOP_ROWS ? `<button type="button" class="link" id="pf-all">${PF.all ? `Show the top ${TOP_ROWS}` : `Show all ${n} miners`}</button>` : "";
   const ab = $("#pf-all"); if (ab) ab.addEventListener("click", () => { PF.all = !PF.all; pfRows(); });

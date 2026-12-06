@@ -104,3 +104,19 @@ def test_range_spans_replay_and_last_stored(sn13):
     out = pf.preflight(x, b, 3, {10: 1.0})
     lo, hi = out["range"]
     assert lo <= out["vtrust_after"] and hi >= out.get("vtrust_last", out["vtrust_before"])
+
+
+def test_rejects_bad_weights_and_self_only_rows(sn13):
+    x, b = sn13
+    for spec in ("200:-1,10:1", "200:NaN,10:1", '{"10": Infinity}'):
+        with pytest.raises(ValueError):
+            pf.parse_row(spec)
+    with pytest.raises(ValueError, match="Nothing in this row would count"):
+        pf.preflight(x, b, 3, {3: 1.0})   # only itself: the chain masks it
+
+
+def test_validator_targets_are_named(sn13):
+    x, b = sn13
+    out = pf.preflight(x, b, 3, None)
+    r = yuma.run_epoch(x)
+    assert out["validator_targets"] == sorted(int(u) for u in x.weights[3] if r.stake[int(u)] > 0)

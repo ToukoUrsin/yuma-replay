@@ -20,7 +20,7 @@ $ yumareplay preflight 13 3 --weights '{"10": 1}' --max-drop 0.05
 FAIL: validator trust falls by 0.6986, more than 0.05          (exit 1)
 ```
 
-- **Python, as a guard around the SDK's own call:** `from yumareplay.preflight import set_weights_checked` then `set_weights_checked(13, {162: 0.7, 72: 0.3}, wallet="my_coldkey", hotkey="my_hotkey", max_drop=0.05)` runs pre-flight and only then calls `bittensor.set_weights`; a failed threshold raises `PreflightBlocked` with the report.
+- **Python, as a guard around the SDK's own call:** `from yumareplay.preflight import set_weights_checked` then `set_weights_checked(13, {162: 0.7, 72: 0.3}, wallet="my_coldkey", hotkey="my_hotkey", max_drop=0.05)` runs pre-flight and only then calls `bittensor.set_weights`; a failed threshold raises `PreflightBlocked` with the report. By default it also refuses a row that would leave validator trust under 0.5, even when nothing changed (`min_vtrust=None` turns that off).
 - **Run for real, on a local chain:** [docs/localnet-set-weights.txt](docs/localnet-set-weights.txt) is a transcript of [scripts/localnet_demo.py](scripts/localnet_demo.py) on the opentensor subtensor localnet image. `set_weights_checked` blocked a row that put everything on a miner nobody else scored (the weights on chain stayed as they were), then sent a good row (extrinsic 345-0002). At the next epoch the chain stored validator trust 0.949996; pre-flight had said 0.950002. The image's runtime is older than SDK 11.3.8 expects, so the script reads three newer storage items from their older equivalents; signing and sending are the SDK's own.
 - **HTTP:** `GET /api/preflight?netuid=13&validator=3&weights=162:0.7,72:0.3&max_drop=0.05` (CORS open, read-only; weights also take JSON). The site keeps the check in its link: `/#pf=13:3&w=162:0.7,72:0.3&max_drop=0.05`.
 - **Alert for a running validator:** `yumareplay watch 13 3 --min-vtrust 0.9 --webhook https://hooks.slack.com/...` pre-flights the row as it stands once per epoch and posts the report when a threshold fails (`--once` for cron: exit 1 on alert). [docs/watch-webhook-run.txt](docs/watch-webhook-run.txt) is a run against finney with a local server as the webhook ([scripts/watch_webhook_demo.py](scripts/watch_webhook_demo.py)).
@@ -71,7 +71,7 @@ Reproduce from the recorded chain inputs (no network needed):
 ```
 pip install -e ".[test]"
 python scripts/make_numbers.py      # recomputes every replay from data/epochs/*.json, rewrites data/verify.jsonl and numbers.json
-pytest -q                           # 42 tests: Yuma math on hand-made and recorded finney epochs, history, pre-flight, the CLI, the HTTP API
+pytest -q                           # 45 tests: Yuma math on hand-made and recorded finney epochs, history, pre-flight, the CLI, the HTTP API
 ```
 
 Re-record from the live chain (about 4 minutes for all 128 subnets on the public endpoint; it backs off when rate-limited):

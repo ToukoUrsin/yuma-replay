@@ -341,9 +341,9 @@ button.copy:hover{background:var(--you-tint);border-color:var(--you);color:var(-
 .badge.warn{background:#a15c00;color:#fff}
 
 .clip-wall{display:flex;flex-wrap:wrap;gap:2px;margin:-8px 0 20px;max-width:100%}
-.clip-wall .cw{width:9px;height:9px;padding:0;border:0;border-radius:1px;cursor:pointer}
+.clip-wall .cw{flex:0 0 auto;width:9px;height:9px;min-width:0;padding:0;border:0;border-radius:1px;cursor:pointer;line-height:0}
 .cw.c0{background:#d9d6cf}.cw.c1{background:#e3a64a}.cw.c2{background:#d46a3a}.cw.c3{background:#c0392b}
 .clip-wall button.cw:hover,.clip-wall button.cw:focus-visible{outline:2px solid var(--ink,#111);outline-offset:1px}
 .cw-key{flex-basis:100%;margin:6px 0 0;font-size:13px;color:var(--ink2,#555);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cw-key .cw{display:inline-block;cursor:default}
-@media (max-width:600px){.clip-wall .cw{width:7px;height:7px}}
+@media (max-width:600px){.clip-wall button.cw,.clip-wall .cw{flex:0 0 auto;width:7px;height:7px}}

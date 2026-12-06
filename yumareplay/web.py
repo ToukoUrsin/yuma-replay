@@ -198,6 +198,8 @@ def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Quer
         raise HTTPException(404 if status == "subnet not found" else 503, f"Could not read subnet {netuid} from the chain ({status}).")
     _yuma(x)
     v = _uid(x, validator)
+    if not weights.strip():
+        raise HTTPException(400, "weights is empty: leave it out (or send weights=current) to check the current row.")
     try:
         row = pf.parse_row(weights)
     except ValueError as e:
