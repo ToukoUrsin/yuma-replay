@@ -302,8 +302,9 @@ def _preflight(a):
                 print(f"  {r['uid']:>5}  {r['weight']*100:9.2f}%  {r['consensus']*100:8.2f}%  {r['kept']*100:5.2f}%  {r['lost']*100:5.2f}%")
         print(f"miners whose incentive moves: {out['miners_moved']}; note: {out['caveat']}")
         if out["forecast_basis"] == "last_stored":
-            print(f"forecast of the trust the chain stores: {out['forecast']:.4f} (the last stored value: on commit-reveal subnets it was "
-                  "closer than the replay in the backtest; the replay above shows how your row compares with the rows revealed so far)")
+            print(f"commit-reveal subnet: the {out['vtrust_before']:.4f} -> {out['vtrust_after']:.4f} above is your row against the rows revealed so far "
+                  "(the pass/fail check uses it). The other validators' new rows are encrypted until they are revealed, so it is not a "
+                  f"forecast: as a guess of the number the chain stores, last epoch's value ({out['forecast']:.4f}) was closer in the backtest.")
         print("PASS" if out["pass"] else "FAIL: " + "; ".join(out["fails"]))
     sys.exit(0 if out["pass"] else 1)
 

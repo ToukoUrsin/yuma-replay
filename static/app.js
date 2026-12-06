@@ -521,7 +521,7 @@ function pfRender(d, fresh) {
   let guide = "";
   const bt = PF.bt;
   if (bt && d.forecast_basis === "last_stored") {
-    guide = ` Forecast of the trust the chain will store: ${n4(d.forecast)}, its last stored value; the replay above shows how your row compares with the rows revealed so far.`;
+    guide = ` On this commit-reveal subnet the numbers above are your row against the rows revealed so far, not a forecast: the other validators' new rows stay encrypted until revealed. As a guess of the trust the chain will store, last epoch's value (${n4(d.forecast)}) was closer in the backtest.`;
   } else if (bt && bt.over_60_blocks && bt.within_60_blocks) {
     guide = d.blocks_left > 60
       ? ` The epoch is ${d.blocks_left} blocks away: at that distance the backtest error was ${n4(bt.over_60_blocks.mae_pred)}; check again within 60 blocks of it (error ${n4(bt.within_60_blocks.mae_pred)}).`
@@ -580,7 +580,7 @@ function pfRows() {
 function pfTotal() {
   const total = PF.row.reduce((s, r) => s + r.w, 0), n = PF.row.length, edited = PF.d && pfEdited();
   $("#pf-reset").disabled = !edited;
-  const capped = PF.row0.length >= 64 ? " Shows its 64 largest weights; an edited row sends only these." : "";
+  const capped = PF.row0.length >= 256 ? " Shows its 256 largest weights; an edited row sends only these." : "";
   $("#pf-edit-note").innerHTML = !n ? "No weights in the row. Add a miner below."
     : `${plural(n, "miner")} · row total <b>${num4(total.toFixed(1))}%</b>${total > 105 ? `; <span class="err">check for a typo: the chain scales any total to 100%, so every weight below counts as ${num4((100 / total).toFixed(2))}× what it shows</span>` : Math.abs(total - 100) > 0.05 ? "; the chain scales it to 100%" : ""}.${capped}`;
 }
@@ -752,3 +752,6 @@ document.addEventListener("click", async e => {
   setTimeout(() => { b.textContent = "Copy"; }, 1600);
 });
 pfBoot().catch(() => {});
+// a #pf= link pasted into this tab, or reached with Back/Forward, runs that check (the page's own writes use replaceState
+// and fire no hashchange)
+window.addEventListener("hashchange", () => { if (/^#pf=/.test(location.hash)) location.reload(); });

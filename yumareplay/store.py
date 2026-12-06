@@ -161,7 +161,8 @@ class Store:
             return []
         seen = {}
         top = cur.block if upto is None else upto
-        for x in self._hist[netuid] + [cur] + list(self.live.get(netuid, {}).values()):
+        snap = [self._snapshot[netuid]] if netuid in self._snapshot else []   # the bundled epoch stays in history after a refresh
+        for x in self._hist[netuid] + snap + [cur] + list(self.live.get(netuid, {}).values()):
             if x.block <= top:
                 seen[x.block] = x
         return [seen[k] for k in sorted(seen)]
