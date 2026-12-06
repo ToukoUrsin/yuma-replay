@@ -193,15 +193,23 @@ def preflight_summary(path: Path) -> dict | None:
                 "diff_ci95": [round(float(boot[100]), 5), round(float(boot[3899]), 5)],
                 "pred_closer": int((ep < eq - 1e-9).sum()), "persist_closer": int((eq < ep - 1e-9).sum()),
                 "within_0_01_pred": int((ep <= 0.01).sum()), "within_0_01_persist": int((eq <= 0.01).sum()),
-                "moved": int(moved.sum()), "moved_caught": int(right.sum()), "flagged": int(flag.sum())}
+                "moved": int(moved.sum()), "moved_caught": int(right.sum()), "flagged": int(flag.sum()),
+                "big_moves": int((eq > 0.05).sum()),
+                "big_moves_mae_pred": round(float(ep[eq > 0.05].mean()), 4) if (eq > 0.05).any() else None,
+                "big_moves_mae_persist": round(float(eq[eq > 0.05].mean()), 4) if (eq > 0.05).any() else None}
 
     near = [r for r in live if r["lead_blocks"] <= 60]
+    # the 60-block rule was chosen on the subnet-epochs in this file; the rest are held out
+    rf = path.parent / "preflight_backtest_rule_epochs.json"
+    chosen = set(json.loads(rf.read_text())) if rf.exists() else set()
+    held = [r for r in near if f"{r['netuid']}:{r['E']}" not in chosen]
     return {
         "source": "data/preflight_backtest.jsonl", "cases": len(live), "subnets": len({r["netuid"] for r in live}),
         "epochs": sorted({r["E"] for r in live})[:1] + sorted({r["E"] for r in live})[-1:],
         "all": stats(live), "plain": stats([r for r in live if not r["cr"]]), "commit_reveal": stats([r for r in live if r["cr"]]),
         "within_60_blocks": stats(near), "within_60_blocks_plain": stats([r for r in near if not r["cr"]]),
         "within_60_blocks_commit_reveal": stats([r for r in near if r["cr"]]),
+        "within_60_blocks_held_out": stats(held),
         "over_60_blocks": stats([r for r in live if r["lead_blocks"] > 60]),
     }
 

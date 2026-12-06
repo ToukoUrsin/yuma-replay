@@ -202,7 +202,7 @@ def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Quer
     except ValueError as e:
         raise HTTPException(400, str(e))
     out.update(blocks_left=info["blocks_left"], read_at_block=info["head"], last_epoch=info["last_epoch"],
-               row_now={str(k): round(w, 6) for k, w in sorted(x.weights.get(v, {}).items(), key=lambda kv: -kv[1])[:64]})
+               row_now={str(k): round(w, 6) for k, w in sorted(x.weights.get(v, {}).items(), key=lambda kv: -kv[1])[:256]})
     return out
 
 

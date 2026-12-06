@@ -1,10 +1,40 @@
 # Yuma Replay
 
-Why does this UID earn what it earns? Yuma Replay recomputes a Bittensor subnet's epochs from chain state and shows which validators scored a UID, where consensus clipped it, what changed since the epochs before, and what one change would move it.
+Know your validator trust before you set weights, and why any UID earns what it earns. Yuma Replay recomputes a Bittensor subnet's epochs from chain state and shows which validators scored a UID, where consensus clipped it, what changed since the epochs before, and what one change would move it.
 
 **Live:** https://hk-2026-bittensor-global.fly.dev · **Demo video (116 s):** https://youtu.be/3wAugaoNb1o
 
 ![Yuma Replay](docs/screenshot.png)
+
+## Pre-flight: your validator trust before you set weights
+
+Validators whose weights disagree with consensus get clipped, and lose validator trust and dividends at the next epoch; today they find out after it. `yumareplay preflight` runs the subnet's next epoch on the chain as it stands now, with the row you are about to send swapped in, on the same Yuma code that matches the chain bit for bit above:
+
+```
+$ yumareplay preflight 13 3
+SN13 validator UID 3 - next epoch at block 9,664,654 (~49 min)
+validator trust 0.7000 -> 0.7000   clipped away 30.00% of the row
+  miner   your weight  consensus   kept   lost
+     72      30.00%      0.00%   0.00%  30.00%
+$ yumareplay preflight 13 3 --weights '{"10": 1}' --max-drop 0.05
+FAIL: validator trust falls by 0.6986, more than 0.05          (exit 1)
+```
+
+- **Python, as a guard around the SDK's own call:** `from yumareplay.preflight import set_weights_checked` then `set_weights_checked(13, {162: 0.7, 72: 0.3}, wallet="my_coldkey", hotkey="my_hotkey", max_drop=0.05)` runs pre-flight and only then calls `bittensor.set_weights`; a failed threshold raises `PreflightBlocked` with the report.
+- **HTTP:** `GET /api/preflight?netuid=13&validator=3&weights={"162":1}&max_drop=0.05` (CORS open, read-only).
+- **GitHub Action:** `uses: ToukoUrsin/yuma-replay@main` with `command: preflight` or `command: check` (see [action.yml](action.yml) and [the workflow that uses it](.github/workflows/yuma-replay.yml)).
+
+**How good is it (backtest, [data/preflight_backtest.jsonl](data/preflight_backtest.jsonl)).** For 535 real weight changes on 32 subnets (epochs 9,636,929–9,664,413), we ran pre-flight on the chain as it stood when the validator sent (or committed) its row and compared with the validator trust the chain stored at the next epoch. Baseline: last epoch's stored value.
+
+| Sent | Changes | Pre-flight mean error | Last epoch's value | 95% CI of the difference |
+|---|---|---|---|---|
+| within 60 blocks of the epoch | 294 | 0.0027 | 0.0049 | 0.0001 to 0.0047 |
+| of those, epochs not used to pick the 60 | 148 | 0.0046 | 0.0064 | -0.0001 to 0.005 |
+| earlier | 241 | 0.0604 | 0.0233 | -0.0583 to -0.0181 |
+| plain subnets, any time | 310 | 0.0056 | 0.0076 | -0.0008 to 0.0051 |
+| commit-reveal subnets, any time | 225 | 0.0605 | 0.0208 | -0.0631 to -0.0191 |
+
+A positive difference means pre-flight was closer. Read it plainly: close to the epoch pre-flight was closer on average (on the held-out epochs the interval touches zero, so treat that as likely, not proven); sent earlier it is worse, because other validators change their rows in between, and on commit-reveal subnets their new rows stay encrypted until the epoch (that is what commit-reveal is for; we do not decrypt them). On the 33 changes where trust moved by more than 0.05, pre-flight was off by 0.1464 on average, last epoch's value by 0.1865. What pre-flight always gets right is the part you control: which of your miners consensus will clip, given everyone else's rows as they stand. Recompute every number: `python scripts/make_numbers.py`.
 
 ## The number
 

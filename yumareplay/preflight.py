@@ -114,9 +114,7 @@ def preflight(x: EpochInputs, b, validator: int, new_row: dict[int, float] | Non
         fails.append(f"{float(lost.sum()) * 100:.1f}% of the row is clipped away, more than {max_clipped * 100:.1f}%")
     last = (x.meta.get("vtrust_last") or [])
     if v < len(last):
-        # delta forecast: what the chain stored last epoch plus the change this row makes against the same state
-        out["vtrust_last"] = round(float(last[v]), 6)
-        out["vtrust_forecast"] = round(min(1.0, max(0.0, float(last[v]) + after["vtrust"] - before["vtrust"])), 6)
+        out["vtrust_last"] = round(float(last[v]), 6)   # what the chain stored at the last epoch, for comparison
     out["pass"], out["fails"] = not fails, fails
     out["caveat"] = ("Other validators' rows are their last revealed ones; rows committed since are encrypted until the epoch."
                      if out["commit_reveal"] else "Other validators may still change their rows before the epoch.")

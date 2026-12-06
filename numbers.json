@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-04T02:42:59Z",
+ "generated_at": "2026-12-06T17:26:35Z",
  "source": "data/epochs/*.json recorded from Bittensor finney by scripts/verify_network.py; recomputed by scripts/make_numbers.py",
  "network": {
   "subnets_read": 128,
@@ -102,5 +102,174 @@
  "example": {
   "netuid": 18,
   "uid": 106
+ },
+ "preflight": {
+  "source": "data/preflight_backtest.jsonl",
+  "cases": 535,
+  "subnets": 32,
+  "epochs": [
+   9636929,
+   9664413
+  ],
+  "all": {
+   "n": 535,
+   "subnets": 32,
+   "mae_pred": 0.0287,
+   "mae_persist": 0.01315,
+   "diff_ci95": [
+    -0.02553,
+    -0.0066
+   ],
+   "pred_closer": 116,
+   "persist_closer": 419,
+   "within_0_01_pred": 463,
+   "within_0_01_persist": 475,
+   "moved": 60,
+   "moved_caught": 36,
+   "flagged": 88,
+   "big_moves": 33,
+   "big_moves_mae_pred": 0.1464,
+   "big_moves_mae_persist": 0.1865
+  },
+  "plain": {
+   "n": 310,
+   "subnets": 9,
+   "mae_pred": 0.00559,
+   "mae_persist": 0.00762,
+   "diff_ci95": [
+    -0.00077,
+    0.0051
+   ],
+   "pred_closer": 77,
+   "persist_closer": 233,
+   "within_0_01_pred": 284,
+   "within_0_01_persist": 277,
+   "moved": 33,
+   "moved_caught": 24,
+   "flagged": 42,
+   "big_moves": 14,
+   "big_moves_mae_pred": 0.0551,
+   "big_moves_mae_persist": 0.1242
+  },
+  "commit_reveal": {
+   "n": 225,
+   "subnets": 23,
+   "mae_pred": 0.06054,
+   "mae_persist": 0.02076,
+   "diff_ci95": [
+    -0.0631,
+    -0.01907
+   ],
+   "pred_closer": 39,
+   "persist_closer": 186,
+   "within_0_01_pred": 179,
+   "within_0_01_persist": 198,
+   "moved": 27,
+   "moved_caught": 12,
+   "flagged": 46,
+   "big_moves": 19,
+   "big_moves_mae_pred": 0.2136,
+   "big_moves_mae_persist": 0.2325
+  },
+  "within_60_blocks": {
+   "n": 294,
+   "subnets": 27,
+   "mae_pred": 0.00274,
+   "mae_persist": 0.00486,
+   "diff_ci95": [
+    0.00012,
+    0.00472
+   ],
+   "pred_closer": 43,
+   "persist_closer": 251,
+   "within_0_01_pred": 283,
+   "within_0_01_persist": 282,
+   "moved": 12,
+   "moved_caught": 9,
+   "flagged": 17,
+   "big_moves": 7,
+   "big_moves_mae_pred": 0.079,
+   "big_moves_mae_persist": 0.1725
+  },
+  "within_60_blocks_plain": {
+   "n": 201,
+   "subnets": 9,
+   "mae_pred": 0.00089,
+   "mae_persist": 0.00223,
+   "diff_ci95": [
+    -0.00025,
+    0.00359
+   ],
+   "pred_closer": 37,
+   "persist_closer": 164,
+   "within_0_01_pred": 196,
+   "within_0_01_persist": 194,
+   "moved": 7,
+   "moved_caught": 6,
+   "flagged": 11,
+   "big_moves": 2,
+   "big_moves_mae_pred": 0.0,
+   "big_moves_mae_persist": 0.1166
+  },
+  "within_60_blocks_commit_reveal": {
+   "n": 93,
+   "subnets": 18,
+   "mae_pred": 0.00675,
+   "mae_persist": 0.01054,
+   "diff_ci95": [
+    -0.00096,
+    0.01052
+   ],
+   "pred_closer": 6,
+   "persist_closer": 87,
+   "within_0_01_pred": 87,
+   "within_0_01_persist": 88,
+   "moved": 5,
+   "moved_caught": 3,
+   "flagged": 6,
+   "big_moves": 5,
+   "big_moves_mae_pred": 0.1106,
+   "big_moves_mae_persist": 0.1949
+  },
+  "within_60_blocks_held_out": {
+   "n": 148,
+   "subnets": 23,
+   "mae_pred": 0.00456,
+   "mae_persist": 0.00644,
+   "diff_ci95": [
+    -0.00012,
+    0.00495
+   ],
+   "pred_closer": 25,
+   "persist_closer": 123,
+   "within_0_01_pred": 142,
+   "within_0_01_persist": 140,
+   "moved": 8,
+   "moved_caught": 5,
+   "flagged": 8,
+   "big_moves": 5,
+   "big_moves_mae_pred": 0.1106,
+   "big_moves_mae_persist": 0.1616
+  },
+  "over_60_blocks": {
+   "n": 241,
+   "subnets": 28,
+   "mae_pred": 0.06037,
+   "mae_persist": 0.02326,
+   "diff_ci95": [
+    -0.05832,
+    -0.01806
+   ],
+   "pred_closer": 73,
+   "persist_closer": 168,
+   "within_0_01_pred": 180,
+   "within_0_01_persist": 193,
+   "moved": 48,
+   "moved_caught": 27,
+   "flagged": 71,
+   "big_moves": 26,
+   "big_moves_mae_pred": 0.1645,
+   "big_moves_mae_persist": 0.1903
+  }
  }
 }
