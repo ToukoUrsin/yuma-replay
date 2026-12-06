@@ -694,7 +694,7 @@ async function pfBoot() {
   sel.value = H ? H.netuid : Q || "13";
   const k = num.clipping;
   if (k && k.validators) {
-    $("#clip-stat").innerHTML = `At the last recorded epoch of ${k.subnets} subnets, <b>${k.clipped_over_10pct} of ${k.validators} active validators</b> had more than 10% of their weights clipped away by consensus; ${k.clipped_over_50pct} lost more than half.`;
+    $("#clip-stat").innerHTML = `At the last recorded epoch of ${k.subnets} subnets, <b>${k.clipped_over_10pct} of ${k.validators} active validators</b> had more than 10% of their weights clipped away by consensus; ${k.clipped_over_50pct} lost more than half${k.clipped_over_50pct_with_1pct_stake != null ? ` (${k.clipped_over_50pct_with_1pct_stake} of them hold 1% or more of their subnet's stake)` : ""}.`;
     $("#clip-stat").hidden = false;
     clipWall(k);
   }
