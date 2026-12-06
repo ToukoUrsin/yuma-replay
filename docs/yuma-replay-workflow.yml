@@ -1,4 +1,6 @@
-# Uses this repo's own GitHub Action (action.yml) the way a subnet or validator repo would.
+# A workflow that uses this repo's GitHub Action (action.yml) the way a subnet or validator repo would: copy it to
+# .github/workflows/ and replace "uses: ./" with "uses: ToukoUrsin/yuma-replay@main".
+# scripts/action_selftest.sh runs the same three jobs locally; docs/action-local-run.txt is one such run.
 name: yuma-replay
 on:
   push:

@@ -21,20 +21,22 @@ FAIL: validator trust falls by 0.6986, more than 0.05          (exit 1)
 ```
 
 - **Python, as a guard around the SDK's own call:** `from yumareplay.preflight import set_weights_checked` then `set_weights_checked(13, {162: 0.7, 72: 0.3}, wallet="my_coldkey", hotkey="my_hotkey", max_drop=0.05)` runs pre-flight and only then calls `bittensor.set_weights`; a failed threshold raises `PreflightBlocked` with the report.
-- **HTTP:** `GET /api/preflight?netuid=13&validator=3&weights={"162":1}&max_drop=0.05` (CORS open, read-only).
-- **GitHub Action:** `uses: ToukoUrsin/yuma-replay@main` with `command: preflight` or `command: check` (see [action.yml](action.yml) and [the workflow that uses it](.github/workflows/yuma-replay.yml)).
+- **HTTP:** `GET /api/preflight?netuid=13&validator=3&weights=162:0.7,72:0.3&max_drop=0.05` (CORS open, read-only; weights also take JSON). The site keeps the check in its link: `/#pf=13:3&w=162:0.7,72:0.3&max_drop=0.05`.
+- **Alert for a running validator:** `yumareplay watch 13 3 --min-vtrust 0.9 --webhook https://hooks.slack.com/...` pre-flights the row as it stands once per epoch and posts the report when a threshold fails (`--once` for cron: exit 1 on alert).
+- **GitHub Action:** `uses: ToukoUrsin/yuma-replay@main` with `command: preflight` or `command: check` (see [action.yml](action.yml) and [an example workflow](docs/yuma-replay-workflow.yml); [docs/action-local-run.txt](docs/action-local-run.txt) is a run of its three jobs).
 
-**How good is it (backtest, [data/preflight_backtest.jsonl](data/preflight_backtest.jsonl)).** For 535 real weight changes on 32 subnets (epochs 9,636,929–9,664,413), we ran pre-flight on the chain as it stood when the validator sent (or committed) its row and compared with the validator trust the chain stored at the next epoch. Baseline: last epoch's stored value.
+**How good is it (backtest, [data/preflight_backtest.jsonl](data/preflight_backtest.jsonl)).** For 528 real weight changes on 31 subnets (epochs 9,636,929–9,664,500), we ran pre-flight on the chain as it stood when the validator sent its row (on commit-reveal subnets: when it committed the row that the chain revealed at that epoch) and compared with the validator trust the chain stored at the epoch. Baseline: last epoch's stored value.
 
 | Sent | Changes | Pre-flight mean error | Last epoch's value | 95% CI of the difference |
 |---|---|---|---|---|
-| within 60 blocks of the epoch | 294 | 0.0027 | 0.0049 | 0.0001 to 0.0047 |
-| of those, epochs not used to pick the 60 | 148 | 0.0046 | 0.0064 | -0.0001 to 0.005 |
-| earlier | 241 | 0.0604 | 0.0233 | -0.0583 to -0.0181 |
-| plain subnets, any time | 310 | 0.0056 | 0.0076 | -0.0008 to 0.0051 |
-| commit-reveal subnets, any time | 225 | 0.0605 | 0.0208 | -0.0631 to -0.0191 |
+| within 60 blocks of the epoch | 288 | 0.0009 | 0.003 | 0 to 0.0047 |
+| of those, epochs not used to pick the 60 | 144 | 0.0008 | 0.0026 | -0.0002 to 0.0047 |
+| earlier, plain subnets | 109 | 0.0143 | 0.0176 | -0.0039 to 0.0115 |
+| earlier, commit-reveal subnets | 131 | 0.1008 | 0.0238 | -0.1156 to -0.0408 |
+| **pre-flight's forecast**, every change | 528 | 0.0093 | 0.0111 | -0.0001 to 0.0039 |
+| pre-flight's forecast, held-out epochs | 258 | 0.0105 | 0.0127 | -0.001 to 0.0055 |
 
-A positive difference means pre-flight was closer. Read it plainly: close to the epoch pre-flight was closer on average (on the held-out epochs the interval touches zero, so treat that as likely, not proven); sent earlier it is worse, because other validators change their rows in between, and on commit-reveal subnets their new rows stay encrypted until the epoch (that is what commit-reveal is for; we do not decrypt them). On the 33 changes where trust moved by more than 0.05, pre-flight was off by 0.1464 on average, last epoch's value by 0.1865. What pre-flight always gets right is the part you control: which of your miners consensus will clip, given everyone else's rows as they stand. Recompute every number: `python scripts/make_numbers.py`.
+A positive difference means pre-flight was closer. Read it plainly. Within 60 blocks of the epoch pre-flight's mean error was a third of last epoch's value's, and of the 9 times trust moved by more than 0.01 there it called the direction 8 times (last epoch's value cannot call any); most of the gain comes from those few moves, so the interval touches zero: likely, not proven. On plain subnets it stays ahead when sent earlier. On commit-reveal subnets a committed row is used an epoch later, against other validators' rows that are still encrypted (that is what commit-reveal is for; we do not decrypt them), and there last epoch's value was clearly closer. So pre-flight's **forecast** field is the replay, except on commit-reveal subnets, where it is the last stored value; the replay is still shown, as how your row compares with the rows revealed so far. That rule was picked on the epochs listed in [data/preflight_backtest_rule_epochs.json](data/preflight_backtest_rule_epochs.json) and is scored on the rest. On the 27 changes where trust moved by more than 0.05, the forecast was off by 0.1348 on average, last epoch's value by 0.1854. What pre-flight always gets right is the part you control: which of your miners consensus will clip, given everyone else's rows as they stand. Recompute every number: `python scripts/make_numbers.py`.
 
 ## The number
 
@@ -68,7 +70,7 @@ Reproduce from the recorded chain inputs (no network needed):
 ```
 pip install -e ".[test]"
 python scripts/make_numbers.py      # recomputes every replay from data/epochs/*.json, rewrites data/verify.jsonl and numbers.json
-pytest -q                           # 33 tests: Yuma math on hand-made and recorded finney epochs, history, the CLI, the HTTP API
+pytest -q                           # 41 tests: Yuma math on hand-made and recorded finney epochs, history, pre-flight, the CLI, the HTTP API
 ```
 
 Re-record from the live chain (about 4 minutes for all 128 subnets on the public endpoint; it backs off when rate-limited):
@@ -162,7 +164,7 @@ Read-only. No wallet, no keys, no signing. Inputs are validated (UID must be an 
 - Validators: see their validator trust (the share of their own weights that survived consensus) and, for each UID they scored, the consensus line and what was kept.
 - Subnet owners: test a kappa change or one validator's weights against a real epoch before shipping it, and point miners at a page that explains the mechanism instead of answering by hand.
 
-Plan: the web page and CLI stay free and open source. Next are a per-hotkey alert ("your consensus fell below what you need") and a CI check for subnet repos that replays recorded epochs; a hosted version of those for subnet teams is the paid tier.
+Plan: the web page, CLI, pre-flight, `watch` and the Action stay free and open source. The paid tier is a hosted watch for validator and subnet teams: every hotkey checked each epoch, alerts without running anything.
 
 ## Related tools and prior work
 

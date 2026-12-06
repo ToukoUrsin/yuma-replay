@@ -64,3 +64,36 @@ def test_cli_exit_codes():
     assert ok.returncode == 0 and "PASS" in ok.stdout
     bad = subprocess.run(base + ["--weights", '{"10": 1}', "--max-drop", "0.05"], capture_output=True, text=True)
     assert bad.returncode == 1 and "FAIL" in bad.stdout
+
+
+def test_forecast_on_commit_reveal_is_the_last_stored_value(sn13):
+    import copy
+    x, b = copy.deepcopy(sn13[0]), sn13[1]
+    x.meta["vtrust_last"] = [0.5] * x.n
+    out = pf.preflight(x, b, 3, None)
+    assert out["commit_reveal"] and out["forecast_basis"] == "last_stored" and out["forecast"] == 0.5
+    x.meta["commit_reveal"] = False
+    out = pf.preflight(x, b, 3, None)
+    assert out["forecast_basis"] == "replay" and out["forecast"] == out["vtrust_after"]
+
+
+def test_watch_once_alerts_and_posts(tmp_path):
+    import http.server, threading
+    got = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            got.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(200); self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.handle_request, daemon=True).start()
+    base = [sys.executable, "-m", "yumareplay.cli", "--offline", str(ROOT / "data/epochs/13.json"), "watch", "13", "3", "--once"]
+    alert = subprocess.run(base + ["--min-vtrust", "0.9", "--webhook", f"http://127.0.0.1:{srv.server_port}/"], capture_output=True, text=True)
+    assert alert.returncode == 1 and "ALERT" in alert.stdout
+    assert got and got[0]["report"]["validator"] == 3 and "below 0.9" in got[0]["text"]
+    ok = subprocess.run(base + ["--min-vtrust", "0.5"], capture_output=True, text=True)
+    assert ok.returncode == 0 and "- ok" in ok.stdout

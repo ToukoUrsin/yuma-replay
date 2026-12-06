@@ -151,6 +151,13 @@ def preflight(x: EpochInputs, b, validator: int, new_row: dict[int, float] | Non
     else:
         out["applies_at_block"] = int(x.block)
         out["caveat"] = "Other validators may still change their rows before the epoch."
+    # the best single number for the trust the chain will store, by the backtest (numbers.json preflight.forecast):
+    # the replay, except on commit-reveal subnets, where the row is used an epoch or more later against rows still
+    # encrypted now; there the last stored value was closer (scripts/make_numbers.py, forecast rule)
+    if out["commit_reveal"] and "vtrust_last" in out:
+        out["forecast"], out["forecast_basis"] = out["vtrust_last"], "last_stored"
+    else:
+        out["forecast"], out["forecast_basis"] = out["vtrust_after"], "replay"
     return out
 
 

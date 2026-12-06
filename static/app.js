@@ -373,6 +373,22 @@ function pfThresholds() {
   return { out, bad };
 }
 
+// the pre-flight on screen as a link: #pf=13:3&w=162:0.7,72:0.3&max_drop=0.05 (w only when the row was edited)
+function pfHash(netuid, v, w, th) {
+  const q = new URLSearchParams({ pf: netuid + ":" + v });
+  if (w !== "current") q.set("w", Object.entries(JSON.parse(w)).map(([u, x]) => u + ":" + x).join(","));
+  for (const [k, x] of Object.entries(th || {})) q.set(k, x);
+  const h = "#" + q.toString().replace(/%3A/g, ":").replace(/%2C/g, ",");
+  if (location.hash !== h) history.replaceState(history.state, "", location.pathname + location.search + h);
+}
+function pfFromHash() {
+  const q = new URLSearchParams(location.hash.slice(1)), m = /^(\d+):(\S+)$/.exec(q.get("pf") || "");
+  if (!m) return null;
+  const w = {};
+  for (const a of (q.get("w") || "").split(",")) { const [u, x] = a.split(":"); if (/^\d+$/.test(u) && isFinite(+x) && +x > 0) w[+u] = +x; }
+  return { netuid: m[1], v: decodeURIComponent(m[2]), w, max_drop: q.get("max_drop"), min_vtrust: q.get("min_vtrust") };
+}
+
 function pfSchedule(reset = false, ms = 400) {
   clearTimeout(PF.timer);
   PF.timer = setTimeout(() => pfRun(reset), ms);
@@ -407,6 +423,7 @@ async function pfRun(reset = false) {
       PF.all = false;
     }
     PF.d = d; PF.lastW = w; PF.th = th.out;
+    pfHash(netuid, v, w, th.out);
     $("#pf").classList.remove("failed");
     pfRender(d, fresh);
   } catch (e) {
@@ -495,7 +512,9 @@ function pfRender(d, fresh) {
   pfClock(d);
   let guide = "";
   const bt = PF.bt;
-  if (bt && bt.over_60_blocks && bt.within_60_blocks) {
+  if (bt && d.forecast_basis === "last_stored") {
+    guide = ` Forecast of the trust the chain will store: ${n4(d.forecast)}, its last stored value; the replay above shows how your row compares with the rows revealed so far.`;
+  } else if (bt && bt.over_60_blocks && bt.within_60_blocks) {
     guide = d.blocks_left > 60
       ? ` The epoch is ${d.blocks_left} blocks away: at that distance the backtest error was ${n4(bt.over_60_blocks.mae_pred)}; check again within 60 blocks of it (error ${n4(bt.within_60_blocks.mae_pred)}).`
       : ` Within 60 blocks of the epoch: the backtest error here was ${n4(bt.within_60_blocks.mae_pred)}.`;
@@ -524,7 +543,8 @@ function pfOut(d) {
   const p2 = x => pct(x, 2), same = (x, y, eps) => Math.abs(x - y) < eps;
   const div = !dv ? `<dd>Not computed for this subnet: its bonds were not read or it runs several mechanisms.</dd>`
     : `<dd><b>${p2(d.dividends_before)}</b>${same(d.dividends_before, d.dividends_after, 5e-6) ? " of the validator pool, unchanged" : ` → <b>${p2(d.dividends_after)}</b> of the validator pool`}${d.alpha_after != null ? `<small>${ALPHA(d.alpha_before)} α${same(d.alpha_before, d.alpha_after, 5e-5) ? "" : ` → ${ALPHA(d.alpha_after)} α`} per epoch, of a ${ALPHA(d.pool_alpha)} α pool</small>` : ""}</dd>`;
-  const mv = d.movers.slice(0, 3).map(m => `<span class="mv">Miner ${m.uid}: ${pct(m.before, m.before < 0.01 ? 2 : 1)} → ${pct(m.after, m.after < 0.01 ? 2 : 1)}</span>`).join("");
+  const dp = m => { for (let k = 1; k < 5; k++) if (pct(m.before, k) !== pct(m.after, k)) return k; return 4; };
+  const mv = d.movers.slice(0, 3).map(m => `<span class="mv">Miner ${m.uid}: ${pct(m.before, dp(m))} → ${pct(m.after, dp(m))}</span>`).join("");
   const moved = !d.miners_moved ? `<dd>No miner's incentive moves.</dd>`
     : `<dd><b>${plural(d.miners_moved, "miner")}</b> ${d.miners_moved === 1 ? "sees its" : "see their"} incentive move${d.earning_after !== d.earning_before ? `; ${d.earning_after} earn instead of ${d.earning_before}` : ""}.<small class="mvs">${mv}</small></dd>`;
   $("#pf-out").innerHTML = `<dl class="facts">
@@ -610,17 +630,30 @@ async function pfPicks(netuid, choose) {
 async function pfBoot() {
   // the default demo: SN13 validator 3, whose row gives 30% to a miner consensus ignores
   $("#pf-rows").innerHTML = '<li class="sk"></li><li class="sk"></li><li class="sk"></li>';
-  const first = pfRun(true);
-  pfPicks(13, false);
+  const H = pfFromHash();
+  if (H) {
+    $("#pf-netuid").innerHTML = `<option value="${H.netuid}">SN${H.netuid}</option>`; $("#pf-netuid").value = H.netuid;
+    $("#pf-val").value = H.v;
+    if (H.max_drop != null) $("#pf-drop").value = H.max_drop;
+    if (H.min_vtrust != null) $("#pf-min").value = H.min_vtrust;
+  }
+  const first = pfRun(true).then(() => {
+    if (!H || !Object.keys(H.w).length || !PF.d) return;
+    const tot = Object.values(H.w).reduce((s, x) => s + x, 0) || 1;
+    PF.row = Object.entries(H.w).map(([u, x]) => ({ uid: +u, w: x / tot * 100 })).sort((a, b) => b.w - a.w);
+    pfRows(); return pfRun(false);
+  });
+  pfPicks(H ? +H.netuid : 13, false);
   const [subs, num] = await BOOT;
   const sel = $("#pf-netuid");
   sel.innerHTML = subs.map(s => `<option value="${s.netuid}">SN${s.netuid}${s.name ? " · " + esc(s.name) : ""}</option>`).join("");
-  sel.value = "13";
+  sel.value = H ? H.netuid : "13";
   const p = num.preflight;
   const w60 = p && p.within_60_blocks, far = p && p.over_60_blocks;
   if (p && p.cases && w60 && w60.n && far && far.n) {
     PF.bt = p;
-    $("#pf-proof").textContent = `Backtest on ${Number(p.cases).toLocaleString("en")} real weight changes on ${p.subnets} subnets, scored against the validator trust the chain stored: sent within 60 blocks of the epoch, pre-flight was off by ${n4(w60.mae_pred)} on average, last epoch's value by ${n4(w60.mae_persist)} (${w60.n} changes). Sent earlier it did worse than last epoch's value (${n4(far.mae_pred)} vs ${n4(far.mae_persist)}): other validators change their rows in between, and on commit-reveal subnets their new rows stay encrypted until the epoch.`;
+    const crf = p.over_60_blocks_commit_reveal;
+    $("#pf-proof").textContent = `Backtest on ${Number(p.cases).toLocaleString("en")} real weight changes on ${p.subnets} subnets, scored against the validator trust the chain stored: sent within 60 blocks of the epoch, pre-flight was off by ${n4(w60.mae_pred)} on average, last epoch's value by ${n4(w60.mae_persist)} (${w60.n} changes); of the ${w60.moved} times trust moved by more than 0.01 there, it called the direction ${w60.moved_caught} times.` + (crf && crf.n ? ` On commit-reveal subnets, with the row used an epoch later, last epoch's value did better (${n4(crf.mae_persist)} vs ${n4(crf.mae_pred)}): the other validators' new rows are still encrypted, so there pre-flight gives that value as its forecast.` : "");
     $("#pf-proof").hidden = false;
   }
   await first;

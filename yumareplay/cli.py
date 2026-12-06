@@ -6,6 +6,9 @@
   yumareplay preflight NETUID VALIDATOR --weights '{"12": 0.6, "40": 0.4}' [--max-drop 0.05] [--min-vtrust 0.9]
                                       what new weights will do at the next epoch, before you send them;
                                       exits 1 if a threshold fails (--weights current: your row as it stands)
+  yumareplay watch NETUID VALIDATOR [--min-vtrust 0.9] [--webhook URL]
+                                      every epoch, pre-flight the validator's row as it stands; alert (print, and
+                                      POST the report to URL) when a threshold fails. --once: one check, exit 1 on alert
   yumareplay check NETUID [...]       replay vs what the chain stored (incentive, dividends, consensus);
                                       exits 1 if any UID differs by more than --max-units (default 0),
                                       2 if a subnet could not be read (after backing off on rate limits)
@@ -124,6 +127,11 @@ def main(argv=None):
     f.add_argument("--min-vtrust", type=float, help="fail if validator trust after the change is below this (0..1)")
     f.add_argument("--max-drop", type=float, help="fail if validator trust falls by more than this")
     f.add_argument("--max-clipped", type=float, help="fail if more than this share of the row is clipped away (0..1)")
+    wa = sub.add_parser("watch"); wa.add_argument("netuid", type=int); wa.add_argument("validator", help="validator UID or hotkey")
+    wa.add_argument("--min-vtrust", type=float); wa.add_argument("--max-drop", type=float); wa.add_argument("--max-clipped", type=float)
+    wa.add_argument("--webhook", help="POST the JSON report here on every alert (Slack, Discord or any HTTP endpoint)")
+    wa.add_argument("--every", type=int, default=120, help="seconds between chain reads (default 120)")
+    wa.add_argument("--once", action="store_true", help="check once and exit: 0 ok, 1 alert")
     c = sub.add_parser("check"); c.add_argument("netuid", type=int, nargs="+")
     c.add_argument("--max-units", type=int, default=0,
                    help="largest per-UID difference, in 1/65535 units, that still passes (default 0: bit-exact)")
@@ -174,6 +182,8 @@ def main(argv=None):
 
     if a.cmd == "preflight":
         return _preflight(a)
+    if a.cmd == "watch":
+        return _watch(a)
 
     if a.cmd == "history":
         from .store import Store
@@ -291,8 +301,61 @@ def _preflight(a):
             for r in out["clipped"][:8]:
                 print(f"  {r['uid']:>5}  {r['weight']*100:9.2f}%  {r['consensus']*100:8.2f}%  {r['kept']*100:5.2f}%  {r['lost']*100:5.2f}%")
         print(f"miners whose incentive moves: {out['miners_moved']}; note: {out['caveat']}")
+        if out["forecast_basis"] == "last_stored":
+            print(f"forecast of the trust the chain stores: {out['forecast']:.4f} (the last stored value: on commit-reveal subnets it was "
+                  "closer than the replay in the backtest; the replay above shows how your row compares with the rows revealed so far)")
         print("PASS" if out["pass"] else "FAIL: " + "; ".join(out["fails"]))
     sys.exit(0 if out["pass"] else 1)
+
+
+def _watch(a):
+    """Pre-flight the validator's current row once per epoch; alert when a threshold fails."""
+    from . import preflight as pf
+    if a.min_vtrust is None and a.max_drop is None and a.max_clipped is None:
+        sys.exit("error: watch needs a threshold: --min-vtrust, --max-drop or --max-clipped")
+    seen = None
+    while True:
+        if a.offline:
+            x, b = _inputs(a.netuid, a.network, a.offline); info = None
+        else:
+            from . import chain
+            try:
+                x, bd, info = chain.fetch_current_inputs(_connect(a.network), a.netuid)
+                b = bonds.BondInputs.from_dict(bd) if x is not None else None
+            except Exception as e:
+                print(f"{time.strftime('%H:%M:%S')} chain read failed ({type(e).__name__}); retrying", file=sys.stderr)
+                if a.once:
+                    sys.exit(2)
+                time.sleep(a.every); continue
+            if x is None:
+                sys.exit(f"error: subnet {a.netuid} not found")
+        v = _uid(x, a.validator)
+        if seen != x.block or a.once:
+            seen = x.block
+            out = pf.preflight(x, b, v, None, min_vtrust=a.min_vtrust, max_drop=a.max_drop, max_clipped=a.max_clipped)
+            if info:
+                out.update(blocks_left=info["blocks_left"], read_at_block=info["head"])
+            head = f"{time.strftime('%Y-%m-%d %H:%M:%S')} SN{x.netuid} UID {v} epoch {x.block:,}: validator trust {out['vtrust_after']:.4f}, " \
+                   f"clipped {out['clipped_share'] * 100:.1f}%"
+            if out["pass"]:
+                print(head + " - ok", flush=True)
+            else:
+                print(head + " - ALERT: " + "; ".join(out["fails"]), flush=True)
+                if a.webhook:
+                    _post(a.webhook, out)
+            if a.once:
+                sys.exit(0 if out["pass"] else 1)
+        time.sleep(a.every)
+
+
+def _post(url: str, report: dict):
+    import urllib.request
+    text = f"Yuma Replay: SN{report['netuid']} UID {report['validator']}: " + "; ".join(report["fails"])
+    body = json.dumps({"text": text, "content": text, "report": report}).encode()   # Slack reads text, Discord content
+    try:
+        urllib.request.urlopen(urllib.request.Request(url, body, {"Content-Type": "application/json"}), timeout=10).read()
+    except Exception as e:
+        print(f"webhook failed: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 if __name__ == "__main__":

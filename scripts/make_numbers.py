@@ -199,10 +199,15 @@ def preflight_summary(path: Path) -> dict | None:
     live = [r for g in groups.values() if any(z["vt_chain"] or z["vt_prev"] for z in g) for r in g if r["row_changed"]]
     rng = np.random.default_rng(7)
 
-    def stats(S):
+    def forecast(r):
+        # the forecast pre-flight reports (yumareplay.preflight): the replay, except on commit-reveal subnets for a row
+        # used more than 60 blocks later (other validators' newer rows still encrypted): then the last stored value
+        return r["vt_prev"] if r["cr"] and r["lead_blocks"] > 60 else round(r["vt_pred"] * 65535) / 65535
+
+    def stats(S, f=None):
         if not S:
             return {"n": 0}
-        p = np.array([round(r["vt_pred"] * 65535) / 65535 for r in S])
+        p = np.array([f(r) if f else round(r["vt_pred"] * 65535) / 65535 for r in S])
         c = np.array([r["vt_chain"] for r in S]); q = np.array([r["vt_prev"] for r in S])
         ep, eq = np.abs(p - c), np.abs(q - c)
         d = eq - ep
@@ -233,6 +238,14 @@ def preflight_summary(path: Path) -> dict | None:
         "within_60_blocks_commit_reveal": stats([r for r in near if r["cr"]]),
         "within_60_blocks_held_out": stats(held),
         "over_60_blocks": stats([r for r in live if r["lead_blocks"] > 60]),
+        "over_60_blocks_plain": stats([r for r in live if r["lead_blocks"] > 60 and not r["cr"]]),
+        "over_60_blocks_commit_reveal": stats([r for r in live if r["lead_blocks"] > 60 and r["cr"]]),
+        # the forecast rule (replay unless commit-reveal and > 60 blocks ahead) scored on every case, and on held-out epochs
+        "forecast_rule": "pre-flight's replay, except on commit-reveal subnets more than 60 blocks before the row is used: the last stored validator trust",
+        "forecast": stats(live, forecast),
+        "forecast_held_out": stats([r for r in live if f"{r['netuid']}:{r['E']}" not in chosen], forecast),
+        "forecast_plain": stats([r for r in live if not r["cr"]], forecast),
+        "forecast_commit_reveal": stats([r for r in live if r["cr"]], forecast),
     }
 
 

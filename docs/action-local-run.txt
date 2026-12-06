@@ -1,0 +1,32 @@
+# scripts/action_selftest.sh run off this box (Linux, Python 3.14) on the commit that added it: the GitHub Action's own
+# script (scripts/action_run.sh) for the three jobs in docs/yuma-replay-workflow.yml, against finney.
+run at 2026-12-06T17:42:34Z
+== job: replay-live
+SN18 epoch 9664413: UIDs bit-exact with the chain: incentive 257/257, dividends 257/257, consensus 257/257 - PASS
+SN64 epoch 9664243: UIDs bit-exact with the chain: incentive 256/256, dividends 256/256, consensus 256/256 - PASS
+2 passed, 0 failed, 0 not checked
+== exit 0
+== outputs.result: {"netuid": 64, "block": 9664243, "uids": 256, "incentive_differ": 0, "incentive_max_units": 0, "dividends_differ": 0, "dividends_max_units": 0, "consensus_differ": 0, "consensus_max_units": 0, "mechanisms": 1, "pass": true}
+
+== job: preflight-pass
+SN13 validator UID 3 - next epoch at block 9,664,654 (~17 min); a row committed now is used near block 9,665,015
+validator trust 0.7000 -> 0.7000   clipped away 30.00% of the row
+dividends share 2.415% -> 2.415% of the validator pool (3.558 -> 3.558 alpha per epoch)
+  miner   your weight  consensus   kept   lost
+     72      30.00%      0.00%   0.00%  30.00%
+miners whose incentive moves: 0; note: Commit-reveal subnet (reveal period 1): a row you commit now is revealed and first used about 1 epoch after the next one, near block 9,665,015. Pre-flight runs it against the rows revealed so far; other validators' newer rows stay encrypted until then.
+PASS
+== exit 0
+== outputs.result: {"netuid": 13, "validator": 3, "epoch_block": 9664654, "hotkey": "5HEU7ksVSKoCHY3SVcRkJYyGRKTUtKEfCDk5m5QgJUBA4F3F", "commit_reveal": true, "stake_share": 0.033868, "vtrust_before": 0.700003, "vtrust_after": 0.700003, "clipped_share": 0.299997, "clipped": [{"uid": 72, "weight": 0.299997, "consensus"
+
+== job: preflight-blocks-a-bad-row
+SN13 validator UID 3 - next epoch at block 9,644,134 (replaying a saved epoch)
+validator trust 0.6999 -> 0.0013   clipped away 99.87% of the row
+dividends share 2.391% -> 2.131% of the validator pool (3.530 -> 3.145 alpha per epoch)
+  miner   your weight  consensus   kept   lost
+     10     100.00%      0.13%   0.13%  99.87%
+miners whose incentive moves: 244; note: Commit-reveal subnet (reveal period 1): a row you commit now is revealed and first used about 1 epoch after the next one, near block 9,644,495. Pre-flight runs it against the rows revealed so far; other validators' newer rows stay encrypted until then.
+FAIL: validator trust falls by 0.6986, more than 0.05
+::error::yumareplay preflight failed its threshold (see the report above)
+== exit 1
+== outputs.result: {"netuid": 13, "validator": 3, "epoch_block": 9644134, "hotkey": "5HEU7ksVSKoCHY3SVcRkJYyGRKTUtKEfCDk5m5QgJUBA4F3F", "commit_reveal": true, "stake_share": 0.033813, "vtrust_before": 0.699906, "vtrust_after": 0.001282, "clipped_share": 0.998718, "clipped": [{"uid": 10, "weight": 1.0, "consensus": 0.0
