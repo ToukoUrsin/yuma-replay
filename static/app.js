@@ -114,7 +114,7 @@ async function run(push = true, live = false, block = null) {
     // the screen and the link must not keep showing the previous UID under an error about this input
     setErr(bad); $("#uid").focus(); clearResult(); if (ctrl) ctrl.abort();
     const url = `?netuid=${netuid}${uid ? "&uid=" + encodeURIComponent(uid) : ""}`;
-    if (location.search !== url) (push ? history.pushState : history.replaceState).call(history, {}, "", url);
+    if (location.search !== url) (push ? history.pushState : history.replaceState).call(history, {}, "", url + location.hash);
     return;
   }
   setErr("");
@@ -128,7 +128,7 @@ async function run(push = true, live = false, block = null) {
     current = d; render(d);
     // every result gets a link pinned to its epoch block, so a shared link shows the same numbers later
     const url = `?netuid=${netuid}&uid=${encodeURIComponent(uid)}&block=${d.block}`;
-    if (location.search !== url) (push ? history.pushState : history.replaceState).call(history, {}, "", url);
+    if (location.search !== url) (push ? history.pushState : history.replaceState).call(history, {}, "", url + location.hash);
   } catch (e) {
     if (e.name === "AbortError") return;
     current = null;
@@ -136,7 +136,7 @@ async function run(push = true, live = false, block = null) {
     $("#standings").hidden = true;
     // the link must show what is on screen: this query and its error, not the previous result
     const url = `?netuid=${netuid}&uid=${encodeURIComponent(uid)}${block ? "&block=" + block : ""}`;
-    if (location.search !== url) (push ? history.pushState : history.replaceState).call(history, {}, "", url);
+    if (location.search !== url) (push ? history.pushState : history.replaceState).call(history, {}, "", url + location.hash);
   } finally {
     go.disabled = false; go.textContent = "Explain"; $("#result").classList.remove("busy");
     const lb2 = $("#live"); if (lb2) lb2.disabled = false;
@@ -337,7 +337,7 @@ document.addEventListener("click", e => {
 $("#uid").addEventListener("input", () => setErr(""));
 $("#netuid").addEventListener("change", () => {
   $("#uid").value = "";
-  history.pushState({}, "", `?netuid=${encodeURIComponent($("#netuid").value)}`);
+  history.pushState({}, "", `?netuid=${encodeURIComponent($("#netuid").value)}` + location.hash);
   pick();
 });
 window.addEventListener("popstate", () => { const u = readURL(); if (u.netuid) { $("#netuid").value = u.netuid; $("#uid").value = u.uid || ""; if (u.uid) run(false, false, u.block); else pick(); } });
