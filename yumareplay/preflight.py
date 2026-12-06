@@ -151,6 +151,13 @@ def preflight(x: EpochInputs, b, validator: int, new_row: dict[int, float] | Non
     else:
         out["applies_at_block"] = int(x.block)
         out["caveat"] = "Other validators may still change their rows before the epoch."
+    # a range the backtest says the stored value usually lands in: between the replay and the last stored value, +-0.01
+    # (numbers.json preflight.all.in_range: the share of real changes it held)
+    ref = out.get("vtrust_last", out["vtrust_before"])
+    out["range"] = [round(max(0.0, min(out["vtrust_after"], ref) - 0.01), 4), round(min(1.0, max(out["vtrust_after"], ref) + 0.01), 4)]
+    if b is not None and len(getattr(b, "mechanisms", [])) > 1:
+        out["caveat"] += (f" This subnet runs {len(b.mechanisms)} mechanisms: pre-flight replays mechanism 0's weights only, "
+                          "and does not show dividends.")
     # the best single number for the trust the chain will store, by the backtest (numbers.json preflight.forecast):
     # the replay, except on commit-reveal subnets, where the row is used an epoch or more later against rows still
     # encrypted now; there the last stored value was closer (scripts/make_numbers.py, forecast rule)

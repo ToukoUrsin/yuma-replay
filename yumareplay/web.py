@@ -183,6 +183,8 @@ def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Quer
     run on the chain as it stands now with the new row swapped in. weights: 162:0.7,72:0.3, JSON {"162": 0.7} or "current".
     pass=false when a threshold fails. Reads the chain head (reused for 60 s)."""
     from . import preflight as pf
+    if netuid == 0:
+        raise HTTPException(422, "Subnet 0 is the root network: it has no Yuma epoch and no miners, so there is nothing to pre-flight. Pick a subnet from 1 up.")
     x, b, info, status = store.current(netuid)
     if x is None:
         if status == "busy":
@@ -198,7 +200,9 @@ def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Quer
         out = pf.preflight(x, b, v, row, min_vtrust=min_vtrust, max_drop=max_drop, max_clipped=max_clipped)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    out.update(blocks_left=info["blocks_left"], read_at_block=info["head"], last_epoch=info["last_epoch"],
+    age = store.current_age(netuid) or 0
+    out.update(blocks_left=max(0, info["blocks_left"] - int(age // 12)), read_at_block=info["head"], last_epoch=info["last_epoch"],
+               read_age_s=int(age), stale=status == "stale",
                row_now={str(k): round(w, 6) for k, w in sorted(x.weights.get(v, {}).items(), key=lambda kv: -kv[1])[:256]})
     return out
 

@@ -14,6 +14,7 @@ KEEP = 6           # live epochs kept in memory per subnet
 PINNED_MAX = 64    # epochs read for block-pinned links, kept in memory across all subnets (oldest dropped first)
 READS_PER_MIN = 30 # chain reads for block-pinned links, across all visitors
 CURRENT_TTL = 60   # seconds a pre-flight read of the chain head is reused
+CURRENT_STALE = 900   # pre-flight falls back to a head read this recent (seconds) rather than fail
 CURRENT_MAX = 8    # subnets whose head state is kept for pre-flight
 STALE_S = 3 * 3600 # a default view older than this is re-read when a visitor opens the subnet
 
@@ -112,15 +113,18 @@ class Store:
             self._bonds.pop(old, None)
         return y, "ok"
 
-    def _take_read(self) -> bool:
-        """Rate limit for chain reads behind block-pinned links: READS_PER_MIN a minute across all visitors."""
+    def _take_read(self, bucket: str = "pinned") -> bool:
+        """Rate limit for chain reads: READS_PER_MIN a minute across all visitors, per bucket (block-pinned links and
+        pre-flight head reads have separate budgets, so one cannot starve the other)."""
         now = time.time()
         with self._rl:
-            self._reads = [t for t in self._reads if now - t < 60]
-            if len(self._reads) >= READS_PER_MIN:
-                return False
-            self._reads.append(now)
-            return True
+            attr = "_reads" if bucket == "pinned" else "_reads_" + bucket
+            q = [t for t in getattr(self, attr, []) if now - t < 60]
+            ok = len(q) < READS_PER_MIN
+            if ok:
+                q.append(now)
+            setattr(self, attr, q)
+            return ok
 
     def _chain_bonds(self, netuid: int, block: int) -> BondInputs | None:
         from . import chain
@@ -196,16 +200,23 @@ class Store:
         hit = self._current.get(netuid)
         if hit and time.time() - hit[0] < CURRENT_TTL:
             return hit[1], hit[2], hit[3], "recent"
-        if not self._take_read():
-            return None, None, None, "busy"
+        # when the read budget is spent or the chain errs, a read under CURRENT_STALE seconds old beats an error
+        fallback = hit if hit and time.time() - hit[0] < CURRENT_STALE else None
+        if not self._take_read("head"):
+            return (fallback[1], fallback[2], fallback[3], "stale") if fallback else (None, None, None, "busy")
         from . import chain
         with self._read_lock:
+            again = self._current.get(netuid)   # another request may have read it while this one waited
+            if again and time.time() - again[0] < CURRENT_TTL:
+                return again[1], again[2], again[3], "recent"
             try:
                 if self._st is None:
                     self._st = chain.connect()
                 x, bd, info = chain.fetch_current_inputs(self._st, netuid)
             except Exception as e:
                 self._st = None
+                if fallback:
+                    return fallback[1], fallback[2], fallback[3], "stale"
                 return None, None, None, f"chain error: {type(e).__name__}"
         if x is None:
             return None, None, None, "subnet not found"
@@ -214,6 +225,10 @@ class Store:
         while len(self._current) > CURRENT_MAX:
             self._current.pop(min(self._current, key=lambda k: self._current[k][0]))
         return x, b, info, "live"
+
+    def current_age(self, netuid: int) -> float | None:
+        hit = self._current.get(netuid)
+        return None if not hit else time.time() - hit[0]
 
     def read_at(self, netuid: int) -> str | None:
         t = self.fetched_at.get(netuid)

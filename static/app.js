@@ -269,7 +269,7 @@ function histHTML(d) {
       <small>${last ? "this epoch" : "−" + e.epochs_back}</small><em>${lab[e.code] || ""}</em></li>${""}`.replace("<li class=\"", gap ? "<li class=\"gap " : "<li class=\"");
   }).join("");
   const c = h.change, ex = eps.filter(e => e.exact).length;
-  const why = c ? `<p class="hnote">${c.epochs_apart > 1 ? `The epochs in between paid within 5% of this one. The last that paid noticeably differently was ${c.epochs_apart} epochs back (block ${c.from_block.toLocaleString("en")}): ${pct(c.from, 1)} then, ${pct(c.to, 1)} now.` : `It went from ${pct(c.from, 1)} at block ${c.from_block.toLocaleString("en")} to ${pct(c.to, 1)} now.`} The biggest move since: validator ${c.validator} (${pct(c.stake_to)} of stake) ${c.weight_to > c.weight_from ? "raised" : "cut"} its weight to this UID from ${fw(c.weight_from)} to ${fw(c.weight_to)} of its weights.</p>` : "";
+  const why = c ? `<p class="hnote">${c.epochs_apart > 1 ? `Among the recorded epochs, the last one that paid noticeably differently was ${c.epochs_apart} epochs back (block ${c.from_block.toLocaleString("en")}): ${pct(c.from, 1)} then, ${pct(c.to, 1)} now.` : `It went from ${pct(c.from, 1)} at block ${c.from_block.toLocaleString("en")} to ${pct(c.to, 1)} now.`} The biggest move since: validator ${c.validator} (${pct(c.stake_to)} of stake) ${c.weight_to > c.weight_from ? "raised" : "cut"} its weight to this UID from ${fw(c.weight_from)} to ${fw(c.weight_to)} of its weights.</p>` : "";
   return `<div class="hist"><h3>Last ${eps.length} epochs</h3><ol>${cols}</ol>
     <p class="hnote fine">Chain-stored incentive per epoch, oldest first, labelled by how many epochs back${eps.some((e, i) => i > 0 && eps[i - 1].epochs_back - e.epochs_back > 1) ? " (a gap mark means epochs in between were not recorded)" : ""}. The replay matches it bit for bit in ${ex} of ${eps.length}.</p>${why}</div>`;
 }
@@ -423,13 +423,13 @@ async function pfRun(reset = false) {
       PF.all = false;
     }
     PF.d = d; PF.lastW = w; PF.th = th.out;
-    pfHash(netuid, v, w, th.out);
+    if (PF.boot) PF.boot = false; else pfHash(netuid, v, w, th.out);   // the default demo keeps a clean address
     $("#pf").classList.remove("failed");
     pfRender(d, fresh);
   } catch (e) {
     if (e.name === "AbortError" || seq !== PF.seq) return;
     const msg = e.status === 429 ? "Too many chain reads right now: the server reads the chain head at most a few times a minute for all visitors. Wait a minute, then try again."
-      : e.status >= 500 ? "The chain did not answer just now. " + e.message + " Try again in a moment."
+      : e.status >= 500 ? "The chain did not answer just now. " + e.message
       : e instanceof TypeError ? "Could not reach the server. Check your connection, then try again."
       : e.message;
     const retry = e.status === 429 || e.status >= 500 || e instanceof TypeError;
@@ -502,6 +502,7 @@ function pfRender(d, fresh) {
   const fails = d.fails || [], set = Object.keys(th).length;
   const thText = [th.max_drop != null ? `max drop ${th.max_drop}` : "", th.min_vtrust != null ? `min trust ${th.min_vtrust}` : ""].filter(Boolean).join(", ");
   $("#pf-verdict").innerHTML = !set ? `<span class="badge none">No limits</span><span>Set a max drop or a min trust to get a pass or fail.</span>`
+    : d.pass && (a < 0.9 || cs > 0.1) ? `<span class="badge warn">Pass, with a warning</span><span>Within your limits (${esc(thText)}), but consensus clips ${pct(cs, 1)} of this row, so its validator trust is ${a.toFixed(3)} and it already loses dividends. Set a min trust to fail on that.</span>`
     : d.pass ? `<span class="badge pass">Pass</span><span>Safe to send under your limits (${esc(thText)}).</span>`
     : `<span class="badge fail">Fail</span><span>${fails.map(f => esc(f[0].toUpperCase() + f.slice(1))).join("; ")}. <code>set_weights_checked</code> would refuse to send it.</span>`;
 
@@ -519,7 +520,9 @@ function pfRender(d, fresh) {
       ? ` The epoch is ${d.blocks_left} blocks away: at that distance the backtest error was ${n4(bt.over_60_blocks.mae_pred)}; check again within 60 blocks of it (error ${n4(bt.within_60_blocks.mae_pred)}).`
       : ` Within 60 blocks of the epoch: the backtest error here was ${n4(bt.within_60_blocks.mae_pred)}.`;
   }
-  $("#pf-caveat").textContent = `${d.caveat}${guide} Stake, permits and bonds read at block ${d.read_at_block.toLocaleString("en")}; one read serves everyone for up to a minute.`;
+  if (bt && bt.all && bt.all.in_range != null && d.range) guide += ` The trust the chain stores usually lands between ${d.range[0].toFixed(3)} and ${d.range[1].toFixed(3)}: the replay and the last stored value, ±0.01 (that range held ${bt.all.in_range} of ${bt.all.n} real changes in the backtest).`;
+  const stale = d.stale ? `Chain reads are busy, so this uses the head read from ${Math.round(d.read_age_s / 60)} min ago. ` : "";
+  $("#pf-caveat").textContent = `${stale}${d.caveat}${guide} Stake, permits and bonds read at block ${d.read_at_block.toLocaleString("en")}; one read serves everyone for up to a minute.`;
   document.querySelectorAll("#pf-picks .chip").forEach(c => c.setAttribute("aria-pressed", String(+c.dataset.uid === d.validator)));
 }
 
@@ -546,7 +549,7 @@ function pfOut(d) {
   const dp = m => { for (let k = 1; k < 5; k++) if (pct(m.before, k) !== pct(m.after, k)) return k; return 4; };
   const mv = d.movers.slice(0, 3).map(m => `<span class="mv">Miner ${m.uid}: ${pct(m.before, dp(m))} → ${pct(m.after, dp(m))}</span>`).join("");
   const moved = !d.miners_moved ? `<dd>No miner's incentive moves.</dd>`
-    : `<dd><b>${plural(d.miners_moved, "miner")}</b> ${d.miners_moved === 1 ? "sees its" : "see their"} incentive move${d.earning_after !== d.earning_before ? `; ${d.earning_after} earn instead of ${d.earning_before}` : ""}.<small class="mvs">${mv}</small></dd>`;
+    : `<dd><b>${plural(d.miners_moved, "miner")}</b> ${d.miners_moved === 1 ? "sees its" : "see their"} incentive move${d.earning_after !== d.earning_before ? `; ${d.earning_after} earn instead of ${d.earning_before}` : ""}.<small class="mvs">${d.miners_moved > 3 ? "Largest: " : ""}${mv}</small></dd>`;
   $("#pf-out").innerHTML = `<dl class="facts">
     <div><dt>Dividends</dt>${div}</div>
     <div><dt>Miners</dt>${moved}</div>
@@ -631,6 +634,7 @@ async function pfBoot() {
   // the default demo: SN13 validator 3, whose row gives 30% to a miner consensus ignores
   $("#pf-rows").innerHTML = '<li class="sk"></li><li class="sk"></li><li class="sk"></li>';
   const H = pfFromHash();
+  PF.boot = !H;
   if (H) {
     $("#pf-netuid").innerHTML = `<option value="${H.netuid}">SN${H.netuid}</option>`; $("#pf-netuid").value = H.netuid;
     $("#pf-val").value = H.v;
@@ -665,6 +669,8 @@ async function pfBoot() {
 }
 
 $("#pf-q").addEventListener("submit", e => { e.preventDefault(); pfRun(true); });
+// Enter is handled by the form; leaving the field with a new value (Tab, click away) runs it too, so an edit never leaves an old result
+$("#pf-val").addEventListener("change", () => { const v = $("#pf-val").value.trim(); if (!PF.d || v !== String(PF.d.validator) && v !== PF.d.hotkey) pfRun(true); });
 $("#pf-netuid").addEventListener("change", e => { $("#pf-picks").innerHTML = ""; pfPicks(e.target.value, true); });
 $("#pf-val").addEventListener("input", () => { $("#pf-val").removeAttribute("aria-invalid"); const v = $("#pf-val").value.trim(); if (isUID(v) || isHK(v)) pfSchedule(true, 600); });
 for (const id of ["#pf-drop", "#pf-min"]) $(id).addEventListener("input", () => pfSchedule(false));

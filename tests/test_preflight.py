@@ -97,3 +97,10 @@ def test_watch_once_alerts_and_posts(tmp_path):
     assert got and got[0]["report"]["validator"] == 3 and "below 0.9" in got[0]["text"]
     ok = subprocess.run(base + ["--min-vtrust", "0.5"], capture_output=True, text=True)
     assert ok.returncode == 0 and "- ok" in ok.stdout
+
+
+def test_range_spans_replay_and_last_stored(sn13):
+    x, b = sn13
+    out = pf.preflight(x, b, 3, {10: 1.0})
+    lo, hi = out["range"]
+    assert lo <= out["vtrust_after"] and hi >= out.get("vtrust_last", out["vtrust_before"])

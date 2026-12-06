@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-06T18:13:43Z",
+ "generated_at": "2026-12-06T18:22:39Z",
  "source": "data/epochs/*.json recorded from Bittensor finney by scripts/verify_network.py; recomputed by scripts/make_numbers.py",
  "network": {
   "subnets_read": 128,
@@ -127,6 +127,7 @@
    "moved": 54,
    "moved_caught": 34,
    "flagged": 86,
+   "in_range": 508,
    "big_moves": 27,
    "big_moves_mae_pred": 0.1646,
    "big_moves_mae_persist": 0.1854
@@ -147,6 +148,7 @@
    "moved": 33,
    "moved_caught": 24,
    "flagged": 42,
+   "in_range": 301,
    "big_moves": 14,
    "big_moves_mae_pred": 0.0551,
    "big_moves_mae_persist": 0.1242
@@ -167,6 +169,7 @@
    "moved": 21,
    "moved_caught": 10,
    "flagged": 44,
+   "in_range": 207,
    "big_moves": 13,
    "big_moves_mae_pred": 0.2824,
    "big_moves_mae_persist": 0.2513
@@ -187,6 +190,7 @@
    "moved": 9,
    "moved_caught": 8,
    "flagged": 16,
+   "in_range": 287,
    "big_moves": 4,
    "big_moves_mae_pred": 0.0,
    "big_moves_mae_persist": 0.1582
@@ -207,6 +211,7 @@
    "moved": 7,
    "moved_caught": 6,
    "flagged": 11,
+   "in_range": 200,
    "big_moves": 2,
    "big_moves_mae_pred": 0.0,
    "big_moves_mae_persist": 0.1166
@@ -227,6 +232,7 @@
    "moved": 2,
    "moved_caught": 2,
    "flagged": 5,
+   "in_range": 87,
    "big_moves": 2,
    "big_moves_mae_pred": 0.0,
    "big_moves_mae_persist": 0.1999
@@ -247,6 +253,7 @@
    "moved": 5,
    "moved_caught": 4,
    "flagged": 7,
+   "in_range": 143,
    "big_moves": 2,
    "big_moves_mae_pred": 0.0,
    "big_moves_mae_persist": 0.1166
@@ -267,6 +274,7 @@
    "moved": 45,
    "moved_caught": 26,
    "flagged": 70,
+   "in_range": 221,
    "big_moves": 23,
    "big_moves_mae_pred": 0.1932,
    "big_moves_mae_persist": 0.1901
@@ -287,6 +295,7 @@
    "moved": 26,
    "moved_caught": 18,
    "flagged": 31,
+   "in_range": 101,
    "big_moves": 12,
    "big_moves_mae_pred": 0.0643,
    "big_moves_mae_persist": 0.1255
@@ -307,6 +316,7 @@
    "moved": 19,
    "moved_caught": 8,
    "flagged": 39,
+   "in_range": 120,
    "big_moves": 11,
    "big_moves_mae_pred": 0.3338,
    "big_moves_mae_persist": 0.2606
@@ -328,6 +338,7 @@
    "moved": 54,
    "moved_caught": 26,
    "flagged": 47,
+   "in_range": 508,
    "big_moves": 27,
    "big_moves_mae_pred": 0.1348,
    "big_moves_mae_persist": 0.1854
@@ -348,6 +359,7 @@
    "moved": 27,
    "moved_caught": 13,
    "flagged": 23,
+   "in_range": 246,
    "big_moves": 14,
    "big_moves_mae_pred": 0.1405,
    "big_moves_mae_persist": 0.1998
@@ -368,6 +380,7 @@
    "moved": 33,
    "moved_caught": 24,
    "flagged": 42,
+   "in_range": 301,
    "big_moves": 14,
    "big_moves_mae_pred": 0.0551,
    "big_moves_mae_persist": 0.1242
@@ -388,6 +401,7 @@
    "moved": 21,
    "moved_caught": 2,
    "flagged": 5,
+   "in_range": 207,
    "big_moves": 13,
    "big_moves_mae_pred": 0.2205,
    "big_moves_mae_persist": 0.2513

@@ -236,6 +236,8 @@ def preflight_summary(path: Path) -> dict | None:
         ep, eq = np.abs(p - c), np.abs(q - c)
         d = eq - ep
         boot = np.sort([d[rng.integers(0, len(d), len(d))].mean() for _ in range(4000)])
+        rp = np.array([round(r["vt_pred"] * 65535) / 65535 for r in S])
+        inr = (c >= np.minimum(rp, q) - 0.01) & (c <= np.maximum(rp, q) + 0.01)
         moved = np.abs(c - q) > 0.01
         flag = np.abs(p - q) > 0.01
         right = flag & moved & (np.sign(p - q) == np.sign(c - q))
@@ -245,6 +247,7 @@ def preflight_summary(path: Path) -> dict | None:
                 "pred_closer": int((ep < eq - 1e-9).sum()), "persist_closer": int((eq < ep - 1e-9).sum()),
                 "within_0_01_pred": int((ep <= 0.01).sum()), "within_0_01_persist": int((eq <= 0.01).sum()),
                 "moved": int(moved.sum()), "moved_caught": int(right.sum()), "flagged": int(flag.sum()),
+                "in_range": int(inr.sum()),
                 "big_moves": int((eq > 0.05).sum()),
                 "big_moves_mae_pred": round(float(ep[eq > 0.05].mean()), 4) if (eq > 0.05).any() else None,
                 "big_moves_mae_persist": round(float(eq[eq > 0.05].mean()), 4) if (eq > 0.05).any() else None}
