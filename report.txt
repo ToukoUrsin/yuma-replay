@@ -1,7 +1,0 @@
-SN13 validator UID 3 - next epoch at block 9,644,134 (replaying a saved epoch)
-validator trust 0.6999 -> 0.0013   clipped away 99.87% of the row
-dividends share 2.391% -> 2.131% of the validator pool (3.530 -> 3.145 alpha per epoch)
-  miner   your weight  consensus   kept   lost
-     10     100.00%      0.13%   0.13%  99.87%
-miners whose incentive moves: 244; note: Commit-reveal subnet (reveal period 1): a row you commit now is revealed and first used about 1 epoch after the next one, near block 9,644,495. Pre-flight runs it against the rows revealed so far; other validators' newer rows stay encrypted until then.
-FAIL: validator trust falls by 0.6986, more than 0.05

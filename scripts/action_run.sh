@@ -15,14 +15,15 @@ case "$YR_CMD" in
     [ -n "$YR_MAX_CLIPPED" ] && cmd+=(--max-clipped "$YR_MAX_CLIPPED") ;;
   *) echo "::error::command must be check or preflight, not $YR_CMD"; exit 2 ;;
 esac
-yumareplay "${args[@]}" "${cmd[@]}" | tee report.txt
+rep=$(mktemp)
+yumareplay "${args[@]}" "${cmd[@]}" | tee "$rep"
 code=${PIPESTATUS[0]}
 if [ "$YR_CMD" = preflight ]; then   # one JSON report (indented): put it on one line
   json=$(yumareplay "${args[@]}" --json "${cmd[@]}" 2>/dev/null | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)))' 2>/dev/null)
 else                                   # one JSON line per subnet: keep the last
   json=$(yumareplay "${args[@]}" --json "${cmd[@]}" 2>/dev/null | tail -n 1)
 fi
-{ echo "### Yuma Replay: $YR_CMD SN$YR_NETUID"; echo '```'; cat report.txt; echo '```'; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+{ echo "### Yuma Replay: $YR_CMD SN$YR_NETUID"; echo '```'; cat "$rep"; echo '```'; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 [ -n "${GITHUB_OUTPUT:-}" ] && { echo "result<<YR_EOF"; echo "$json"; echo "YR_EOF"; } >> "$GITHUB_OUTPUT"
 [ "$code" -eq 1 ] && echo "::error::yumareplay $YR_CMD failed its threshold (see the report above)"
 exit "$code"
