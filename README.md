@@ -24,7 +24,7 @@ Hosted (read-only): https://hk-2026-bittensor-global-next.fly.dev
 ## How it works
 
 1. **First read** (storage only, labelled): registration, who has you in their Weights row, the epoch where stored Incentive (or Dividends) fell.
-2. **Proof**: read the storage the epoch reads, run pallet-subtensor's `epoch_with_mechanism_budgets` at the runtime's tag, check it against the chain (output vectors byte for byte, Bonds, payouts to the rao), then replay with one input set back (a validator's weights, stake, bonds; a hyperparameter; the runtime), find the smallest set restoring 90%+, and follow each change to its extrinsic or commits. [Validation](native/VALIDATION.md): spec 502, 41/41 subnets byte-exact.
+2. **Proof**: read the storage the epoch reads, run pallet-subtensor's `epoch_with_mechanism_budgets` at the runtime's tag, check it against the chain (output vectors byte for byte, Bonds, payouts to the rao), then replay with one input set back (a validator's weights, stake, bonds; a hyperparameter; the runtime), find the smallest set restoring 90%+, and follow each change to its extrinsic or commits. [Validation](native/VALIDATION.md): every finney subnet with a Yuma epoch in the last 2 days (126; root and 10 Null-consensus subnets excluded): 124/124 replayed epochs byte-exact with no budget pin (spec 502, SN19 at spec 501; SN18 and SN38 not replayed, the archive lagged). Commit-reveal 94/94, Yuma3 41/41, multi-mechanism 9/9, liquid alpha 7/7; payouts 30,260/30,260 UIDs to the rao, Bonds 30,260/30,260 rows.
 
 Units: u16 values are what the chain stores, out of 65,535; "share of row" is a validator's normalised weight (1 = its whole row).
 

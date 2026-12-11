@@ -73,35 +73,52 @@ def days_between(b1: int, b2: int) -> float:
 
 # ---------------------------------------------------------------- native engine vs chain
 def native() -> dict:
+    """Every finney subnet with a Yuma epoch in the last 2 days (one latest epoch each), budgets from storage, no pin."""
     f = PROOF / "native-validation.json"
     nv = load(f)
     s, rows = nv["summary"], nv["rows"]
-    done = [r for r in rows if not r.get("error") and not r.get("skipped")]
+    done = [r for r in rows if r.get("byte_exact_pinned") is not None]
     exact = [r for r in done if r["byte_exact"]]
     pins = [r["budget_pin_rao"] for r in done if r.get("budget_pin_rao")]
-    cur = s["current_spec_subnets"]
-    older = {k: frac(v["exact"], v["replayed"]) for k, v in s["older_specs"].items()}
+    ex = s["byte_exact_exact_budgets"]
+    excl = s.get("excluded", {})
+    specs = {}
+    for r in done:
+        specs[str(r["spec"])] = specs.get(str(r["spec"]), 0) + 1
+    older = {k: frac(v["exact"], v["replayed"]) for k, v in s.get("older_specs", {}).items()}
     return {
         "source": rel(f),
+        "head_at_start": s["head_at_start"],
+        "netuids_on_chain": s["netuids_on_chain"],
+        "excluded": len(excl),
+        "excluded_root": sum(1 for k in excl if k == "0"),
+        "excluded_null_consensus": sum(1 for v in excl.values() if v.startswith("Null epoch consensus")),
+        "subnets_with_recent_yuma_epoch": s["subnets_with_recent_yuma_epoch"],
         "current_spec": s["current_spec"],
-        "subnets_exact": cur["exact"], "subnets": cur["replayed"],
-        "subnets_exact_frac": frac(cur["exact"], cur["replayed"]),
+        "specs_per_epoch": specs,
+        "subnets_exact": ex["exact"], "subnets": ex["replayed"],
+        "subnets_exact_frac": frac(ex["exact"], ex["replayed"]),
+        "subnets_exact_of_total": frac(ex["exact"], s["subnets_with_recent_yuma_epoch"]),
         "commit_reveal": frac(s["commit_reveal"]["exact"], s["commit_reveal"]["replayed"]),
         "yuma3": frac(s["yuma3"]["exact"], s["yuma3"]["replayed"]),
         "multi_mechanism": frac(s["multi_mechanism"]["exact"], s["multi_mechanism"]["replayed"]),
         "liquid_alpha": frac(s["liquid_alpha"]["exact"], s["liquid_alpha"]["replayed"]),
         "older_specs": older,
-        "older_specs_exact": sum(v["exact"] for v in s["older_specs"].values()),
-        "older_specs_replayed": sum(v["replayed"] for v in s["older_specs"].values()),
         "replays": len(done), "replays_exact": len(exact),
         "specs": sorted({r["spec"] for r in done}),
         "payouts_exact": frac(s["uids_equal"], s["uids_total"]),
         "payout_uids_equal": s["uids_equal"], "payout_uids": s["uids_total"],
+        "bonds_rows_exact": frac(s["bonds_rows_equal"], s["bonds_rows_total"]),
+        "bonds_rows_equal": s["bonds_rows_equal"], "bonds_rows": s["bonds_rows_total"],
         # stored output vectors compared byte for byte, summed over every replay (9 per epoch, 11 on 2-mechanism subnets)
         "values_exact": frac(sum(r["vectors_equal"] for r in done), sum(r["vectors_total"] for r in done)),
         "bonds_equal": frac(sum(1 for r in done if r["bonds_equal"]), len(done)),
-        "pinned": len(pins), "pin_max_abs_rao": max((abs(p) for p in pins), default=0),
-        "pinned_frac": frac(len(pins), len(done)),
+        "pinned": len(pins), "pinned_frac": frac(len(pins), len(done)),
+        # the earlier budget derivation (block E+1's increment for block E's), kept for comparison: it needed a +-1 rao pin
+        "old_derivation_unpinned": frac(s["byte_exact_dumped_budgets_unpinned"]["exact"], s["byte_exact_dumped_budgets_unpinned"]["replayed"]),
+        "old_derivation_pinned_rows": len(s["pinned_rows"]),
+        "exact_budget_model_check_equal": s["exact_budget_model_check_equal"],
+        "read_from_lite": s["read_from_lite"],
         "replay_epoch_ms_median": s["replay_epoch_ms_median"], "replay_epoch_ms_max": s["replay_epoch_ms_max"],
         "runner_wall_ms_median": s["replay_wall_ms_median"], "dump_seconds_median": s["dump_seconds_median"],
         "mismatches": len(s["not_exact"]), "failed": len(s["failed"]),

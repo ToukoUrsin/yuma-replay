@@ -40,7 +40,7 @@ def slim(s):
             "exact_budget_why_missing": bx.get("why") or s.get("budgets_exact_error"),
             "replay_epoch_ms": s.get("replay_epoch_ms"), "replay_wall_ms": s.get("replay_wall_ms"),
             "dump_seconds": s.get("dump_seconds"), "rpc_calls": s.get("rpc_calls"), "read_from": s.get("read_from"),
-            "skipped": s.get("skipped"), "error": s.get("error"),
+            "skipped": s.get("skipped"), "error": s.get("error"), "retry_of": s.get("retry_of"),
             "mismatch": None if s.get("byte_exact_exact_budgets") or not cx else {
                 "vectors": {k: v for k, v in cx.get("vectors", {}).items() if not v["bytes_equal"]},
                 "bonds": {k: v for k, v in cx.get("maps", {}).items() if v["rows_differ"]},
@@ -82,19 +82,28 @@ yn = lambda b: "Y" if b else ""
 pin_s = lambda p: f"{p:+d}" if p else "0"
 code = lambda s: BT + s + BT
 ex = summ["byte_exact_exact_budgets"]
+by_spec = {}
+for r in ran:
+    by_spec.setdefault(r["spec"], []).append(r["netuid"])
+spec_txt = "; ".join(f"spec {sp} at tag {[r['runner_tag'] for r in ran if r['spec'] == sp][0]} for "
+                     + (f"{len(ns)} epochs" if len(ns) > 3 else ", ".join(f"SN{n}" for n in ns))
+                     for sp, ns in sorted(by_spec.items(), reverse=True))
 L = ["# Native engine validation (finney)\n",
      f"Every finney subnet that ran a Yuma epoch in the last two days, as of block {summ['head_at_start']:,}: its latest epoch read "
      "from chain storage, replayed by subtensor's own epoch code built at the git tag of the runtime that executed the epoch "
-     "block (spec 502, tag v502), and compared with what the chain stored at that block. No sampling: the subnet list is every "
+     f"block ({spec_txt}; the spec column below gives each row's), and compared with what the chain stored at that block. No sampling: the subnet list is every "
      f"netuid in {code('NetworksAdded')}, minus the exclusions listed below with their reason.\n",
      "Regenerate (on a drun machine, not the shared box; about 40 min, mostly waiting for each subnet's next epoch to come into "
      "the lite endpoint's state window):\n",
      BT * 3 + "\npython native/validate.py --all --at latest BIN_DIR results/w.json [--shard I/K]\n"
      "python native/validate.py --rereplay BIN_DIR results/all.json results/*/w.json   # merge shards (replays the saved dumps)\n"
-     "python native/summarize.py native-validation.json native/VALIDATION.md results/all.json\n" + BT * 3 + "\n",
+     "python native/validate.py --retry-failed BIN_DIR results/all.json results/retry/all.json   # failed dumps again, same epoch block\n"
+     "python native/validate.py --retry-lite BIN_DIR results/retry/all.json results/retry2/all.json --deadline 30   # still failing: next epoch, lite endpoint\n"
+     "python native/summarize.py native-validation.json native/VALIDATION.md results/retry2/all.json\n" + BT * 3 + "\n",
      "## Result\n",
      "| Set | Byte-exact / replayed |", "|---|---|",
-     f"| **All subnets with a Yuma epoch in the last 2 days** | **{f(ex)}** ({total} after exclusions) |",
+     f"| **All subnets with a Yuma epoch in the last 2 days** | **{f(ex)}** ({total} after exclusions"
+     + (f"; not replayed: {', '.join('SN' + str(x['netuid']) for x in summ['failed'])}" if summ["failed"] else "") + ") |",
      f"| Commit-reveal | {f(summ['commit_reveal'])} |", f"| Yuma3 | {f(summ['yuma3'])} |",
      f"| Multi-mechanism | {f(summ['multi_mechanism'])} |", f"| Liquid alpha | {f(summ['liquid_alpha'])} |",
      "",
@@ -107,6 +116,20 @@ L = ["# Native engine validation (finney)\n",
      f"Read from the finney lite endpoint: {summ['read_from_lite']} of {len(ran)} epochs (the rest from the archive). "
      f"Replay time (epoch only): median {summ['replay_epoch_ms_median']} ms, max {summ['replay_epoch_ms_max']} ms; whole runner "
      f"process median {summ['replay_wall_ms_median']} ms. Dump median {summ['dump_seconds_median']} s.\n"]
+import re
+retried = [r for r in R if r.get("retry_of") and r["byte_exact_pinned"] is not None]
+if retried:
+    def _orig(r):
+        m = re.search(r"block (\d+) not produced yet", r["retry_of"] or "")
+        return int(m.group(1)) - 1 if m else None
+    same = [r for r in retried if _orig(r) == r["epoch_block"]]
+    nxt = [r for r in retried if _orig(r) != r["epoch_block"]]
+    L.append(f"Retried: the sweep's dump of {len(retried)} subnets failed because the public archive lagged behind the lite endpoint "
+             "and could not serve block E+1 yet. Dumped again later: "
+             + "; ".join(([", ".join(f"SN{r['netuid']}" for r in same) + " at the same epoch block"] if same else [])
+                         + ([", ".join(f"SN{r['netuid']} (E {r['epoch_block']:,}, was {_orig(r):,})" for r in nxt)
+                             + " at their next epoch, read from the lite endpoint once it came into its state window"] if nxt else []))
+             + ". The per-subnet table shows the epoch block each row ran.\n")
 if summ["failed"]:
     L.append("Not replayed: " + "; ".join(f"SN{x['netuid']}: {x['reason']}" for x in summ["failed"]) + "\n")
 L += ["## Excluded netuids\n", "| netuid | reason |", "|---|---|"]
@@ -130,12 +153,12 @@ L += ["\n## Budgets: where the 1 rao came from, and the exact derivation\n",
       f"per-block increments are known pool by pool: it reproduces all three pools exactly in {summ['exact_budget_model_check_equal']} of "
       f"{len(ran)} dumps. ({code('RootProp(E)')} cannot stand in for block E: it is written after the epoch, which recycles alpha.)\n",
       "## Per subnet\n",
-      "| SN | epoch block | n | CR | Y3 | LA | mech | revealed at E | payouts UIDs equal / total | vectors equal | Bonds rows equal | byte-exact (no pin) | old derivation: pin needed (rao) | epoch ms | read from |",
-      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+      "| SN | epoch block | spec | n | CR | Y3 | LA | mech | revealed at E | payouts UIDs equal / total | vectors equal | Bonds rows equal | byte-exact (no pin) | old derivation: pin needed (rao) | epoch ms | read from |",
+      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
 for r in R:
     if r["byte_exact_pinned"] is None:
-        L.append(f"| {r['netuid']} | {r['epoch_block'] or ''} | | | | | | | | | | not replayed: {(r['error'] or r['skipped'] or '')[:90]} | | | |"); continue
-    L.append(f"| {r['netuid']} | {r['epoch_block']} | {r['n']} | {yn(r['commit_reveal'])} | {yn(r['yuma3'])} | {yn(r['liquid_alpha'])} | "
+        L.append(f"| {r['netuid']} | {r['epoch_block'] or ''} | | | | | | | | | | | not replayed: {(r['error'] or r['skipped'] or '')[:90]} | | | |"); continue
+    L.append(f"| {r['netuid']} | {r['epoch_block']} | {r['spec']} | {r['n']} | {yn(r['commit_reveal'])} | {yn(r['yuma3'])} | {yn(r['liquid_alpha'])} | "
              f"{r['mech_count']} | {r['revealed_uids_at_E']} | {r['uids_equal']}/{r['uids_total']} | {r['vectors_equal']}/{r['vectors_total']} | "
              f"{r['bonds_rows_equal']}/{r['bonds_rows_total']} | {'**yes**' if r['byte_exact_exact_budgets'] else ('NO' if r['byte_exact_exact_budgets'] is False else 'n/a')} | "
              f"{pin_s(r['pin_rao']) if r['byte_exact_pinned'] else 'not exact'} | {r['replay_epoch_ms']} | {r['read_from'] or ''} |")
@@ -151,7 +174,7 @@ for r in bad:
     L.append(f"- SN{r['netuid']} (E {r['epoch_block']}): " + "; ".join(parts) + (f" exact budget unavailable: {why}" if why else "")
              + (f"; with the old derivation + pin {r['pin_rao']:+d}: byte-exact" if r["byte_exact_pinned"] else ""))
 L += ["\n## Limits\n",
-      f"- One epoch per subnet (the latest at dump time), all at runtime spec 502. Older runtimes: runners for 21 tags are built "
+      f"- One epoch per subnet (the latest at dump time): {spec_txt}. Older runtimes: runners for 21 tags are built "
       f"({code('runners.json')}); the previous run replayed 13 epochs at specs 498/499/501 byte-exact (git history of this file, commit 0cb3aed).",
       "- The replay reads storage at E-1 (plus the commit-reveal state after the reveal in block E) and replays the epoch only; "
       "the rest of block E (coinbase, swaps, other subnets) is not replayed, only the budget formula above.",

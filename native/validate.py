@@ -11,7 +11,9 @@ reads every netuid at the finalized head, excludes root and subnets with no Yuma
 in "excluded"), and dumps each remaining subnet's latest epoch from the finney lite endpoint while that epoch is inside
 the endpoint's state window (an epoch that is not waits for the subnet's next epoch; one whose next epoch is far off, or
 everything left at the deadline, is read from the archive). BIN_DIR holds <tag>/replay-runner (or pass one runner file).
---shard I/K takes every K-th netuid from I (parallel machines). Merge with summarize.py.
+--shard I/K takes every K-th netuid from I (parallel machines). Merge with --rereplay, then summarize.py.
+Rows that failed (e.g. the archive lagging behind the lite endpoint) are dumped again, at the same epoch block, with
+  python validate.py --retry-failed BIN_DIR results/all.json results/retry/all.json
 """
 import asyncio, json, os, sys, time, traceback
 from pathlib import Path
@@ -240,8 +242,98 @@ def rereplay(a):
     out.write_text(json.dumps(merged, indent=1, default=str))
 
 
+def retry_failed(a):
+    """--retry-failed BIN_DIR MERGED.json OUT.json: dump again (from the archive) every row of a merged sweep that has an
+    error, at the epoch block the sweep picked (parsed from the error, else the subnet's latest epoch), replay it, and
+    write MERGED with those rows replaced to OUT.json (e.g. the archive lagged behind the lite endpoint during the sweep)."""
+    import re
+    bins, src, out = a[0], Path(a[1]), Path(a[2])
+    merged = json.loads(src.read_text())
+    dumps = out.parent / "dumps"; dumps.mkdir(parents=True, exist_ok=True)
+    started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    for i, s in enumerate(merged["subnets"]):
+        if "error" not in s: continue
+        n = s["netuid"]
+        m = re.search(r"block (\d+) not produced yet", s["error"])
+        E = int(m.group(1)) - 1 if m else s.get("epoch_block")
+        rec = {"netuid": n, "retry_of": s["error"][:200]}
+        for attempt in range(3):
+            t0 = time.time()
+            try:
+                d = N.dump(n, E, N.ARCHIVE)
+                rec["dump_seconds"] = round(time.time() - t0, 2)
+                N.save(d, dumps / f"sn{n}_{d['epoch_block']}.json.gz")
+                replay_into(rec, d, bins, out.parent / "runs" / f"sn{n}")
+                rec["dump_file"] = str(dumps / f"sn{n}_{d['epoch_block']}.json.gz")
+                rec.pop("error", None); break
+            except Exception as ex:  # noqa: BLE001
+                rec["error"] = f"{type(ex).__name__}: {ex}"[:500]; rec["traceback"] = traceback.format_exc()[-1500:]
+                time.sleep(20 * (attempt + 1))
+        merged["subnets"][i] = rec
+        print(f"sn{n}: E {rec.get('epoch_block')} spec {rec.get('spec')} exact-budget {rec.get('byte_exact_exact_budgets')} "
+              f"pinned {rec.get('byte_exact')} {rec.get('error', '')}", flush=True)
+    merged.setdefault("shards", []).append({"shard": "retry-failed", "started": started,
+                                            "finished": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "file": str(out)})
+    out.write_text(json.dumps(merged, indent=1, default=str))
+
+
+def retry_lite(a):
+    """--retry-lite BIN_DIR MERGED.json OUT.json [--deadline MIN] [NETUID ...]: for rows of a merged sweep that failed (or
+    the netuids given), wait for each subnet's next epoch to come into the lite endpoint's state window and replay that
+    epoch instead (for when the archive is too far behind to serve the epoch the sweep picked). Writes MERGED with those
+    rows replaced to OUT.json; a row still failing at the deadline keeps its error."""
+    bins, src, out = a[0], Path(a[1]), Path(a[2])
+    deadline = time.time() + 60 * float(a[a.index("--deadline") + 1] if "--deadline" in a else 30)
+    only = {int(x) for i, x in enumerate(a[3:], 3) if x.isdigit() and a[i - 1] != "--deadline"}
+    merged = json.loads(src.read_text())
+    idx = {s["netuid"]: i for i, s in enumerate(merged["subnets"])}
+    remaining = {n for n, i in idx.items() if (n in only) or (not only and "error" in merged["subnets"][i])}
+    dumps = out.parent / "dumps"; dumps.mkdir(parents=True, exist_ok=True)
+    started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    _, flags, lkeys = asyncio.run(sweep_state())
+    fails = {}
+    print(f"waiting for the next lite-window epoch of {sorted(remaining)}", flush=True)
+    while remaining and time.time() < deadline:
+        try:
+            h, last = lite_heads({n: lkeys[n] for n in remaining})
+        except Exception as ex:  # noqa: BLE001
+            print(f"lite head read failed ({str(ex)[:100]})", flush=True); time.sleep(20); continue
+        age = {n: h - last[n] for n in remaining if n in last}
+        inwin = sorted((n for n in age if LITE_MIN_AGE <= age[n] <= LITE_MAX_AGE and fails.get(n, 0) < 3), key=lambda n: -age[n])
+        if not inwin:
+            time.sleep(12); continue
+        n = inwin[0]
+        rec = {"netuid": n, "retry_of": merged["subnets"][idx[n]].get("error", "")[:200], "retried_at_head": h}
+        t0 = time.time()
+        try:
+            os.environ["YUMA_DUMP_LITE"] = "0"
+            d = N.dump(n, last[n], N.LITE)
+            rec["dump_seconds"] = round(time.time() - t0, 2)
+            p = dumps / f"sn{n}_{d['epoch_block']}.json.gz"
+            N.save(d, p); rec["dump_file"] = str(p)
+            replay_into(rec, d, bins, out.parent / "runs" / f"sn{n}")
+        except Exception as ex:  # noqa: BLE001
+            fails[n] = fails.get(n, 0) + 1
+            print(f"sn{n}: lite dump failed ({str(ex)[:120]})", flush=True); time.sleep(5); continue
+        merged["subnets"][idx[n]] = rec; remaining.discard(n)
+        print(f"sn{n}: E {rec.get('epoch_block')} spec {rec.get('spec')} exact-budget {rec.get('byte_exact_exact_budgets')} "
+              f"pinned {rec.get('byte_exact')}  [{len(remaining)} left]", flush=True)
+        out.write_text(json.dumps(merged, indent=1, default=str))
+    for n in remaining:
+        merged["subnets"][idx[n]]["error"] = (merged["subnets"][idx[n]].get("error", "") + "; its next epoch did not reach the lite "
+                                              "window before the retry deadline")[:500]
+    merged.setdefault("shards", []).append({"shard": "retry-lite", "started": started,
+                                            "finished": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "file": str(out)})
+    out.write_text(json.dumps(merged, indent=1, default=str))
+    print("done", flush=True)
+
+
 def main():
     a = sys.argv[1:]
+    if "--retry-lite" in a:
+        return retry_lite([x for x in a if x != "--retry-lite"])
+    if "--retry-failed" in a:
+        return retry_failed([x for x in a if x != "--retry-failed"])
     if "--rereplay" in a:
         return rereplay([x for x in a if x != "--rereplay"])
     if "--all" in a:
