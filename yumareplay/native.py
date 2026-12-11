@@ -468,6 +468,29 @@ def run(d: dict, tag: str | None = None, overrides: list[str] | None = None, tra
     return o
 
 
+def run_pinned(d: dict, tag: str | None = None, overrides: list[str] | None = None, max_delta: int = 3, **kw) -> dict:
+    """run(), and if the stored Emission vector differs, retry with the dividend budget moved by +-1..max_delta rao.
+
+    Why: the miner budget is pinned exactly (Pending(E-1) + one block's increment, and it equals the chain's miner event
+    sum), but the per-block validator and root increments are floored separately, so their sum at block E can differ by a
+    rao or two from the neighbouring blocks' increments, and the chain stores no record of it. Emission (= combined
+    emission x total budget) reveals the total. Returns the run with o["budget_delta_rao"] (0 = budgets as dumped) and
+    o["first_compare"] (the comparison with unadjusted budgets)."""
+    o = run(d, tag, overrides, **kw)
+    c0 = compare(d, o)
+    o["budget_delta_rao"], o["first_compare"] = 0, c0
+    if c0["byte_exact"] or any(not v["bytes_equal"] for k, v in c0["vectors"].items() if k != "Emission"):
+        return o
+    b = d["budgets"]
+    for delta in [x for k in range(1, max_delta + 1) for x in (-k, k)]:
+        ov = list(overrides or []) + [f"budgets {b['miner']} {max(0, b['local'] + delta)} {b['root']}"]
+        o2 = run(d, tag, ov, **kw)
+        if compare(d, o2)["byte_exact"]:
+            o2["budget_delta_rao"], o2["first_compare"] = delta, c0
+            return o2
+    return o
+
+
 # --------------------------------------------------------------------------------------------------- compare
 def compare(d: dict, o: dict) -> dict:
     """Replay vs what the chain stored at E: every output vector byte for byte, Bonds rows, and each miner payout
