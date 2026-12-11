@@ -332,7 +332,7 @@ async function whyPage() {
 function runView(job, el, n, u) {
   const steps = job.steps || [];
   el.innerHTML = `<div class="run" aria-live="polite"><p class="who"><b>SN${n} · UID ${u}</b></p>
-    <p class="verdict">Rerunning the epoch in subtensor's own code. A first answer reads the public archive; typical runs take under a minute.</p>
+    <p class="verdict">Rerunning the epoch in subtensor's own code. A new question reads about 250 stored values from the public chain archive, which rate-limits heavy use: from 10 seconds to a few minutes.</p>
     <p class="clock">${job.elapsed_s.toFixed(0)} s</p><div class="bar" role="progressbar" aria-label="Steps done"><i style="width:${Math.min(92, 8 + steps.length * 12)}%"></i></div>
     <ol>${job.status === "queued" ? `<li><span class="t">0 s</span>Waiting for ${job.ahead || 1} question${job.ahead > 1 ? "s" : ""} ahead</li>` : ""}${steps.map(s => `<li><span class="t">${s.t.toFixed(1)} s</span>${esc(s.text)}</li>`).join("")}</ol></div>`;
 }
