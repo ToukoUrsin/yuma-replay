@@ -425,6 +425,24 @@ async def _dump(netuid: int, E: int | None, url: str, log, conn=None) -> dict:
                    "root": pend["PendingRootAlphaDivs"]["E-1"] + inc("PendingRootAlphaDivs"),
                    "increment_E+1_equals_E-1": all(pend[nm]["E-1"] - pend[nm]["E-2"] == pend[nm]["E+1"]
                                                    for nm in ("PendingServerEmission", "PendingValidatorEmission", "PendingRootAlphaDivs"))}
+        # inputs of the per-block emission split in run_coinbase (emit_to_subnets) around E, raw, for the exact budget
+        # derivation (budgets_exact): alpha_out of the block, the subnet's emission weight vector, RootProp (root
+        # proportion written in on_initialize step 6), the issuance parts and root TAO behind it, the TAO weight.
+        cb_items = [(P, "SubnetAlphaOutEmission", [netuid]), (P, "RootProp", [netuid]), (P, "SubnetEmissionWeights", [netuid]),
+                    (P, "SubnetAlphaIn", [netuid]), (P, "SubnetAlphaOut", [netuid]), (P, "SubnetTAO", [0]), (P, "TaoWeight", []),
+                    (P, "SubnetAlphaInEmission", [netuid]), (P, "SubnetTaoInEmission", [netuid]), (P, "SubnetExcessTao", [netuid]),
+                    (P, "SubnetGammaEmission", [netuid]), (P, "PendingGammaEmission", [netuid]),
+                    ("Swap", "BalancerAlphaReservoir", [netuid]), ("Swap", "BalancerTaoReservoir", [netuid])]
+        cb_keys = {}
+        for pal, nm, prm in cb_items:
+            try: cb_keys[nm] = "0x" + codec.storage_key(codec.storage_entry(pal, nm), prm).hex()
+            except Exception: pass  # noqa: BLE001,E701 - item not in this runtime
+        try:
+            cgot = dict(zip(plabs, await asyncio.gather(*(get_many(list(cb_keys.values()), hashes[lab]) for lab in plabs))))
+            coinbase_raw = {nm: {lab: cgot[lab].get(k) for lab in plabs} for nm, k in cb_keys.items()}
+        except Exception as ex:  # noqa: BLE001 - optional: the pinned budget path still works without it
+            coinbase_raw = {"error": f"{type(ex).__name__}: {str(ex)[:200]}"}
+
         def flag(nm, w=1, dflt=0):
             v = kv.get(key(nm, [netuid]))
             return int.from_bytes(bytes.fromhex(v), "little") if v else dflt
@@ -433,7 +451,7 @@ async def _dump(netuid: int, E: int | None, url: str, log, conn=None) -> dict:
                  "tempo": flag("Tempo"), "kappa": flag("Kappa")}
         return {"format": "yuma-native-dump/1", "netuid": netuid, "epoch_block": E, "block_hashes": hashes,
                 "spec_E-1": spec_b, "spec_E": spec_e, "mech_idx": mech_idx, "flags": flags, "budgets": budgets,
-                "pending": pend, "hotkeys": hotkeys, "revealed_uids_at_E": revealed, "kv": kv, "out_keys": out_keys,
+                "pending": pend, "coinbase_raw": coinbase_raw, "hotkeys": hotkeys, "revealed_uids_at_E": revealed, "kv": kv, "out_keys": out_keys,
                 "outp_prefixes": outp, "chain_at_E": chain_out, "chain_maps_at_E": chain_outp,
                 "chain_miner_events": miner_events, "event_counts_at_E": ev_names, "items": items,
                 "not_read": sorted(set(skipped)), "stats": stats, "rpc_calls": ncalls[0], "url": url,
@@ -710,6 +728,95 @@ def run(d: dict, tag: str | None = None, overrides: list[str] | None = None, tra
     o.update(tag=tag, binary=str(exe), wall_ms=wall_ms, epoch_ms=int(o["meta"].get("epoch_us", 0)) / 1000, workdir=str(wd))
     if trace: o["trace_path"] = str(wd / "trace.log")
     return o
+
+
+_ONE = 2 ** 64 - 1
+_V0 = (_ONE - (11796 * _ONE) // 65535) // 2  # default validator share: (1 - InitialSubnetOwnerCut 11796/65535) / 2, u64 parts
+
+
+def _fdiv(a: int, b: int) -> int:  # U96F32 a / b on raw bits (truncating, as substrate_fixed)
+    return (a << 32) // b if b else 0
+
+
+def _fmul(a: int, b: int) -> int:  # U96F32 a * b on raw bits
+    return (a * b) >> 32
+
+
+def _wfix(w: int) -> int:  # emission_weight_to_fixed / normalize_tao_weight: parts of u64::MAX as U96F32 bits
+    return _fdiv(w << 32, _ONE << 32)
+
+
+def emission_split(alpha_out: int, weights: list[int], root_prop_bits: int) -> tuple[int, int, int]:
+    """One block's (server, validator, root) increments to PendingServerEmission / PendingValidatorEmission /
+    PendingRootAlphaDivs, as run_coinbase.rs emit_to_subnets computes them (v502): weights is the subnet's
+    [burn, recycle, owner, validator, miner] vector, root_prop_bits the U96F32 root proportion at that moment."""
+    a = alpha_out << 32
+    x = _fmul(a, _wfix(weights[3]))
+    srv = _fmul(a, _wfix(weights[4]))
+    rs = min(_fmul(root_prop_bits, _wfix(_V0)), _wfix(weights[3]))  # get_root_emission_share
+    r = min(_fmul(a, rs), x)
+    return srv >> 32, (x - r) >> 32, r >> 32
+
+
+def root_proportion_bits(alpha_issuance: int, root_tao: int, tao_weight_parts: int) -> int:
+    """block_step.rs root_proportion: root_tao*TaoWeight / (root_tao*TaoWeight + alpha_issuance), U96F32 bits."""
+    wrt = _fmul(root_tao << 32, _wfix(tao_weight_parts))
+    return _fdiv(wrt, wrt + (alpha_issuance << 32))
+
+
+def budgets_exact(d: dict) -> dict:
+    """The epoch's budgets computed from storage, with no pin: Pending*(E-1) plus block E's own increment, recomputed
+    the way emit_to_subnets computes it in block E before drain_pending hands the totals to the epoch.
+
+    Block E's root share needs the subnet's alpha issuance at that moment in on_initialize: the state at E-1
+    (SubnetAlphaIn + SubnetAlphaOut) plus this block's alpha injection (SubnetAlphaInEmission(E) is the part that went
+    into the pool, BalancerAlphaReservoir(E) holds the rest, so reservoir(E-1) + injected = SubnetAlphaInEmission(E) +
+    reservoir(E)) plus this block's alpha_out (SubnetAlphaOutEmission(E)) minus its recycle slot; root TAO
+    (SubnetTAO[0]) and TaoWeight as at E-1. The same formula is checked on blocks E-1 and E+1, where the chain's own
+    per-block increments (Pending* differences) are known pool by pool ("model_check")."""
+    raw, pend = d.get("coinbase_raw") or {}, d.get("pending") or {}
+    if not raw or "error" in raw:
+        return {"local": None, "why": "dump has no coinbase inputs (dumped before they were recorded)" if not raw else raw["error"]}
+    le = lambda v: int.from_bytes(bytes.fromhex(v[2:]), "little") if v else 0
+    g = lambda nm, lab: le((raw.get(nm) or {}).get(lab))
+
+    def wv(lab):
+        v = (raw.get("SubnetEmissionWeights") or {}).get(lab)
+        if not v: return None
+        b = bytes.fromhex(v[2:]); c, j = compact(b)
+        return [int.from_bytes(b[j + 8 * k:j + 8 * k + 8], "little") for k in range(c)] + [0] * 5
+
+    def block_split(lab, prev):
+        A, w = g("SubnetAlphaOutEmission", lab), wv(lab)
+        if w is None: return None
+        recycle = _fmul(A << 32, _wfix(w[1])) >> 32
+        iss = (g("SubnetAlphaIn", prev) + g("SubnetAlphaOut", prev) + g("SubnetAlphaInEmission", lab)
+               + g("BalancerAlphaReservoir", lab) + A - recycle)
+        rp = root_proportion_bits(iss, g("SubnetTAO", prev), g("TaoWeight", prev))
+        return emission_split(A, w, rp)
+
+    names = ("PendingServerEmission", "PendingValidatorEmission", "PendingRootAlphaDivs")
+    act = {"E-1": [pend[nm]["E-1"] - pend[nm]["E-2"] for nm in names], "E+1": [pend[nm]["E+1"] for nm in names]}
+    emitting = any(act["E+1"]) or any(act["E-1"])
+    check = {}
+    for lab, prev in (("E-1", "E-2"), ("E+1", "E")):
+        s = block_split(lab, prev)
+        if s is not None and emitting:
+            s = list(s)
+            if act[lab][2] == 0: s[2] = 0  # root sell off this block: root's share was recycled, not accrued
+            check[lab] = {"model": s, "chain": act[lab], "equal": s == act[lab]}
+    sE = block_split("E", "E-1") if emitting else (0, 0, 0)
+    if sE is None:
+        return {"local": None, "why": "no SubnetEmissionWeights at E"}
+    sE = list(sE)
+    root_sell = act["E+1"][2] > 0 or act["E-1"][2] > 0
+    if not root_sell: sE[2] = 0
+    out = {"miner": pend[names[0]]["E-1"] + sE[0], "local": pend[names[1]]["E-1"] + sE[1], "root": pend[names[2]]["E-1"] + sE[2],
+           "increment_E": sE, "emitting": emitting, "root_sell": root_sell, "model_check": check,
+           "model_check_equal": all(c["equal"] for c in check.values()) if check else None}
+    b = d.get("budgets") or {}
+    out["delta_vs_dumped"] = {k: out[k] - b[k] for k in ("miner", "local", "root") if k in b}
+    return out
 
 
 # With several mechanisms the netuid-level u16 vectors are emission-weighted averages over mechanisms, and each
