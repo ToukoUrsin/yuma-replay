@@ -1,0 +1,68 @@
+# Example workflow for the subtensor repository: on every pull request, replay real finney epochs of 25 subnets
+# with the base and the head code of pallet-subtensor and put the per-UID payout diff in the job summary.
+# Copy to .github/workflows/yuma-diff.yml in opentensor/subtensor (or a fork).
+#
+# push to main (and the weekly schedule) build and cache the runner of the new main commit and refresh the
+# recorded epochs, so a pull request only builds its head and the Action stays well under 10 minutes.
+name: yuma diff
+on:
+  pull_request:
+    paths:
+      - "pallets/subtensor/**"
+      - "common/**"
+      - "primitives/**"
+      - "Cargo.lock"
+  push:
+    branches: [main]
+    paths:
+      - "pallets/subtensor/**"
+      - "common/**"
+      - "primitives/**"
+      - "Cargo.lock"
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "base ref (tag, branch or commit)"
+        required: true
+      head:
+        description: "head ref"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yuma-diff-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  yuma-diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: yuma diff (pull request or manual)
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        id: diff
+        uses: ToukoUrsin/yuma-replay@debugger   # this repository; pin a commit in production
+        with:
+          command: diff
+          base: ${{ github.event.inputs.base }}   # empty on pull_request: the PR's base commit
+          head: ${{ github.event.inputs.head }}   # empty on pull_request: the checked-out merge commit
+          subnets: default
+          epochs: "1"
+      - name: prebuild the base runner and refresh recorded epochs (main / schedule)
+        if: github.event_name == 'push' || github.event_name == 'schedule'
+        uses: ToukoUrsin/yuma-replay@debugger
+        with:
+          command: diff
+          prepare-only: "true"
+      # Optional: post the summary on the pull request (needs permissions: pull-requests: write).
+      # - name: comment
+      #   if: github.event_name == 'pull_request' && steps.diff.outputs.changed-uids != '0'
+      #   env: { GH_TOKEN: "${{ github.token }}" }
+      #   run: gh pr comment ${{ github.event.pull_request.number }} --body-file "${{ steps.diff.outputs.comment-body }}" --edit-last || gh pr comment ${{ github.event.pull_request.number }} --body-file "${{ steps.diff.outputs.comment-body }}"

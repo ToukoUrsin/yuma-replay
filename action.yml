@@ -1,16 +1,16 @@
-name: Yuma Replay
-description: Replay a Bittensor subnet's Yuma epoch bit-exact against the chain, or pre-flight a validator's weights before they are sent.
+name: Yuma Debugger
+description: "Bittensor Yuma epochs, replayed exactly. diff: what a subtensor change does to real subnet payouts (per UID, to the rao) before it ships. check / preflight: replay vs chain, a validator's trust before it sets weights."
 author: Touko Ursin
 branding:
   icon: check-circle
   color: blue
 inputs:
   command:
-    description: "check (replay vs what the chain stored) or preflight (a validator's next-epoch trust before sending weights)"
+    description: "diff (a subtensor PR: replay real epochs with base and head code), check (replay vs what the chain stored) or preflight (a validator's next-epoch trust before sending weights)"
     default: check
   netuid:
-    description: Subnet id (check accepts several, space separated)
-    required: true
+    description: "check / preflight: subnet id (check accepts several, space separated)"
+    default: ""
   validator:
     description: "preflight: validator UID or hotkey"
     default: ""
@@ -35,20 +35,67 @@ inputs:
   network:
     description: finney (default), test, local or a ws(s):// endpoint
     default: finney
+  base:
+    description: "diff: subtensor ref (commit, tag, branch) of the code before the change. Default: the pull request's base commit"
+    default: ""
+  head:
+    description: "diff: subtensor ref of the code after the change. Default: the pull request's head commit, else the checked-out commit"
+    default: ""
+  subtensor-path:
+    description: "diff: where the subtensor repository is checked out (actions/checkout with fetch-depth: 0)"
+    default: "."
+  subnets:
+    description: "diff: 'default' (25 subnets: commit-reveal, Yuma3, liquid alpha, several mechanisms, asymmetric emission splits) or a list like '1 30 62'"
+    default: default
+  epochs:
+    description: "diff: latest real epochs per subnet to replay"
+    default: "1"
+  max-age-hours:
+    description: "diff: reuse cached epoch recordings this recent instead of reading the archive again"
+    default: "48"
+  runner-url:
+    description: "diff: URL template ({ref} = commit) to download a prebuilt base runner when the cache has none"
+    default: ""
+  prepare-only:
+    description: "diff: only build and cache the runner of the checked-out commit and refresh the epoch cache (run it on push to main / on a schedule so pull requests find a prebuilt base runner)"
+    default: "false"
+  fail-on-change:
+    description: "diff: fail the step when any UID's incentive, dividends or payout changes"
+    default: "false"
+  setup-python:
+    description: "Install Python 3.12 with actions/setup-python (set false on self-hosted runners that have python3 >= 3.10)"
+    default: "true"
 outputs:
   result:
-    description: The JSON report of the last subnet
+    description: "check / preflight: the JSON report of the last subnet"
     value: ${{ steps.run.outputs.result }}
+  changed-uids:
+    description: "diff: UID-epochs whose incentive, dividends or payout changed"
+    value: ${{ steps.diff.outputs.changed-uids }}
+  report-json:
+    description: "diff: path of the JSON report"
+    value: ${{ steps.diff.outputs.report-json }}
+  comment-body:
+    description: "diff: path of the markdown summary (also in the job summary), ready for gh pr comment --body-file"
+    value: ${{ steps.diff.outputs.comment-body }}
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v5
+    - if: inputs.setup-python == 'true'
+      uses: actions/setup-python@v5
       with:
         python-version: "3.12"
     - name: Install yumareplay
       shell: bash
-      run: pip install --quiet "${{ github.action_path }}"
+      run: |
+        if [ "${{ inputs.command }}" = diff ] && [ "${{ inputs.setup-python }}" != true ]; then
+          python3 -m venv "$HOME/.yuma-diff/venv" && echo "$HOME/.yuma-diff/venv/bin" >> "$GITHUB_PATH"
+          "$HOME/.yuma-diff/venv/bin/pip" install --quiet "${{ github.action_path }}"
+        else
+          pip install --quiet "${{ github.action_path }}"
+        fi
     - name: Run
+      if: inputs.command != 'diff'
       id: run
       shell: bash
       env:
@@ -63,3 +110,114 @@ runs:
         YR_OFFLINE: ${{ inputs.offline }}
         YR_NET: ${{ inputs.network }}
       run: bash "${{ github.action_path }}/scripts/action_run.sh"
+
+    # ---------------------------------------------------------------- diff: refs, runners, epochs, report
+    - name: "diff: resolve refs"
+      if: inputs.command == 'diff'
+      id: refs
+      shell: bash
+      env:
+        IN_BASE: ${{ inputs.base }}
+        IN_HEAD: ${{ inputs.head }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        PREPARE: ${{ inputs.prepare-only }}
+        SRC: ${{ inputs.subtensor-path }}
+        SUBNETS: ${{ inputs.subnets }}
+        EPOCHS: ${{ inputs.epochs }}
+      run: bash "${{ github.action_path }}/scripts/diff_action.sh" refs
+    - name: "diff: build tools"
+      if: inputs.command == 'diff'
+      shell: bash
+      run: |
+        (command -v clang && command -v protoc) >/dev/null 2>&1 || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq clang libclang-dev protobuf-compiler >/dev/null; }
+        command -v cargo >/dev/null || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none >/dev/null; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; }
+    - name: "diff: prebuilt base runner"
+      if: inputs.command == 'diff' && inputs.prepare-only != 'true'
+      id: base-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.yuma-diff/runners/${{ steps.refs.outputs.base-sha }}
+        key: yuma-runner-${{ runner.os }}-${{ steps.refs.outputs.base-sha }}-${{ steps.refs.outputs.harness }}
+    - name: "diff: cargo cache"
+      if: inputs.command == 'diff'
+      id: cargo-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          ~/.yuma-diff/target
+        key: yuma-cargo-${{ runner.os }}-${{ steps.refs.outputs.lock }}
+        restore-keys: yuma-cargo-${{ runner.os }}-
+    - name: "diff: epoch cache"
+      if: inputs.command == 'diff'
+      id: epoch-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.yuma-diff/cache/epochs
+        key: yuma-epochs-${{ steps.refs.outputs.sample }}-${{ steps.refs.outputs.day }}
+        restore-keys: yuma-epochs-${{ steps.refs.outputs.sample }}-
+    - name: "diff: runners"
+      if: inputs.command == 'diff'
+      id: build
+      shell: bash
+      env:
+        SRC: ${{ inputs.subtensor-path }}
+        PREPARE: ${{ inputs.prepare-only }}
+        BASE_SHA: ${{ steps.refs.outputs.base-sha }}
+        HEAD_SHA: ${{ steps.refs.outputs.head-sha }}
+        RUNNER_URL: ${{ inputs.runner-url }}
+      run: bash "${{ github.action_path }}/scripts/diff_action.sh" runners
+    - name: "diff: save base runner"
+      if: inputs.command == 'diff' && steps.build.outputs.base-built == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.yuma-diff/runners/${{ steps.refs.outputs.base-sha }}
+        key: yuma-runner-${{ runner.os }}-${{ steps.refs.outputs.base-sha }}-${{ steps.refs.outputs.harness }}
+    - name: "diff: save head runner"
+      if: inputs.command == 'diff' && steps.build.outputs.head-built == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.yuma-diff/runners/${{ steps.refs.outputs.head-sha }}
+        key: yuma-runner-${{ runner.os }}-${{ steps.refs.outputs.head-sha }}-${{ steps.refs.outputs.harness }}
+    - name: "diff: save cargo cache"
+      if: inputs.command == 'diff' && (inputs.prepare-only == 'true' || steps.cargo-cache.outputs.cache-matched-key == '')
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          ~/.yuma-diff/target
+        key: yuma-cargo-${{ runner.os }}-${{ steps.refs.outputs.lock }}-${{ github.run_id }}
+    - name: "diff: replay real epochs on base and head"
+      if: inputs.command == 'diff'
+      id: diff
+      shell: bash
+      env:
+        PREPARE: ${{ inputs.prepare-only }}
+        SUBNETS: ${{ inputs.subnets }}
+        EPOCHS: ${{ inputs.epochs }}
+        MAX_AGE: ${{ inputs.max-age-hours }}
+        FAIL_ON_CHANGE: ${{ inputs.fail-on-change }}
+        BASE_SHA: ${{ steps.refs.outputs.base-sha }}
+        HEAD_SHA: ${{ steps.refs.outputs.head-sha }}
+        BASE_NAME: ${{ steps.refs.outputs.base-name }}
+        HEAD_NAME: ${{ steps.refs.outputs.head-name }}
+      run: bash "${{ github.action_path }}/scripts/diff_action.sh" diff
+    - name: "diff: save epoch cache"
+      if: always() && inputs.command == 'diff' && steps.diff.outputs.fetched != '' && steps.diff.outputs.fetched != '0'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.yuma-diff/cache/epochs
+        key: yuma-epochs-${{ steps.refs.outputs.sample }}-${{ steps.refs.outputs.day }}-${{ github.run_id }}
+    - name: "diff: upload report"
+      if: always() && inputs.command == 'diff' && inputs.prepare-only != 'true' && steps.diff.outputs.report-json != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: yuma-diff
+        path: ~/.yuma-diff/out/

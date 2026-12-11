@@ -7,8 +7,13 @@ import sys
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] == "diff":  # yuma diff: own parser in yumareplay.diff
+        from .diff import main as diff_main
+        return diff_main(argv[1:])
     ap = argparse.ArgumentParser(prog="yuma", description="Yuma Debugger: why did my pay drop?")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("diff", help="what a subtensor change does to real subnet payouts (yuma diff -h)", add_help=False)
     w = sub.add_parser("why", help="why did this UID's pay change (or why is it zero)?")
     w.add_argument("who", help="UID or SS58 hotkey")
     w.add_argument("--netuid", type=int, required=True)
