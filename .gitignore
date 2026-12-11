@@ -8,3 +8,5 @@ build/
 .impeccable/
 PRODUCT.md
 data/history/log-*
+native-zst/
+native-bin/

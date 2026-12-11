@@ -1,0 +1,354 @@
+// Yuma Debugger pages: front door, verdict, recent drops. No framework; every value comes from the API.
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmt = n => n == null ? "?" : Number(n).toLocaleString("en-US");
+const pct = x => x == null ? "?" : (100 * x).toFixed(1).replace(/\.0$/, "") + "%";
+const short = hk => hk ? hk.slice(0, 6) + "…" + hk.slice(-4) : "";
+const TAO = "https://taostats.io";
+const blk = b => `<a href="${TAO}/block/${b}" rel="noopener">${fmt(b)}</a>`;
+const xt = id => { const [b, i] = String(id).split("-"); return `<a href="${TAO}/extrinsic/${b}-${String(i).padStart(4, "0")}" rel="noopener">${esc(id)}</a>`; };
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  let body = null;
+  try { body = await r.json(); } catch (_) {}
+  if (!r.ok) throw new Error((body && body.detail) || `The server answered ${r.status}.`);
+  return body;
+}
+
+function toast(msg) {
+  let t = $(".toast");
+  if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+const BLOCK_S = 12;
+function ago(block, head, at) {
+  if (!head || !at) return "";
+  const s = Date.now() / 1000 - at + (head - block) * BLOCK_S;
+  if (s < 5400) return "≈ " + Math.max(1, Math.round(s / 60)) + " min ago";
+  if (s < 172800) return "≈ " + Math.round(s / 3600) + " h ago";
+  return "≈ " + Math.round(s / 86400) + " days ago";
+}
+
+// ---------------------------------------------------------------- verdict wording
+const SIDE = {
+  not_registered: ["you", "Not registered: this UID or hotkey holds no slot on the subnet."],
+  deregistered: ["you", "Deregistered: the UID was taken over by another hotkey."],
+  just_registered: ["you", "Just registered: no epoch has run since, so nothing is paid yet."],
+  nobody_weights_you: ["them", "No validator puts weight on this UID. Usually that means validators are not scoring the miner's answers."],
+  weights_masked: ["them", "Validators' weights on this UID are masked by the epoch (set before it registered, or inactive validators)."],
+  consensus_clipped: ["them", "Too little validator stake weights this UID to clear consensus, so its weight is clipped to zero."],
+  validator_weights: ["them", "A validator changed its weights."],
+  validator_weights_set: ["them", "Several validators changed their weights; together they explain it."],
+  validator_stake: ["them", "A validator's stake changed."],
+  activity_cutoff: ["them", "A validator stopped setting weights and went past the activity cutoff."],
+  ghost_commit: ["them", "A validator's commit-reveal reveal changed its weights."],
+  mixed: ["them", "Several validator inputs together explain it."],
+  hyperparameter: ["subnet", "A subnet hyperparameter changed."],
+  runtime: ["chain", "A runtime upgrade changed the epoch code."],
+  no_drop: [null, "No pay drop in this window."],
+  unexplained: [null, "No tested input explains the drop."],
+};
+const CHECK = {a: "Registration", b: "Immunity", c: "Who weights you", "e-hyper": "Hyperparameters", "e-runtime": "Runtime",
+  "e-activity": "Activity cutoff", "e-clipping": "Consensus clipping", honesty: "Weight history"};
+const STATUS = {pass: "Not the cause", fail: "Cause", info: "Note"};
+
+function inputName(inp) {
+  const [k, v] = inp;
+  return k === "row" ? `Weights of validator UID ${v}` : k === "stake" ? `Stake of validator UID ${v}`
+    : k === "hyper" ? `Hyperparameter ${v}` : `Runtime ${v}`;
+}
+
+function engineLine(res) {
+  const e = res.engine || {}, m = (res.match || {}).E2;
+  if (!m) return "";
+  const ok = m.exact;
+  let s = `<span>Engine: <b>${esc(e.label || m.engine)}</b></span>`;
+  s += `<span class="${ok ? "ok" : "bad"}">${ok ? "Verified" : "Not exact"}: ${fmt(m.uids_equal)}/${fmt(m.uids)} UIDs vs chain</span>`;
+  if (m.vectors_total) s += `<span>${m.vectors_equal}/${m.vectors_total} stored vectors byte-exact${m.payout_uids ? `, payouts ${fmt(m.payout_uids_equal)}/${fmt(m.payout_uids)} to the rao` : ""}</span>`;
+  return s;
+}
+
+function sideHtml(cls) {
+  const [on, note] = SIDE[cls] || [null, ""];
+  const items = [["you", "You"], ["them", "Them"], ["subnet", "Subnet"], ["chain", "Chain"]];
+  const pills = items.map(([k, l]) => `<span class="${k === on ? "on" + (k === "you" ? " you" : "") : ""}" ${k === on ? 'aria-current="true"' : ""}>${l}</span>`).join("");
+  return `<div class="side" role="img" aria-label="Cause: ${on ? items.find(i => i[0] === on)[1] : "none found"}">${pills}</div><p class="side-note">${esc(note)}</p>`;
+}
+
+function evidence(res) {
+  const singles = res.singles || [], ms = res.minimal_set || {};
+  const inSet = new Set((ms.steps || []).map(s => JSON.stringify(s.input)));
+  let rows = singles.filter(s => Math.abs(s.restored) > 0.0005 || inSet.has(JSON.stringify(s.input))).slice(0, 6);
+  if (!rows.length && singles.length) rows = singles.slice(0, 3);
+  if (!rows.length) return "";
+  let h = `<h2>What brings the pay back</h2><p class="muted" style="margin:-6px 0 14px;max-width:42em">Epoch ${fmt(res.epochs.E2)} replayed with one input set back to how it was at epoch ${fmt(res.epochs.E1)}; ${singles.length} changed inputs tested, the ones that matter shown.</p>
+  <div class="tscroll"><table class="t"><thead><tr><th>Input undone</th><th class="r hide-s">Stake</th><th class="r">Weight on you</th><th class="r">Pay restored</th></tr></thead><tbody>`;
+  for (const s of rows) {
+    const w = s.w_uid_E1 != null ? `${(+s.w_uid_E1).toFixed(3)} → ${(+s.w_uid_E2).toFixed(3)}` : "";
+    h += `<tr><td>${esc(inputName(s.input))}${s.hotkey ? `<br><span class="hk">${esc(short(s.hotkey))}</span>` : ""}</td>
+      <td class="r hide-s">${s.stake_share_E2 != null ? pct(s.stake_share_E2) : ""}</td><td class="r">${w}</td>
+      <td class="r"><span class="big">${pct(s.restored)}</span><br><span class="muted">${fmt(s.u16)} u16</span></td></tr>`;
+  }
+  if (ms.size > 1) {
+    const last = ms.steps[ms.steps.length - 1];
+    h += `<tr><td colspan="3"><b>Together:</b> ${ms.steps.map(s => esc(inputName(s.input))).join(" + ")}</td><td class="r"><span class="big">${pct(ms.restored)}</span><br><span class="muted">${fmt(last.u16)} u16</span></td></tr>`;
+  }
+  return h + "</tbody></table></div>";
+}
+
+function whoWeights(res) {
+  const w = res.who_weights;
+  if (!w || (res.singles || []).length) return "";
+  const hist = w.history || {};
+  let h = `<h2>Who weights you</h2><p class="muted" style="margin:-6px 0 14px;max-width:42em">Top validators by stake at epoch ${fmt(w.epoch)}, as the epoch read them${w.src && w.src.weights_norm ? ` (${esc(w.src.weights_norm)})` : ""}. Kappa ${pct(w.kappa)}.</p>
+  <div class="tscroll"><table class="t"><thead><tr><th>Validator</th><th class="r">Stake</th><th class="r hide-s">UIDs weighted</th><th class="r">Weight on you</th>${Object.keys(hist).length ? '<th class="r">Samples with weight on you</th>' : ""}</tr></thead><tbody>`;
+  for (const v of w.top_validators || []) {
+    const hh = hist[String(v.uid)];
+    h += `<tr><td>UID ${v.uid}<br><span class="hk">${esc(short(v.hotkey))}</span></td><td class="r">${pct(v.stake_share)}</td><td class="r hide-s">${fmt(v.n_weighted)}</td>
+      <td class="r">${(+v.w_raw_on_uid).toFixed(4)}</td>${Object.keys(hist).length ? `<td class="r">${hh ? (hh.weighted_you_at.length + " of " + hh.sampled_blocks.length) : ""}</td>` : ""}</tr>`;
+  }
+  return h + "</tbody></table></div>";
+}
+
+function chain(res) {
+  const at = res.attribution || [];
+  if (!at.length) return "";
+  let h = '<h2>On chain</h2><div class="chain">';
+  for (const a of at) {
+    if (a.validator != null) {
+      const verb = a.kind === "reveal" ? "revealed weights" : "set weights";
+      const wb = a.w_on_uid_u16_before_after || [];
+      h += `<p><b>Validator UID ${a.validator}</b> <span class="hk mono">${esc(short(a.hotkey))}</span> ${verb} at block ${a.row_change_block ? blk(a.row_change_block) : "?"}${wb.length ? `: its weight on you went ${fmt(wb[0])} → ${fmt(wb[1])} (u16)` : ""}.</p>`;
+      const links = [];
+      for (const c of a.commits_consumed || []) for (const x of c.extrinsics || []) links.push(`commit ${xt(x)}`);
+      for (const x of a.extrinsics || []) links.push(`set_weights ${xt(x)}`);
+      if (links.length) h += `<p class="links">${links.join(" ")}</p>`;
+      if (a.ghost_check && a.ghost_check.text) h += `<p class="muted">${esc(a.ghost_check.text)}.</p>`;
+    } else if (a.name) {
+      h += `<p><b>${esc(a.name)}</b> changed ${esc(a.E1)} → ${esc(a.E2)}${a.change_block ? " at block " + blk(a.change_block) : ""}.</p>`;
+    } else if (a.spec_E1) {
+      h += `<p><b>Runtime</b> spec ${a.spec_E1} → ${a.spec_E2}${a.upgrade_block ? " at block " + blk(a.upgrade_block) : ""}.</p>`;
+    }
+  }
+  return h + "</div>";
+}
+
+function checks(res) {
+  const cs = res.checks || [];
+  if (!cs.length) return "";
+  return '<h2>Checks</h2><ul class="checks">' + cs.map(c => `<li><span class="st ${c.status}">${STATUS[c.status] || esc(c.status)}</span><span><b>${esc(CHECK[c.code] || c.code)}.</b> ${esc(c.text)}</span></li>`).join("") + "</ul>";
+}
+
+function tval(s) {
+  if (!s) return '<span class="muted">–</span>';
+  if (s.kind === "column") {
+    const top = (s.top || []).slice(0, 3).map(([v, w]) => `UID ${v}: ${num(w)}`).join(", ");
+    return `${num(s.sum)} <span class="col">${s.n_rows} validator${s.n_rows === 1 ? "" : "s"}${top ? " · " + esc(top) : ""}</span>`;
+  }
+  if (s.kind === "note") return '<span class="muted">logged</span>';
+  return esc(num(s.value));
+}
+function num(v) {
+  if (typeof v === "number") return Number.isInteger(v) ? fmt(v) : (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : +v.toFixed(6) + "");
+  return String(v);
+}
+const zeroish = s => s && ((s.kind === "uid" && (s.value === 0 || s.value === false)) || (s.kind === "column" && !s.n_rows));
+const live = s => s && ((s.kind === "uid" && s.value && s.value !== 0) || (s.kind === "column" && s.n_rows > 0));
+
+function trace(res) {
+  const t = res.trace || {};
+  const t2 = t.E2 || [], t1 = t.E1 || [];
+  if (!t2.length) return `<details class="trace"><summary>Trace through run_epoch.rs</summary><p>This answer ran on the ${esc((res.engine || {}).label || "python port")}, which has no line trace. The native engine logs every step of subtensor's epoch with its file and line.</p></details>`;
+  const tag = (res.engine || {}).tag_E2 || "main";
+  const by1 = new Map(t1.map(s => [s.src + "|" + s.name, s]));
+  let first = -1;
+  t2.forEach((s, i) => {
+    if (first >= 0) return;
+    const a = by1.get(s.src + "|" + s.name);
+    if (t1.length ? (live(a) && zeroish(s) && !/Inactive|permit/i.test(s.name)) : (zeroish(s) && /Consensus|Incentive|mask\+norm|Clipped/.test(s.name))) first = i;
+  });
+  const uid = res.uid;
+  let h = `<details class="trace" id="trace"><summary>Trace through run_epoch.rs, UID ${uid}</summary>
+  <p>Every value subtensor's own epoch code (${esc(tag)}) logged for UID ${uid}, in order, at epoch ${t1.length ? fmt(res.epochs.E1) + " (before) and " : ""}${fmt(res.epochs.E2)}. A matrix shows this UID's column: the validators whose weight or bond lands on it.${first >= 0 ? " The marked row is the first step where the value went to zero." : ""}</p>
+  <div class="tscroll"><table class="t"><thead><tr><th>Line</th><th>Step</th>${t1.length ? `<th class="r">Epoch ${fmt(res.epochs.E1)}</th>` : ""}<th class="r">Epoch ${fmt(res.epochs.E2)}</th></tr></thead><tbody>`;
+  t2.forEach((s, i) => {
+    const a = by1.get(s.src + "|" + s.name);
+    const url = `https://github.com/opentensor/subtensor/blob/${encodeURIComponent(tag)}/${s.file || "pallets/subtensor/src/epoch/run_epoch.rs"}#L${s.line || s.src.split(":")[1]}`;
+    h += `<tr class="${i === first ? "zero" : ""}"><td class="ln"><a href="${url}" rel="noopener">:${esc(s.src.split(":")[1])}</a></td><td>${esc(s.name)}</td>${t1.length ? `<td class="r">${tval(a)}</td>` : ""}<td class="r">${tval(s)}</td></tr>`;
+  });
+  return h + "</tbody></table></div></details>";
+}
+
+function headline(res) {
+  const v = res.verdict || {}, c = v.class, uid = res.uid, p = res.pay || {}, ms = res.minimal_set || {};
+  const at = res.attribution || [], s0 = (res.singles || [])[0], ww = res.who_weights || {};
+  const a1 = p.E1 && p.E1.chain_u16, a2 = p.E2 && p.E2.chain_u16;
+  const fell = a1 != null && a2 != null ? (a2 === 0 ? "fell to zero" : `fell from ${fmt(a1)} to ${fmt(a2)}`) : "fell";
+  const E2 = res.epochs && res.epochs.E2;
+  const act = (vu, s) => {
+    const a = at.find(x => x.validator === vu) || {};
+    if (a.kind === "reveal" && a.row_change_block) return `revealed new weights at block ${fmt(a.row_change_block)}`;
+    if (a.row_change_block) return `set new weights at block ${fmt(a.row_change_block)}`;
+    if (s && s.active_E1 && s.active_E2 === false) return "stopped setting weights";
+    return "changed its weights";
+  };
+  if (["validator_weights", "activity_cutoff", "ghost_commit"].includes(c) && s0) {
+    return `Validator UID ${s0.input[1]} (${pct(s0.stake_share_E2 ?? s0.stake_share_E1)} of stake) ${act(s0.input[1], s0)}, and your pay ${fell} at epoch ${fmt(E2)}. Undoing that one change brings back ${pct(s0.restored)} of it.`;
+  }
+  if (c === "validator_stake" && s0) return `Validator UID ${s0.input[1]}'s stake changed (${pct(s0.stake_share_E1)} → ${pct(s0.stake_share_E2)}), and your pay ${fell} at epoch ${fmt(E2)}. Undoing that change brings back ${pct(s0.restored)} of it.`;
+  if ((c === "validator_weights_set" || c === "mixed") && ms.steps) {
+    const ids = ms.steps.map(s => s.input[0] === "row" || s.input[0] === "stake" ? "UID " + s.input[1] : s.input[1]);
+    const list = ids.length > 1 ? ids.slice(0, -1).join(", ") + " and " + ids[ids.length - 1] : ids[0];
+    return `No single validator explains it: undoing any one change brings back at most ${pct(s0 ? s0.restored : 0)}. Validators ${list} changed their weights together, and your pay ${fell} at epoch ${fmt(E2)}; undoing those ${ids.length} changes brings back ${pct(ms.restored)}.`;
+  }
+  if (c === "hyperparameter" && s0) return `The subnet changed ${s0.name} (${s0.E1} → ${s0.E2}), and your pay ${fell} at epoch ${fmt(E2)}. Undoing that change brings back ${pct(s0.restored)} of it.`;
+  if (c === "runtime" && s0) return `A runtime upgrade changed the epoch code, and your pay ${fell} at epoch ${fmt(E2)}. Replaying with the previous runtime brings back ${pct(s0.restored)} of it.`;
+  if (c === "unexplained") {
+    const best = Math.max(0, ms.restored || 0), one = Math.max(0, s0 ? s0.restored || 0 : 0);
+    return `Your pay ${fell} at epoch ${fmt(E2)}, and no input we tested explains it. Undoing any one changed input brings back at most ${pct(one)}; the best set of up to 8 brings back ${pct(best)}.`;
+  }
+  if (c === "nobody_weights_you") {
+    const top = (ww.top_validators || []).slice(0, 4), share = top.reduce((a, t) => a + t.stake_share, 0);
+    const hist = ww.history || {}, k = top.length && hist[String(top[0].uid)] ? hist[String(top[0].uid)].sampled_blocks.length : 0;
+    const ns = [...new Set(top.map(t => t.n_weighted))];
+    return `No validator weights UID ${uid}. The top ${top.length} validators hold ${pct(share)} of stake and each weight ${ns.length === 1 ? fmt(ns[0]) : fmt(Math.min(...ns)) + "–" + fmt(Math.max(...ns))} other UIDs${k ? `; none had weight on you at any of ${k} sampled blocks` : ", none of them you"}.`;
+  }
+  if (c === "consensus_clipped") return `Only ${pct(ww.stake_weighting_uid)} of validator stake weights UID ${uid}, below the ${pct(ww.kappa)} that consensus needs, so the epoch clips every weight on it to zero.`;
+  if (c === "weights_masked") return `Validators' weights on UID ${uid} do not count: the epoch masks them (set before you registered, or from validators without a permit).`;
+  return v.text || "No verdict.";
+}
+
+function renderVerdict(res, el, extra = {}) {
+  const v = res.verdict || {cls: "unexplained", text: "No verdict."};
+  const pay = res.pay || {};
+  const hk = res.hotkey;
+  const t = res.timings || {};
+  const took = t.server_wall_s != null ? `Answered in ${t.server_wall_s.toFixed(1)} s on this server` : t.precompute_wall_s != null ? `Precomputed: the first run took ${t.precompute_wall_s.toFixed(0)} s` : "";
+  document.title = `SN${res.netuid} UID ${res.uid ?? res.query.who}: ${(SIDE[v.class] || [])[1] || "verdict"} · Yuma Debugger`;
+  el.innerHTML = `
+    <p class="who"><b>SN${res.netuid} · UID ${esc(res.uid ?? res.query.who)}</b>${hk ? `<span class="mono">${esc(hk)}</span>` : ""}${res.epochs && res.epochs.E2 ? `<span>epoch ${blk(res.epochs.E2)}</span>` : ""}</p>
+    ${sideHtml(v.class)}
+    <p class="verdict">${esc(headline(res))}</p>
+    ${headline(res) !== v.text ? `<p class="detail">${esc(v.text.replace(/ -> /g, " → "))}</p>` : ""}
+    ${pay.E1 && pay.E2 ? `<p class="paychg">Incentive ${fmt(pay.E1.chain_u16)} → ${fmt(pay.E2.chain_u16)} (u16 on chain)${pay.E1.chain_rao != null && pay.E2.chain_rao != null ? ` · ${fmt(pay.E1.chain_rao)} → ${fmt(pay.E2.chain_rao)} rao per epoch` : ""}</p>` : ""}
+    <p class="proof">${engineLine(res)}</p>
+    ${took ? `<p class="proof muted">${took}</p>` : ""}
+    <div class="actions"><button class="btn quiet" id="copy-md" type="button">Copy as GitHub issue</button><a class="btn quiet" href="#trace" id="open-trace" style="display:inline-flex;align-items:center;text-decoration:none">Show the trace</a></div>
+    ${evidence(res)}${whoWeights(res)}${chain(res)}${checks(res)}
+    <h2>Reproduce</h2><pre class="repro">pip install "git+https://github.com/ToukoUrsin/yuma-replay"
+${esc(res.reproduce || "")}</pre>
+    ${trace(res)}`;
+  $("#copy-md").onclick = async () => {
+    try {
+      const q = res.epochs && res.epochs.E2 ? "?e=" + res.epochs.E2 : "";
+      const r = await fetch(`/api/why/${res.netuid}/${res.uid}/issue.md${q}`);
+      if (!r.ok) throw new Error();
+      await navigator.clipboard.writeText(await r.text());
+      toast("Copied: paste it into the issue.");
+    } catch (_) { toast("Could not copy; open /api/why/" + res.netuid + "/" + res.uid + "/issue.md"); }
+  };
+  $("#open-trace").onclick = () => { const d = $("#trace"); if (d) d.open = true; };
+  if (location.hash === "#trace" && $("#trace")) { $("#trace").open = true; $("#trace").scrollIntoView(); }
+}
+
+// ---------------------------------------------------------------- pages
+function parseAsk(s) {
+  s = s.trim();
+  let m = s.match(/^(?:sn\s*)?(\d{1,4})\s*(?:[\s/:,·]|uid)\s*(?:uid\s*)?(\d{1,5})$/i);
+  if (m) return {netuid: +m[1], uid: +m[2]};
+  m = s.match(/^5[1-9A-HJ-NP-Za-km-z]{46,48}$/);
+  if (m) return {hotkey: s};
+  return null;
+}
+
+async function frontPage() {
+  if (/[?&]netuid=/.test(location.search) || /^#pf=/.test(location.hash)) { location.replace("/replay" + location.search + location.hash); return; }
+  const form = $("#ask"), inp = $("#q"), err = $("#err"), ch = $("#choices");
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    err.textContent = ""; ch.innerHTML = "";
+    const p = parseAsk(inp.value);
+    if (!p) { err.textContent = "Type a hotkey (starts with 5), or a subnet and UID like \"SN34 86\"."; return; }
+    if (p.netuid != null) { location.href = `/why/${p.netuid}/${p.uid}`; return; }
+    const btn = $("button", form); btn.disabled = true;
+    try {
+      const r = await api("/api/lookup?q=" + encodeURIComponent(p.hotkey));
+      if (r.matches.length === 1) { const m = r.matches[0]; location.href = `/why/${m.netuid}/${m.uid}`; return; }
+      ch.innerHTML = '<p class="hint">This hotkey holds a UID on several subnets. Pick one:</p>' + r.matches.map(m =>
+        `<li><a href="/why/${m.netuid}/${m.uid}"><span><b>SN${m.netuid}</b> UID ${m.uid}</span><span class="muted">${m.drops.length ? m.drops.length + " recent drop" + (m.drops.length > 1 ? "s" : "") : "no recent drop"}</span></a></li>`).join("");
+    } catch (e) { err.textContent = e.message; }
+    btn.disabled = false;
+  };
+  try {
+    const d = await api("/api/drops?limit=40");
+    const ready = d.drops.filter(x => x.has_verdict).slice(0, 5);
+    $("#recent").innerHTML = dropItems(ready.length ? ready : d.drops.slice(0, 5), d);
+    $("#recent-sec").hidden = false;
+    $("#drops-count").textContent = fmt(d.total);
+  } catch (_) {}
+}
+
+function dropItems(ds, meta) {
+  return ds.map(x => `<li><a href="/why/${x.netuid}/${x.uid}?e=${x.E2}">
+    <span class="d-who">SN${x.netuid} · UID ${x.uid}</span><span class="d-pay">${fmt(x.u16_E1)} → ${fmt(x.u16_E2)}</span>
+    <span class="d-when">${ago(x.E2, meta.head, meta.generated_at) || "epoch " + fmt(x.E2)}</span>
+    <span class="d-v ${x.has_verdict ? "ready" : ""}">${x.has_verdict ? esc(x.verdict_short || "Verdict ready") : "Open to run the replay"}</span></a></li>`).join("");
+}
+
+async function dropsPage() {
+  const el = $("#list"), info = $("#info"), f = $("#f");
+  const load = async () => {
+    const n = f.value.trim().replace(/^sn/i, "");
+    try {
+      const d = await api("/api/drops?limit=300" + (n ? "&netuid=" + encodeURIComponent(n) : ""));
+      info.textContent = `${fmt(d.total)} drops on ${d.subnets} subnets, blocks ${fmt(d.first_point)} to ${fmt(d.last_point)}. A drop: stored incentive fell more than 30% from one epoch to the next (from at least 1,000/65,535), same hotkey, not the owner's UID.`;
+      el.innerHTML = dropItems(d.drops, d) || '<li class="muted" style="padding:14px 0">No drops for that subnet in the window.</li>';
+    } catch (e) { info.textContent = e.message; }
+  };
+  f.oninput = () => { clearTimeout(f._h); f._h = setTimeout(load, 250); };
+  load();
+}
+
+async function whyPage() {
+  const m = location.pathname.match(/^\/why\/(\d+)\/(\d+)/);
+  const el = $("#out");
+  if (!m) { el.innerHTML = '<p class="err">Bad address.</p>'; return; }
+  const [n, u] = [+m[1], +m[2]];
+  const e = new URLSearchParams(location.search).get("e");
+  const q = e ? "?e=" + encodeURIComponent(e) : "";
+  try {
+    const r = await api(`/api/why/${n}/${u}${q}`);
+    if (r.status === "done") { renderVerdict(r.result, el, {bundled: r.result.timings && r.result.timings.server_wall_s == null}); return; }
+    const job = r.status === "running" ? r.job : await api(`/api/why/${n}/${u}${q}`, {method: "POST"});
+    poll(job, el, n, u);
+  } catch (err) {
+    el.innerHTML = `<p class="err">${esc(err.message)}</p><p class="hint"><a href="/">Ask about another UID</a></p>`;
+  }
+}
+
+function runView(job, el, n, u) {
+  const steps = job.steps || [];
+  el.innerHTML = `<div class="run" aria-live="polite"><p class="who"><b>SN${n} · UID ${u}</b></p>
+    <p class="verdict">Rerunning the epoch in subtensor's own code. A first answer reads the public archive; typical runs take under a minute.</p>
+    <p class="clock">${job.elapsed_s.toFixed(0)} s</p><div class="bar" role="progressbar" aria-label="Steps done"><i style="width:${Math.min(92, 8 + steps.length * 12)}%"></i></div>
+    <ol>${job.status === "queued" ? `<li><span class="t">0 s</span>Waiting for ${job.ahead || 1} question${job.ahead > 1 ? "s" : ""} ahead</li>` : ""}${steps.map(s => `<li><span class="t">${s.t.toFixed(1)} s</span>${esc(s.text)}</li>`).join("")}</ol></div>`;
+}
+
+async function poll(job, el, n, u) {
+  runView(job, el, n, u);
+  while (job.status === "queued" || job.status === "running") {
+    await new Promise(r => setTimeout(r, 1000));
+    try { job = await api("/api/job/" + job.id); } catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    runView(job, el, n, u);
+  }
+  if (job.status === "error") {
+    el.innerHTML = `<p class="who"><b>SN${n} · UID ${u}</b></p><p class="err">The replay stopped: ${esc(job.error)}</p><p class="hint">The public archive sometimes refuses or lacks a block; <a href="${location.pathname + location.search}">try again</a> in a minute.</p>`;
+    return;
+  }
+  const res = job.result;
+  if (res.epochs && res.epochs.E2) history.replaceState(null, "", `/why/${n}/${u}?e=${res.epochs.E2}`);
+  renderVerdict(res, el);
+}

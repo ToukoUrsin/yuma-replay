@@ -30,6 +30,7 @@ import numpy as np
 
 from . import native as N
 from .whydata import Archive, ss58, ss58_pub
+from .whytrace import uid_trace
 from .yuma import U16, EpochInputs, chain_u16, run_epoch
 
 SCHEMA = "yuma-why/1"
@@ -305,8 +306,11 @@ class NativeEngine:
         def go():
             ov = [self._budget_line(d, self.base(d, tag))]
             o = N.run(d, tag, ov, trace=True)
-            return view_from_trace(Path(o["trace_path"]).read_text(), d, uid)
-        return self.arch.run_memo(self._key(d, tag, [f"view-uid-{uid}"], True), go)
+            text = Path(o["trace_path"]).read_text()
+            v = view_from_trace(text, d, uid)
+            v["trace"] = uid_trace(text, d["flags"]["n"], uid)   # this UID's steps through run_epoch.rs (hosted drill-down)
+            return v
+        return self.arch.run_memo(self._key(d, tag, [f"view2-uid-{uid}"], True), go)
 
     # ---- overrides
     def _lu_key(self):
@@ -756,6 +760,7 @@ class Why:
         if eng.kind == "native":
             v2 = eng.view(eng.d2, tag2, uid)
             v1 = eng.view(eng.d1, tag1, uid) if E1 and eng.base1 is not None else None
+            self.res["trace"] = {"E2": v2.pop("trace", None), "E1": v1.pop("trace", None) if v1 else None}
             chain2 = eng.d2["chain_at_E"].get(f"Incentive[{eng.idx}]")
             c2 = (N.vec(chain2, 2) or [0] * (uid + 1))[uid] if chain2 else None
             rao2 = (eng.d2["chain_miner_events"].get(str(eng.idx)) or [None] * (uid + 1))[uid] if eng.d2["chain_miner_events"] else None

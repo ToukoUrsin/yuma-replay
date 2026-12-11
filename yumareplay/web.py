@@ -10,7 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import explain
+from . import explain, whyweb
+from .whyweb import router as why_router
 from .store import READS_PER_MIN, Store
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -217,9 +218,20 @@ def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Quer
     return out
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
+def front():
+    """Yuma Debugger front door: one input, verdict first."""
+    return FileResponse(STATIC / "why" / "front.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/replay", include_in_schema=False)
 def index():
+    """Yuma Replay (replay, pre-flight, history), behind the new front door."""
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+app.include_router(why_router)
+whyweb.warm()
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

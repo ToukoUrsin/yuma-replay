@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 
@@ -18,7 +19,8 @@ def main(argv=None):
     g = w.add_mutually_exclusive_group()
     g.add_argument("--md", action="store_true", help="GitHub-issue markdown")
     g.add_argument("--json", action="store_true", help="machine form (docs/why-schema.md)")
-    w.add_argument("--base-url", default="{base_url}", help="hosted page base URL for the link")
+    w.add_argument("--base-url", default=os.environ.get("YUMA_WEB_URL", "https://hk-2026-bittensor-global-next.fly.dev"),
+                   help="hosted page base URL for the link (env YUMA_WEB_URL)")
     w.add_argument("--offline", action="store_true", help="use the local cache only (no archive reads)")
     a = ap.parse_args(argv)
     from .whydata import Archive
