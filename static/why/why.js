@@ -260,13 +260,42 @@ function trace(res) {
   return h + "</tbody></table></div></details>";
 }
 
+// The verdict: a short plain headline (at most 30 words) and the detail under it.
 function headline(res) {
   const v = res.verdict || {}, c = v.class, uid = res.uid, p = res.pay || {}, ms = res.minimal_set || {};
-  if (isVal(res) || /^validator_(steady|no_dividends|dividends)/.test(c || "")) return v.text || "No verdict.";
   const at = res.attribution || [], s0 = (res.singles || [])[0], ww = res.who_weights || {};
   const a1 = p.E1 && p.E1.chain_u16, a2 = p.E2 && p.E2.chain_u16;
-  const fell = a1 != null && a2 != null ? (a2 === 0 ? "fell to zero" : `fell from ${fmt(a1)} to ${fmt(a2)}`) : "fell";
   const E2 = res.epochs && res.epochs.E2;
+  const text = v.text || "No verdict.";
+  const vin = s => (s && s.input) || [];
+  if (c === "ghost_commit_validator") {
+    const g = res.validator_ghost || {}, h = (g.ghosts || []).slice(-1)[0];
+    const more = h ? `Your newest weights were live for ${h.newest_row_live_blocks} blocks. Your older commit (block ${fmt(h.older_commit_block)}) carried a later drand round, was revealed at block ${fmt(h.overwritten_at)} and overwrote them${g.row_at_epoch_from_older ? `, so epoch ${fmt(E2)} used the older weights` : ""}.` : text;
+    return [`Your older weight commit was revealed after your newest one and overwrote it, so the epoch used your old weights.`, more];
+  }
+  if (isVal(res) || /^validator_(steady|no_dividends|dividends)/.test(c || "")) {
+    if (c === "validator_steady") return [`Validator UID ${uid}'s dividends did not drop: ${fmt(a2 ?? 0)}/65,535 at epoch ${fmt(E2)}.`, text];
+    if (c === "validator_no_dividends") {
+      const m = text.match(/^Validator UID \d+ earns no dividends at epoch [\d,]+: (.*)$/s);
+      return [`Validator UID ${uid} earns no dividends at epoch ${fmt(E2)}.`, m ? "Why: " + m[1] : text];
+    }
+    const fellV = a1 != null && a2 != null ? `fell from ${fmt(a1)} to ${fmt(a2)}` : "fell";
+    const own = s => (vin(s)[1] === uid ? "your own" : `validator UID ${vin(s)[1]}'s`);
+    const cause = {
+      validator_dividends_weights: s0 && `${own(s0)} weight change explains it`,
+      validator_dividends_stake: s0 && `${own(s0)} stake change explains it`,
+      validator_dividends_bonds: s0 && `${own(s0)} bond change explains it`,
+      hyperparameter: s0 && `a change of ${vin(s0)[1]} explains it`,
+      runtime: "a runtime upgrade explains it",
+      validator_dividends_set: `no single input explains it; ${(ms.steps || []).length || "several"} together do`,
+      validator_dividends_unexplained: "no input we tested explains it",
+      validator_dividends_unreplayed: "no native runner for this runtime, so causes were not replayed",
+    }[c];
+    const more = text.replace(/^Your dividends as validator UID \d+ fell at epoch [\d,]+ \([^)]*\)[.;]\s*/, "");
+    if (cause) return [`Your dividends as validator UID ${uid} ${fellV} at epoch ${fmt(E2)}: ${cause}.`, more ? more[0].toUpperCase() + more.slice(1) : ""];
+    return splitText(text);
+  }
+  const fell = a1 != null && a2 != null ? (a2 === 0 ? "fell to zero" : `fell from ${fmt(a1)} to ${fmt(a2)}`) : "fell";
   const act = (vu, s) => {
     const a = at.find(x => x.validator === vu) || {};
     if (a.kind === "reveal" && a.row_change_block) return `revealed new weights at block ${fmt(a.row_change_block)}`;
@@ -274,43 +303,62 @@ function headline(res) {
     if (s && s.active_E1 && s.active_E2 === false) return "stopped setting weights";
     return "changed its weights";
   };
+  const at2 = ` at epoch ${fmt(E2)}`;
   if (["validator_weights", "activity_cutoff", "ghost_commit"].includes(c) && s0) {
-    return `Validator UID ${s0.input[1]} (${pct(s0.stake_share_E2 ?? s0.stake_share_E1)} of stake) ${act(s0.input[1], s0)}, and your pay ${fell} at epoch ${fmt(E2)}. Undoing that one change brings back ${pct(s0.restored)} of it.`;
+    return [`Validator UID ${s0.input[1]} ${act(s0.input[1], s0)}, and your pay ${fell}.`,
+      `That validator holds ${pct(s0.stake_share_E2 ?? s0.stake_share_E1)} of stake. Undoing that one change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
   }
-  if (c === "validator_stake" && s0) return `Validator UID ${s0.input[1]}'s stake changed (${pct(s0.stake_share_E1)} → ${pct(s0.stake_share_E2)}), and your pay ${fell} at epoch ${fmt(E2)}. Undoing that change brings back ${pct(s0.restored)} of it.`;
+  if (c === "validator_stake" && s0) return [`Validator UID ${s0.input[1]}'s stake changed, and your pay ${fell}.`,
+    `Its share of stake went ${pct(s0.stake_share_E1)} → ${pct(s0.stake_share_E2)}. Undoing that change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
   if ((c === "validator_weights_set" || c === "mixed") && ms.steps) {
     const ids = ms.steps.map(s => s.input[0] === "row" || s.input[0] === "stake" ? "UID " + s.input[1] : s.input[1]);
     const list = ids.length > 1 ? ids.slice(0, -1).join(", ") + " and " + ids[ids.length - 1] : ids[0];
-    return `No single validator explains it: undoing any one change brings back at most ${pct(s0 ? s0.restored : 0)}. Validators ${list} changed their weights together, and your pay ${fell} at epoch ${fmt(E2)}; undoing those ${ids.length} changes brings back ${pct(ms.restored)}.`;
+    return [`${ids.length} validators changed their weights together, and your pay ${fell}.`,
+      `No single validator explains it: undoing any one change brings back at most ${pct(s0 ? s0.restored : 0)}. Validators ${list} changed their weights before epoch ${fmt(E2)}; undoing those ${ids.length} changes brings back ${pct(ms.restored)}.`];
   }
-  if (c === "hyperparameter" && s0) return `The subnet changed ${s0.name} (${s0.E1} → ${s0.E2}), and your pay ${fell} at epoch ${fmt(E2)}. Undoing that change brings back ${pct(s0.restored)} of it.`;
-  if (c === "runtime" && s0) return `A runtime upgrade changed the epoch code, and your pay ${fell} at epoch ${fmt(E2)}. Replaying with the previous runtime brings back ${pct(s0.restored)} of it.`;
+  if (c === "hyperparameter" && s0) return [`The subnet changed ${s0.name}, and your pay ${fell}.`,
+    `${s0.name} went ${s0.E1} → ${s0.E2}. Undoing that change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
+  if (c === "runtime" && s0) return [`A runtime upgrade changed the epoch code, and your pay ${fell}.`,
+    `Replaying epoch ${fmt(E2)} with the previous runtime brings back ${pct(s0.restored)} of it.`];
   if (c === "unexplained") {
     const best = Math.max(0, ms.restored || 0), one = Math.max(0, s0 ? s0.restored || 0 : 0);
-    return `Your pay ${fell} at epoch ${fmt(E2)}, and no input we tested explains it. Undoing any one changed input brings back at most ${pct(one)}; the best set of up to 8 brings back ${pct(best)}.`;
+    return [`Your pay ${fell}${at2}, and no input we tested explains it.`,
+      `Undoing any one changed input brings back at most ${pct(one)}; the best set of up to 8 brings back ${pct(best)}.`];
   }
   if (c === "nobody_weights_you") {
     const top = (ww.top_validators || []).slice(0, 4), share = top.reduce((a, t) => a + t.stake_share, 0);
     const hist = ww.history || {}, k = top.length && hist[String(top[0].uid)] ? hist[String(top[0].uid)].sampled_blocks.length : 0;
     const ns = [...new Set(top.map(t => t.n_weighted))];
-    return `No validator weights UID ${uid}. The top ${top.length} validators hold ${pct(share)} of stake and each weight ${ns.length === 1 ? fmt(ns[0]) : fmt(Math.min(...ns)) + "–" + fmt(Math.max(...ns))} other UIDs${k ? `; none had weight on you at any of ${k} sampled blocks` : ", none of them you"}.`;
+    return [`No validator weights UID ${uid}, so it earns nothing.`,
+      `The top ${top.length} validators hold ${pct(share)} of stake and each weight ${ns.length === 1 ? fmt(ns[0]) : fmt(Math.min(...ns)) + "–" + fmt(Math.max(...ns))} other UIDs${k ? `; none had weight on you at any of ${k} sampled blocks` : ", none of them you"}.`];
   }
-  if (c === "consensus_clipped") return `Only ${pct(ww.stake_weighting_uid)} of validator stake weights UID ${uid}, below the ${pct(ww.kappa)} that consensus needs, so the epoch clips every weight on it to zero.`;
+  if (c === "consensus_clipped") return [`Too little validator stake weights UID ${uid}, so consensus clips its weight to zero.`,
+    `Only ${pct(ww.stake_weighting_uid)} of validator stake weights UID ${uid}, below the ${pct(ww.kappa)} that consensus needs, so the epoch clips every weight on it to zero.`];
   if (c === "commit_reveal_mask") {
     const m = ww.cr_masked || [], share = m.reduce((a, x) => a + x.stake_share, 0);
     const reg = (res.registered_at != null) ? ` at block ${fmt(res.registered_at)}` : "";
-    return `${m.length === 1 ? "A validator" : m.length + " validators"} holding ${pct(share)} of stake weight UID ${uid}, but the epoch drops those weights: each still had a weight commit pending from before you registered${reg}. They count once those older commits are revealed.`;
+    return [`Validators weight UID ${uid}, but the epoch drops those weights until their older commits are revealed.`,
+      `${m.length === 1 ? "A validator" : m.length + " validators"} holding ${pct(share)} of stake weight UID ${uid}, but each still had a weight commit pending from before you registered${reg}. They count once those older commits are revealed.`];
   }
-  if (c === "ghost_commit_validator") {
-    const g = res.validator_ghost || {}, h = (g.ghosts || []).slice(-1)[0];
-    if (h) return `Your newest weights were live for ${h.newest_row_live_blocks} blocks. Your older commit (block ${fmt(h.older_commit_block)}) carried a later drand round, was revealed at block ${fmt(h.overwritten_at)} and overwrote them${g.row_at_epoch_from_older ? `, so epoch ${fmt(E2)} used the older weights` : ""}.`;
-  }
-  if (c === "weights_masked") return `Validators' weights on UID ${uid} do not count: the epoch masks them (set before you registered, or from validators without a permit).`;
-  return v.text || "No verdict.";
+  if (c === "weights_masked") return [`Validators' weights on UID ${uid} do not count: the epoch masks them.`,
+    "They were set before you registered, or come from validators without a permit."];
+  return splitText(text);
 }
+// fallback for a stored text with no structured headline: its first sentence, cut at a clause if still over 30 words
+function splitText(t) {
+  const m = t.match(/^(.+?[.!?])\s+(?=[A-Z(])(.*)$/s);
+  let [h, r] = m ? [m[1], m[2]] : [t, ""];
+  if (words(h) > 30) {
+    const c = h.slice(0, 200).search(/[:;]\s/);
+    if (c > 0 && words(h.slice(0, c)) <= 30) { r = h.slice(c + 1).trim() + (r ? " " + r : ""); h = h.slice(0, c) + "."; r = r[0].toUpperCase() + r.slice(1); }
+  }
+  return [h, r];
+}
+const words = s => (s.trim().match(/\S+/g) || []).length;
 
 function renderVerdict(res, el, extra = {}) {
   const v = res.verdict || {cls: "unexplained", text: "No verdict."};
+  const [head, more] = headline(res);
   const pay = res.pay || {};
   const hk = res.hotkey;
   const t = res.timings || {};
@@ -319,7 +367,7 @@ function renderVerdict(res, el, extra = {}) {
   el.innerHTML = `
     <p class="who"><b>SN${res.netuid} · UID ${esc(res.uid ?? res.query.who)}</b>${hk ? `<span class="mono">${esc(hk)}</span>` : ""}${res.epochs && res.epochs.E2 ? `<span>epoch ${blk(res.epochs.E2)}</span>` : ""}</p>
     ${sideHtml(v.class, res)}
-    <p class="verdict">${esc(headline(res))}</p>
+    <p class="verdict">${esc(head)}</p>${more ? `<p class="detail verdict-more">${esc(more)}</p>` : ""}
     ${pay.E1 && pay.E2 ? (isVal(res)
       ? `<p class="paychg">Dividends ${fmt(pay.E1.chain_u16)} → ${fmt(pay.E2.chain_u16)} (u16 of 65,535, on chain)${pay.E1.replay_rao != null && pay.E2.replay_rao != null ? ` · ${fmt(pay.E1.replay_rao)} → ${fmt(pay.E2.replay_rao)} rao validator emission per epoch (replay)` : ""}</p>`
       : `<p class="paychg">Incentive ${fmt(pay.E1.chain_u16)} → ${fmt(pay.E2.chain_u16)} (u16 of 65,535, on chain)${pay.E1.chain_rao != null && pay.E2.chain_rao != null ? ` · ${fmt(pay.E1.chain_rao)} → ${fmt(pay.E2.chain_rao)} rao per epoch` : ""}</p>`) : ""}
