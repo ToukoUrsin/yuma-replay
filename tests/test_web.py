@@ -88,3 +88,88 @@ def test_clipping_wall_matches_numbers():
     assert len(rows) == k["validators"]
     assert sum(r["clipped"] > 0.5 for r in rows) == k["clipped_over_50pct"]
     assert sum(r["clipped"] > 0.1 for r in rows) == k["clipped_over_10pct"]
+
+def test_openapi_and_docs_redirect_and_title():
+    r = c.get("/openapi.json", follow_redirects=False)
+    assert r.status_code in (307, 308) and r.headers["location"] == "/api/openapi.json"
+    r = c.get("/docs", follow_redirects=False)
+    assert r.status_code in (307, 308) and r.headers["location"] == "/api/docs"
+    spec = c.get("/api/openapi.json").json()
+    assert spec["info"]["title"] == "Yuma Debugger"
+    for p in ("/api/why/", "/api/drops", "/api/lookup", "Yuma Replay", "/api/explain", "/api/history", "/api/preflight"):
+        assert p in spec["info"]["description"]
+    assert "<title>Yuma Debugger" in c.get("/api/docs").text
+
+
+def test_clock_uses_chain_head(monkeypatch):
+    monkeypatch.setattr(store, "head_block", lambda: (9700000, __import__("time").time() - 5))
+    d = c.get("/api/clock").json()
+    assert d["chain_head"] == 9700000 and 4 <= d["chain_head_age_s"] < 60 and d["block_s"] == 12 and d["now"] > 1.7e9
+    monkeypatch.setattr(store, "head_block", lambda: (None, None))
+    d = c.get("/api/clock").json()
+    assert d["chain_head"] is None and "index_head" in d          # the pages fall back to the index head
+
+
+def test_preflight_no_permit_answers_before_any_chain_read(monkeypatch):
+    x = store.get(18)
+    no = next(u for u in range(x.n) if not x.validator_permit[u])
+    yes = next(u for u in range(x.n) if x.validator_permit[u])
+
+    def boom(*a, **k):
+        raise AssertionError("pre-flight read the chain head for an input it could refuse at once")
+    monkeypatch.setattr(store, "current", boom)
+    monkeypatch.setattr(store, "permits", lambda n: (list(store.get(n).validator_permit), "the test"))
+    t = __import__("time").time()
+    r = c.get("/api/preflight", params={"netuid": 18, "validator": str(no)})
+    assert r.status_code == 422 and "no validator permit" in r.json()["detail"] and __import__("time").time() - t < 1
+    hk = x.meta["hotkeys"][no]
+    assert c.get("/api/preflight", params={"netuid": 18, "validator": hk}).status_code == 422
+    assert c.get("/api/preflight", params={"netuid": 18, "validator": "nope"}).status_code == 400
+    assert c.get("/api/preflight", params={"netuid": 18, "validator": ""}).status_code == 400
+    import pytest
+    with pytest.raises(AssertionError):    # a permitted UID goes on to the head read
+        c.get("/api/preflight", params={"netuid": 18, "validator": str(yes)})
+
+
+def test_newest_read_becomes_the_default_view(monkeypatch):
+    """A live read of a newer epoch (the refresher, or "Replay the latest epoch") moves the default view, so explain's
+    default block is never older than the newest epoch history holds."""
+    import copy
+    from yumareplay import chain
+    from yumareplay.store import Store
+    s = Store()
+    x = s.get(18)
+    newer = copy.deepcopy(x)
+    newer.block = x.block + 361
+    newer.meta["recorded_at"] = "2026-12-11T09:00:00Z"
+    monkeypatch.setattr(chain, "connect", lambda *a, **k: object())
+    monkeypatch.setattr(chain, "fetch_epoch_inputs", lambda st, n, **k: newer)
+    monkeypatch.setattr(chain, "fetch_bonds", lambda st, n, E: None)
+    y, status = s.refresh(18)
+    assert status == "live" and s.get(18).block == newer.block == s.history(18)[-1].block
+    assert s.source(18)["kind"] == "live"
+    assert x.block in [h.block for h in s.history(18)]           # the recorded epoch stays in history
+
+
+def test_stale_default_view_waits_for_the_fresh_read(monkeypatch):
+    import copy, threading, time as _t
+    from yumareplay import web
+    x0 = store.get(18)
+    newer = copy.deepcopy(x0)
+    newer.block = x0.block + 361
+
+    def fake_freshen(n):
+        _t.sleep(0.2)
+        store.cache[n] = newer
+        store.view_read_at[n] = _t.time()
+        return "live"
+    monkeypatch.setattr(web, "FRESHEN", True)
+    monkeypatch.setattr(store, "stale", lambda n: n not in store.view_read_at)
+    monkeypatch.setattr(store, "freshen", fake_freshen)
+    try:
+        d = c.get("/api/explain", params={"netuid": 18, "uid": "106"}).json()
+        h = c.get("/api/history", params={"netuid": 18, "uid": "106"}).json()
+        assert d["block"] == newer.block == h["epochs"][-1]["block"] == d["history"]["epochs"][-1]["block"]
+    finally:
+        store.cache[18] = x0
+        store.view_read_at.pop(18, None)

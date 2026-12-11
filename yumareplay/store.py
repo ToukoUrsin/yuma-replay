@@ -17,6 +17,9 @@ CURRENT_TTL = 60   # seconds a pre-flight read of the chain head is reused
 CURRENT_STALE = 900   # pre-flight falls back to a head read this recent (seconds) rather than fail
 CURRENT_MAX = 8    # subnets whose head state is kept for pre-flight
 STALE_S = 3 * 3600 # a default view older than this is re-read when a visitor opens the subnet
+IDLE_RECONNECT_S = 45   # a chain socket idle this long (or across a machine suspend) is usually dead: reconnect first
+FRESHEN_TIMEOUT_S = 120 # the background refresher gives up on one subnet's read after this and reconnects
+HEAD_TTL = 30      # seconds the chain head block number is reused (for "≈ N min ago" on the pages)
 
 
 class Store:
@@ -41,6 +44,12 @@ class Store:
         self._rl = threading.Lock()
         self._current: dict[int, tuple[float, object, object, dict]] = {}   # netuid -> (read time, x, bonds, info)
         self.view_read_at: dict[int, float] = {}   # netuid -> when the default view was last replaced by a live read
+        self._fresh_ev: dict[int, threading.Event] = {}   # netuid -> set when its running background freshen ends
+        self._st_used = 0.0       # last time self._st answered (a long-idle socket is replaced before use)
+        self._st_head_used = 0.0
+        self._head: tuple[float, int] | None = None
+        self._permits: dict[int, tuple[float, list[bool]]] = {}
+        self.warm_state: dict = {}   # what the background refresher is doing (shown by /api/health)
         self._load()
 
     def _load(self):
@@ -100,9 +109,7 @@ class Store:
         from . import chain
         with self._read_lock:   # one chain read at a time
             try:
-                if self._st is None:
-                    self._st = chain.connect()
-                y = chain.fetch_epoch_inputs(self._st, netuid, before_block=block)
+                y = chain.fetch_epoch_inputs(self._conn(), netuid, before_block=block)
             except Exception as e:
                 self._st = None
                 return None, f"chain error: {type(e).__name__}"
@@ -115,6 +122,21 @@ class Store:
             self.pinned.pop(old)
             self._bonds.pop(old, None)
         return y, "ok"
+
+    def _conn(self):
+        """The shared chain connection for epoch reads, replaced when it sat idle long enough to be dead."""
+        from . import chain
+        if self._st is None or time.time() - self._st_used > IDLE_RECONNECT_S:
+            self._st = chain.connect()
+        self._st_used = time.time()
+        return self._st
+
+    def _conn_head(self):
+        from . import chain
+        if self._st_head is None or time.time() - self._st_head_used > IDLE_RECONNECT_S:
+            self._st_head = chain.connect()
+        self._st_head_used = time.time()
+        return self._st_head
 
     def _take_read(self, bucket: str = "pinned") -> bool:
         """Rate limit for chain reads: READS_PER_MIN a minute across all visitors, per bucket (block-pinned links and
@@ -133,9 +155,7 @@ class Store:
         from . import chain
         with self._read_lock:
             try:
-                if self._st is None:
-                    self._st = chain.connect()
-                return chain.fetch_bonds(self._st, netuid, block)
+                return chain.fetch_bonds(self._conn(), netuid, block)
             except Exception:
                 return None
 
@@ -188,31 +208,28 @@ class Store:
         stored at that epoch). Rate-limited with the pinned-link reads; keeps one epoch per subnet in memory."""
         if netuid not in self.cache or not self._take_read():
             return "busy"
-        x, status = self.refresh(netuid)
-        if x is None:
-            return status
-        old = self.cache.get(netuid)
-        if old is None or x.block >= old.block:
-            self.cache[netuid] = x
-            self.view_read_at[netuid] = time.time()
-            if old is not None and old.block != x.block and old is not self._snapshot.get(netuid):
-                self._bonds.pop((netuid, old.block), None)
+        x, status = self.refresh(netuid)   # a newer epoch becomes the default view there
+        if x is not None and x.block >= self.cache[netuid].block:
+            self.view_read_at[netuid] = time.time()   # checked now: still the newest epoch on chain
         return status
 
-    def freshen_later(self, netuid: int) -> None:
-        """freshen() in a background thread, once at a time per subnet: the request that noticed is served the held
-        epoch at once instead of waiting on a chain read."""
+    def freshen_later(self, netuid: int) -> threading.Event | None:
+        """freshen() in a background thread, once at a time per subnet. Returns an event set when that read ends (None
+        when the background refresher is reading this subnet already), so a request may wait a few seconds for it."""
         with self._rl:
             if netuid in self._freshening:
-                return
+                return self._fresh_ev.get(netuid)
             self._freshening.add(netuid)
+            ev = self._fresh_ev[netuid] = threading.Event()
 
         def run():
             try:
                 self.freshen(netuid)
             finally:
                 self._freshening.discard(netuid)
+                ev.set()
         threading.Thread(target=run, daemon=True).start()
+        return ev
 
     def warm(self, every_s: float = 6.0, rss_cap_mb: float = 360.0) -> None:
         """Background loop for the deployed site: move each subnet's default view to its newest epoch on chain, the
@@ -231,23 +248,49 @@ class Store:
         def age(n: int) -> float:
             return max(self.view_read_at.get(n, 0.0), tried.get(n, 0.0))
 
+        def trim():
+            import gc
+            gc.collect()
+            try:   # hand freed heap back to the OS, so one burst of debugger work does not pause the refresher for good
+                import ctypes
+                ctypes.CDLL("libc.so.6").malloc_trim(0)
+            except Exception:
+                pass
+
+        st = self.warm_state
+        st.update(running=True, every_s=every_s, rss_cap_mb=rss_cap_mb, done=0, failed=0, paused_for_memory=0)
+
         def run():
             time.sleep(20)
             while True:
                 try:
-                    if rss_mb() < rss_cap_mb:
+                    if rss_mb() >= rss_cap_mb:
+                        trim()
+                    st["rss_mb"] = round(rss_mb())
+                    if st["rss_mb"] < rss_cap_mb:
                         todo = [n for n in self.netuids() if self.stale(n) and n not in self._freshening]
+                        st["stale"] = len(todo)
                         if todo:
-                            n = min(todo, key=age)
+                            n = min(todo, key=age)   # the stalest first (never-read subnets before re-reads)
                             tried[n] = time.time()
-                            with self._rl:
-                                self._freshening.add(n)
-                            try:
-                                self.freshen(n)
-                            finally:
-                                self._freshening.discard(n)
+                            st.update(reading=n, since=time.time())
+                            ev = self.freshen_later(n)
+                            if ev is not None and not ev.wait(FRESHEN_TIMEOUT_S):
+                                # a read hung (a dead socket after a suspend): close the connection, which ends the hung
+                                # read, and the next read reconnects
+                                old, self._st = self._st, None
+                                try:
+                                    old.close()
+                                except Exception:
+                                    pass
+                                st["failed"] += 1
+                            else:
+                                st["done"] += 1
+                            st.pop("reading", None)
+                    else:
+                        st["paused_for_memory"] += 1
                 except Exception:
-                    pass
+                    st["failed"] = st.get("failed", 0) + 1
                 time.sleep(every_s)
         threading.Thread(target=run, daemon=True).start()
 
@@ -266,9 +309,7 @@ class Store:
             if again and time.time() - again[0] < CURRENT_TTL:
                 return again[1], again[2], again[3], "recent"
             try:
-                if self._st_head is None:
-                    self._st_head = chain.connect()
-                x, bd, info = chain.fetch_current_inputs(self._st_head, netuid)
+                x, bd, info = chain.fetch_current_inputs(self._conn_head(), netuid)
             except Exception as e:
                 self._st_head = None
                 if fallback:
@@ -281,6 +322,51 @@ class Store:
         while len(self._current) > CURRENT_MAX:
             self._current.pop(min(self._current, key=lambda k: self._current[k][0]))
         return x, b, info, "live"
+
+    def head_block(self, wait_s: float = 3.0) -> tuple[int | None, float | None]:
+        """(chain head block number, when it was read), reused for HEAD_TTL seconds; (None, None) when the chain does not
+        answer within wait_s (a pre-flight read holding the connection is not waited on longer)."""
+        hit = self._head
+        if hit and time.time() - hit[0] < HEAD_TTL:
+            return hit[1], hit[0]
+        if not self._head_lock.acquire(timeout=wait_s):
+            return (hit[1], hit[0]) if hit else (None, None)
+        try:
+            from . import chain
+            h = chain.head_block(self._conn_head())
+            self._head = (time.time(), int(h))
+            return self._head[1], self._head[0]
+        except Exception:
+            self._st_head = None
+            return (hit[1], hit[0]) if hit else (None, None)
+        finally:
+            self._head_lock.release()
+
+    def permits(self, netuid: int, wait_s: float = 2.0) -> tuple[list[bool] | None, str]:
+        """Validator permits of a subnet without reading the whole subnet: (permits, where from). From a pre-flight head
+        read under CURRENT_STALE seconds old, else one storage read at the head (reused CURRENT_TTL seconds), else the
+        newest epoch held. (None, "") when nothing is held."""
+        hit = self._current.get(netuid)
+        if hit and time.time() - hit[0] < CURRENT_STALE:
+            return list(hit[1].validator_permit), f"the chain head read {int(time.time() - hit[0])} s ago (block {hit[3]['head']:,})"
+        p = self._permits.get(netuid)
+        if p and time.time() - p[0] < CURRENT_TTL:
+            return p[1], "the chain head"
+        if self._head_lock.acquire(timeout=wait_s):
+            try:
+                from . import chain
+                v = chain.fetch_permits(self._conn_head(), netuid)
+                if v:
+                    self._permits[netuid] = (time.time(), v)
+                    return v, "the chain head"
+            except Exception:
+                self._st_head = None
+            finally:
+                self._head_lock.release()
+        x = self.get(netuid)
+        if x is None:
+            return None, ""
+        return list(x.validator_permit), f"the epoch at block {x.block:,} we hold"
 
     def current_age(self, netuid: int) -> float | None:
         hit = self._current.get(netuid)
@@ -298,10 +384,8 @@ class Store:
             if time.time() - last < self.min_refresh_s and netuid in self.latest:
                 return self.latest[netuid], "recent"
             from . import chain  # imported lazily: keeps cold start fast
-            if self._st is None:
-                self._st = chain.connect()
             try:
-                x = chain.fetch_epoch_inputs(self._st, netuid)
+                x = chain.fetch_epoch_inputs(self._conn(), netuid)
             except Exception as e:
                 self._st = None
                 return None, f"chain error: {type(e).__name__}"
@@ -317,4 +401,12 @@ class Store:
                 b = None
             self._remember(x, b)
             self.latest[netuid] = x
+            old = self.cache.get(netuid)
+            if old is None or x.block >= old.block:
+                # the newest epoch read is the default view from now on, so the default view is never older than the
+                # newest epoch history and /api/explain hold (block-pinned links stay pinned)
+                self.cache[netuid] = x
+                self.view_read_at[netuid] = self.fetched_at[netuid]
+                if old is not None and old.block != x.block and old is not self._snapshot.get(netuid) and old.block not in self.live.get(netuid, {}):
+                    self._bonds.pop((netuid, old.block), None)
             return x, "same" if same else "live"

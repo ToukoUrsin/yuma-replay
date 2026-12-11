@@ -113,6 +113,16 @@ def connect(network: str | None = None):
     return bt.Subtensor(network or os.environ.get("YR_NETWORK") or DEFAULT_NETWORK)
 
 
+def head_block(st) -> int:
+    """The chain's current head block number (one RPC)."""
+    return int(st.block)
+
+
+def fetch_permits(st, netuid: int) -> list[bool]:
+    """Validator permits of every UID of a subnet at the head: one storage read, not the whole metagraph."""
+    return [bool(_plain(a)) for a in (st.query(S.SubtensorModule.ValidatorPermit, [netuid]) or [])]
+
+
 def activity_cutoff(hp: dict) -> int:
     factor = hp.get("activity_cutoff_factor")
     tempo = hp.get("tempo") or 360

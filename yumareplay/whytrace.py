@@ -18,7 +18,9 @@ def _num(x):
     return None
 
 
-def uid_trace(text: str, n: int, uid: int) -> list[dict]:
+def uid_trace(text: str, n: int, uid: int, row: bool = False) -> list[dict]:
+    """row=False: a matrix step shows the UID's column (who puts weight/bond on it, the miner side); row=True: the UID's
+    own row (where a validator's weights and bonds go, the validator side)."""
     out, seen = [], set()
     for f, ln, msg in N.trace_records(text):
         if "run_epoch.rs" not in f:
@@ -35,7 +37,11 @@ def uid_trace(text: str, n: int, uid: int) -> list[dict]:
             out.append(step)
             continue
         val = N._pyval(raw.strip())
-        if isinstance(val, list) and len(val) == n and all(isinstance(r, list) for r in val):
+        if row and isinstance(val, list) and len(val) == n and all(isinstance(r, list) for r in val):
+            ent = [[e[0], e[1]] for e in (val[uid] if uid < len(val) else []) if isinstance(e, list) and len(e) == 2 and _num(e[1])]
+            ent.sort(key=lambda c: -abs(c[1]))
+            step.update(kind="row", n_rows=len(ent), sum=round(sum(c[1] for c in ent), 9), top=ent[:MAX_COL])
+        elif isinstance(val, list) and len(val) == n and all(isinstance(r, list) for r in val):
             col = []
             for v, row in enumerate(val):
                 for e in row:

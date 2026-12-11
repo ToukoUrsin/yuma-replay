@@ -215,13 +215,28 @@ def find_result(n: int, u: int, e: int | None) -> dict | None:
         ds = INDEX.drops_for(n, u)
         if not ds:  # no indexed drop: the newest verdict on file for this UID, if any (e.g. a UID nobody weights)
             have = sorted((int(p.stem.rsplit("_", 1)[1]), p) for d in _results_dirs() for p in d.glob(f"{n}_{u}_*.json"))
-            return json.loads(have[-1][1].read_text()) if have else None
+            for _, p in reversed(have):
+                r = json.loads(p.read_text())
+                if not _stale_miner_answer(r):
+                    return r
+            return None
         e = max(d["E2"] for d in ds)
     for d in _results_dirs():
         p = d / f"{_key(n, u, e)}.json"
         if p.exists():
-            return json.loads(p.read_text())
+            r = json.loads(p.read_text())
+            if not _stale_miner_answer(r):
+                return r
     return None
+
+
+def _stale_miner_answer(r: dict) -> bool:
+    """A verdict from before validator UIDs were asked about their dividends: the miner question on a UID that is itself
+    a staked validator (it listed itself among the validators that do not weight it)."""
+    if r.get("role"):
+        return False
+    tv = (r.get("who_weights") or {}).get("top_validators") or []
+    return any(t.get("uid") == r.get("uid") and (t.get("stake_share") or 0) > 0 for t in tv)
 
 
 def save_result(res: dict, n: int, u: int, e_req: int | None):
@@ -255,9 +270,16 @@ def _run_job(job, arch):
             push("Checking the UID: registered, same hotkey, immunity")
             return super().identity()
 
-        def bisect(self, uid, frm, to):
-            push(f"Finding the epoch where pay changed, blocks {frm:,} to {to:,}")
-            return super().bisect(uid, frm, to)
+        def bisect(self, uid, frm, to, *a, **kw):
+            what = "dividends" if kw.get("series") is not None else "pay"
+            push(f"Finding the epoch where {what} changed, blocks {frm:,} to {to:,}")
+            return super().bisect(uid, frm, to, *a, **kw)
+
+        def detect_role(self, uid, frm, to):
+            r = super().detect_role(uid, frm, to)
+            if r == "validator":
+                push("This UID is a validator: asking about its dividends, not miner incentive")
+            return r
 
         def engine_for(self, E):
             r = super().engine_for(E)
@@ -265,7 +287,8 @@ def _run_job(job, arch):
             return r
 
         def drop(self, eng, uid, E1, E2, v1, v2):
-            push("Undoing each changed input alone, then the smallest set that brings the pay back")
+            push("Undoing each changed input alone, then the smallest set that brings the "
+                 + ("dividends" if self.res.get("role") == "validator" else "pay") + " back")
             return super().drop(eng, uid, E1, E2, v1, v2)
 
     orig = W.attribute_row
@@ -391,6 +414,9 @@ def short_line(r: dict) -> str:
         return f"Validators {names} changed their weights together; undoing {'both' if len(ids) == 2 else f'all {len(ids)}'} brings back {_pct(ms.get('restored'))}."
     if c == "nobody_weights_you":
         return "No validator puts weight on this UID."
+    if c and c.startswith("validator_dividends") or c in ("validator_steady", "validator_no_dividends"):
+        t = v.get("text") or ""
+        return t if len(t) <= 150 else t[:147].rsplit(" ", 1)[0] + "…"
     if c == "unexplained":
         return f"No tested input explains it: the best set of changes brings back {_pct(ms.get('restored'))}."
     t = re.sub(r"\s*\(commit[^)]*\)", "", v.get("text") or "")

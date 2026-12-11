@@ -1,13 +1,13 @@
 """HTTP API + static UI. Run: uvicorn yumareplay.web:app"""
 from __future__ import annotations
 
-import json, os, re
+import json, os, re, time
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import explain, whyweb
@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
 store = Store()
 FRESHEN = os.environ.get("YR_FRESHEN") == "1"   # the deployed site: a stale default view is re-read from the chain
+FRESH_WAIT_S = 8.0   # a visitor opening a stale subnet waits this long for its newest epoch before getting the held one
 
 
 def _version() -> str:
@@ -27,8 +28,22 @@ def _version() -> str:
         return "dev"
 
 
-app = FastAPI(title="Yuma Replay", description="Replays a Bittensor subnet's Yuma epoch (incentive, bonds, dividends) and explains what one UID earned. Read-only.",
-              docs_url="/api/docs", openapi_url="/api/openapi.json", version=_version())
+DESCRIPTION = """Why did a Bittensor miner's or validator's pay drop? Read-only: it reads the public chain (and its archive) and never signs anything.
+
+**Yuma Debugger** (the front page):
+
+* `GET /api/lookup?q=` finds the subnets and UIDs a hotkey (or "SN34 86") holds, with their recent pay drops.
+* `GET /api/why/{netuid}/{uid}` returns the verdict for one UID's pay drop: the epoch where its stored pay fell, that epoch
+  rerun in subtensor's own Rust epoch code, and the input that caused it (proven by undoing it). `POST` starts the run when
+  no verdict is held yet; poll `GET /api/job/{id}`. `/api/why/{netuid}/{uid}/issue.md` is the same verdict as Markdown.
+* `GET /api/drops` lists the real pay drops on finney from the last 14 days, newest first; `GET /api/clock` is the one clock
+  every page uses for "≈ N min ago".
+
+**Yuma Replay** (/replay): replays a subnet's Yuma epoch (incentive, bonds, dividends) bit for bit and explains what one UID
+earned: `/api/subnets`, `/api/explain`, `/api/history`, `/api/summary`, `/api/whatif`, and `/api/preflight` (what a
+validator's new weights will do at the next epoch, before it sends them)."""
+
+app = FastAPI(title="Yuma Debugger", description=DESCRIPTION, docs_url="/api/docs", openapi_url="/api/openapi.json", version=_version())
 # read-only JSON: any site, notebook or bot may call it from a browser
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
 
@@ -66,7 +81,11 @@ def _x(netuid: int, live: bool = False, block: int | None = None):
             note = f"The chain did not answer ({status}); showing the recorded epoch."
     if src is None:
         if FRESHEN and store.stale(netuid):
-            store.freshen_later(netuid)   # the default view moves to its newest epoch on chain, read in the background
+            # the default view moves to its newest epoch on chain, read in the background; wait a few seconds for it so
+            # this answer (and the history that follows) is that epoch, not one hours older
+            ev = store.freshen_later(netuid)
+            if ev is not None:
+                ev.wait(FRESH_WAIT_S)
         x = store.get(netuid)
         src = store.source(netuid)
     src["block"] = x.block
@@ -104,7 +123,31 @@ def _yuma(x):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "subnets": len(store.netuids())}
+    live = sum(1 for n in store.netuids() if n in store.view_read_at)
+    return {"ok": True, "subnets": len(store.netuids()), "subnets_read_live": live, "freshen": FRESHEN,
+            "refresher": {k: v for k, v in store.warm_state.items() if k != "since"}}
+
+
+@app.get("/api/clock")
+def clock():
+    """The one clock behind every "≈ N min ago" on the pages: the chain head block now (12 s a block) and this server's
+    time, plus the pay index's head. Ages are (head - block) x 12 s."""
+    from .whyweb import INDEX
+    head, read = store.head_block()
+    m = INDEX.meta
+    now = time.time()
+    return {"now": round(now, 1), "chain_head": head, "chain_head_age_s": None if read is None else round(now - read, 1),
+            "block_s": 12, "index_head": m.get("head"), "index_last_point": m.get("last_point"), "index_generated_at": m.get("generated_at")}
+
+
+@app.get("/openapi.json", include_in_schema=False)
+def openapi_moved():
+    return RedirectResponse("/api/openapi.json", status_code=308)
+
+
+@app.get("/docs", include_in_schema=False)
+def docs_moved():
+    return RedirectResponse("/api/docs", status_code=308)
 
 
 @app.get("/api/numbers")
@@ -182,6 +225,37 @@ def api_whatif(netuid: int = Query(..., ge=0, le=4096), uid: str = Query(""), va
         raise HTTPException(400, str(e))
 
 
+def _preflight_quick(netuid: int, validator: str):
+    """Input checks that need no head read: the UID or hotkey, Null consensus, and the validator permit (one storage
+    read at the head, or the newest state held). Raises the same errors the full pre-flight would, in well under a second."""
+    held = store.get(netuid)
+    if held is None:
+        return   # not in our snapshot (a new subnet): the head read decides
+    _yuma(held)
+    who = (validator or "").strip()
+    if not who:
+        raise HTTPException(400, "Enter the validator's UID (a whole number) or hotkey.")
+    if not re.fullmatch(r"-?\d+", who):
+        if not re.fullmatch(r"5[1-9A-HJ-NP-Za-km-z]{40,60}", who):
+            raise HTTPException(400, "That is neither a UID (a whole number) nor an SS58 hotkey.")
+        hks = held.meta.get("hotkeys") or []
+        if who not in hks:
+            return   # it may have registered since our epoch: the head read decides
+        u = hks.index(who)
+    else:
+        u = int(who)
+        if u < 0:
+            raise HTTPException(400, "A UID is a whole number from 0 up.")
+    permits, where = store.permits(netuid)
+    if permits is None or u >= len(permits):
+        return   # a UID past the end of what we hold: the head read decides (and says it is not registered)
+    if not permits[u]:
+        k = sum(permits)
+        raise HTTPException(422, f"UID {u} has no validator permit on subnet {netuid} (per {where}), so the chain does not count its "
+                                 f"weights and there is nothing to pre-flight. Only the {k} UIDs with a permit (the top stake holders) "
+                                 "set weights that count; pick one of them, e.g. from the clipping list.")
+
+
 @app.get("/api/preflight")
 def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Query(""), weights: str = Query("current"),
                   min_vtrust: float | None = Query(None, ge=0, le=1), max_drop: float | None = Query(None, ge=0, le=1),
@@ -192,6 +266,7 @@ def api_preflight(netuid: int = Query(..., ge=0, le=4096), validator: str = Quer
     from . import preflight as pf
     if netuid == 0:
         raise HTTPException(422, "Subnet 0 is the root network: it has no Yuma epoch and no miners, so there is nothing to pre-flight. Pick a subnet from 1 up.")
+    _preflight_quick(netuid, validator)   # answers at once for inputs that cannot be pre-flighted, before the head read
     x, b, info, status = store.current(netuid)
     if x is None:
         if status == "busy":

@@ -488,7 +488,7 @@
   "vtrust_stored": 0.949996,
   "vtrust_diff": -6e-06
  },
- "debugger_generated_at": "2026-12-11T09:17:45Z",
+ "debugger_generated_at": "2026-12-11T09:45:45Z",
  "native": {
   "source": "data/proof/native-validation.json",
   "current_spec": 502,
@@ -1047,17 +1047,20 @@
  },
  "whys": {
   "source": "data/whys/*.json",
-  "n": 526,
-  "subnets": 73,
-  "exact_e2": 524,
-  "native": 519,
+  "n": 529,
+  "subnets": 74,
+  "exact_e2": 527,
+  "native": 522,
   "classes": {
    "validator_weights_set": 246,
    "validator_weights": 228,
    "unexplained": 47,
    "ghost_commit_validator": 2,
    "commit_reveal_mask": 1,
+   "validator_dividends_weights": 1,
+   "validator_dividends_set": 1,
    "nobody_weights_you": 1,
+   "validator_steady": 1,
    "consensus_clipped": 1
   }
  },
@@ -1144,6 +1147,63 @@
   "masked_validators": 3,
   "masked_stake_pct": 67.5,
   "match": "256/256 UIDs, 9/9 vectors, payouts 256/256"
+ },
+ "validators": {
+  "source": "data/whys/*.json (role: validator)",
+  "n": 3,
+  "cases": [
+   {
+    "source": "data/whys/2_124_9695265.json",
+    "netuid": 2,
+    "uid": 124,
+    "epoch": 9695265,
+    "class": "validator_dividends_weights",
+    "dividends_u16": [
+     12003,
+     6896
+    ],
+    "top_input": [
+     "row",
+     124
+    ],
+    "top_restored_pct": 145.9,
+    "match_e2": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+    "match_e1": "256/256 UIDs, 9/9 vectors, payouts 256/256"
+   },
+   {
+    "source": "data/whys/43_217_9696304.json",
+    "netuid": 43,
+    "uid": 217,
+    "epoch": 9696304,
+    "class": "validator_dividends_set",
+    "dividends_u16": [
+     1624,
+     944
+    ],
+    "top_input": [
+     "row",
+     20
+    ],
+    "top_restored_pct": 87.8,
+    "match_e2": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+    "match_e1": "256/256 UIDs, 9/9 vectors, payouts 256/256"
+   },
+   {
+    "source": "data/whys/64_252_9696283.json",
+    "netuid": 64,
+    "uid": 252,
+    "epoch": 9696283,
+    "class": "validator_steady",
+    "dividends_u16": [
+     null,
+     18581
+    ],
+    "top_input": null,
+    "top_restored_pct": null,
+    "match_e2": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+    "match_e1": null
+   }
+  ]
  },
  "links": {
   "source": [

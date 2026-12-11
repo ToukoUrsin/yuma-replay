@@ -161,3 +161,19 @@ def test_job_runs_engine(env):
     first_step = next(i for i, s in enumerate(j["steps"]) if s["text"].startswith("First read ready"))
     assert first_step < next(i for i, s in enumerate(j["steps"]) if "Replaying epoch" in s["text"])
     assert c.get("/api/why/34/86", params={"e": 9686953}).json()["status"] == "done"   # saved for the next visitor
+
+
+def test_front_and_drops_share_one_clock_and_empty_ask_answers(env):
+    """Both pages load the same why.js, which turns every epoch into "≈ N ago" from /api/clock (the chain head block),
+    and the front page answers an empty submit with a visible message."""
+    import re as _re
+    c = env["client"]
+    js = (Path(__file__).resolve().parents[1] / "static" / "why" / "why.js").read_text()
+    front, drops = c.get("/").text, c.get("/drops").text
+    v = {_re.search(r'why\.js\?v=(\d+)', p).group(1) for p in (front, drops)}
+    assert len(v) == 1
+    assert 'id="err"' in front and 'role="alert"' in front and 'id="index-line"' in front
+    assert "Paste a hotkey, or type a subnet and UID" in js and "api(\"/api/clock\")" in js
+    assert "Date.now() / 1000 - at" not in js            # no second clock (the visitor's) left in the age maths
+    k = c.get("/api/clock").json()
+    assert k["index_head"] == c.get("/api/drops").json()["head"]

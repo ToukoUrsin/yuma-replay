@@ -21,7 +21,7 @@ def _short(hk: str) -> str:
 def _inp(i) -> str:
     k, v = i
     return {"row": f"weights of UID {v}", "stake": f"stake of UID {v}", "hyper": f"hyperparameter {v}",
-            "runtime": f"runtime {v}"}.get(k, f"{k} {v}")
+            "runtime": f"runtime {v}", "bonds": f"bonds of UID {v}"}.get(k, f"{k} {v}")
 
 
 def match_line(res: dict) -> str:
@@ -119,14 +119,20 @@ def to_markdown(res: dict, base_url: str = "{base_url}") -> str:
     if ml:
         L += [f"*{ml}*", ""]
     pay = res.get("pay") or {}
-    if pay.get("E1"):
+    if pay.get("E1") and pay.get("metric") == "dividends":
+        r = pay.get("replay", {})
+        L += [f"Dividends (validator UID): epoch {pay['E1']['block']:,} -> {pay['E2']['block']:,}: chain {_fmt(pay['E1']['chain_u16'])} -> "
+              f"{_fmt(pay['E2']['chain_u16'])} u16 of 65,535" + (f" ({_fmt(r.get('E1_rao'))} -> {_fmt(r.get('E2_rao'))} rao validator emission, replay)"
+                                                               if r.get("E1_rao") is not None else ""), ""]
+    elif pay.get("E1"):
         r = pay.get("replay", {})
         L += [f"Pay: epoch {pay['E1']['block']:,} -> {pay['E2']['block']:,}: chain {_fmt(pay['E1']['chain_u16'])} -> {_fmt(pay['E2']['chain_u16'])} u16"
               + (f", replay {_fmt(r.get('E1_u16'))} -> {_fmt(r.get('E2_u16'))} u16" if r else "")
               + (f" ({_fmt(r.get('E1_rao'))} -> {_fmt(r.get('E2_rao'))} rao)" if r.get("E1_rao") is not None else ""), ""]
     rows = evidence_rows(res)
     if rows:
-        L += ["Each row: epoch E2 replayed with only that input set back to its E1 value.", "",
+        L += ["Each row: epoch E2 replayed with only that input set back to its E1 value. Weight on you: share of the validator's row "
+              "(normalised). Restored: share of the drop brought back. u16: the stored value out of 65,535.", "",
               "| Input undone | Hotkey | Stake (E2) | Weight on you E1 -> E2 | Restored | u16 | rao |", "|---|---|---|---|---|---|---|"]
         L += [f"| {r['input']} | {r['hotkey']} | {r['stake']} | {r['w_on_you']} | **{r['restored']}** | {r['u16']} | {r['rao']} |" for r in rows]
         L.append("")

@@ -42,7 +42,7 @@ from pathlib import Path  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 PROOF = ROOT / "data" / "proof"
 OWN = ["native", "baseline", "drops", "why", "sn34", "sn17", "sn9", "sn50", "sn83", "diff", "rt481", "index", "whys", "links",
-       "speed", "runners", "sn54", "sn21", "sn13"]
+       "speed", "runners", "sn54", "sn21", "sn13", "validators"]
 
 
 def rel(p: Path | str) -> str:
@@ -439,6 +439,22 @@ def crmask_case(stem: str) -> dict:
             "masked_stake_pct": pct(sum(v["stake_share"] for v in m)), "match": match_str(e2)}
 
 
+def validators() -> dict:
+    """Verdicts on validator UIDs (dividends): every bundled one, with its dividends, cause and chain match."""
+    out = []
+    for p in sorted(glob.glob(str(ROOT / "data" / "whys" / "*.json"))):
+        w = json.loads(Path(p).read_text())
+        if w.get("role") != "validator":
+            continue
+        pay, v = w.get("pay") or {}, w.get("verdict") or {}
+        s0 = (w.get("singles") or [None])[0]
+        out.append({"source": rel(Path(p)), "netuid": w["netuid"], "uid": w["uid"], "epoch": w["epochs"]["E2"], "class": v.get("class"),
+                    "dividends_u16": [(pay.get("E1") or {}).get("chain_u16"), (pay.get("E2") or {}).get("chain_u16")],
+                    "top_input": s0["input"] if s0 else None, "top_restored_pct": pct(s0["restored"]) if s0 else None,
+                    "match_e2": match_str((w.get("match") or {}).get("E2")), "match_e1": match_str((w.get("match") or {}).get("E1"))})
+    return {"source": "data/whys/*.json (role: validator)", "n": len(out), "cases": out}
+
+
 def why_summary(cases: dict) -> dict:
     fr = [c["first_run_s"] for c in cases.values()]
     cr = [c["cached_run_s"] for c in cases.values()]
@@ -463,7 +479,7 @@ def main() -> None:
         "native": native(), "baseline": b, "drops": d, "why": why_summary(cases), **cases,
         "diff": diff(), "rt481": rt481(), "index": index(), "whys": whys(),
         "speed": speed(), "runners": runners(), "sn54": ghost_case("54_59_9690173"), "sn21": ghost_case("21_64_9692366"),
-        "sn13": crmask_case("13_170_9697774"),
+        "sn13": crmask_case("13_170_9697774"), "validators": validators(),
         "links": {"source": [rel(PROOF / "issue-365.json"), rel(PROOF / "subtensor-refs.json")],
                   **{k: v for k, v in load(PROOF / "subtensor-refs.json").items() if k in ("tags", "pr_3269", "fix_commit", "fix_commit_in_v481_to_v482")}},
     })
