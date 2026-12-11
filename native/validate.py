@@ -2,7 +2,7 @@
 subtensor's own epoch at the runtime tag, and compare every stored output vector, the Bonds rows and every miner
 payout (IncentiveAlphaEmittedToMiners) with what the chain stored at the epoch block.
 Run it on a build/worker machine (drun), not on the shared box:
-  python validate.py RUNNER_BIN RESULTS_JSON [--max N] [--tag v502] [--from-dumps DIR] [NETUID ...]
+  python validate.py RUNNER_BIN RESULTS_JSON [--max N] [--tag v502] [--from-dumps DIR] [NETUID ... | NETUID@EPOCH_BLOCK ...]
 Subnets are taken from the chain (all with NetworksAdded), ordered commit-reveal first, then Yuma3, then the rest.
 """
 import asyncio, json, os, sys, time, traceback
@@ -40,6 +40,9 @@ def main():
     mx = int(a[a.index("--max") + 1]) if "--max" in a else 10 ** 6
     tag = a[a.index("--tag") + 1] if "--tag" in a else "v502"
     only = [int(x) for i, x in enumerate(a) if i >= 2 and x.isdigit() and a[i - 1] not in ("--max",)]
+    # NETUID@BLOCK: replay that epoch block instead of the subnet's latest epoch (re-validating a recorded row)
+    at = {int(x.split("@")[0]): int(x.split("@")[1]) for x in a[2:] if "@" in x and x.replace("@", "").isdigit()}
+    only += [n for n in at if n not in only]
     dumps = res_path.parent / "dumps"; dumps.mkdir(parents=True, exist_ok=True)
     from_dumps = {}
     if "--from-dumps" in a:  # replay saved dumps again (no chain reads)
@@ -69,7 +72,7 @@ def main():
                 d = N.load(from_dumps[netuid]); rec["dump_seconds"] = d["dump_seconds"]
             else:
                 t0 = time.time()
-                d = N.dump(netuid)
+                d = N.dump(netuid, at.get(netuid))
                 rec["dump_seconds"] = round(time.time() - t0, 2)
                 N.save(d, dumps / f"sn{netuid}_{d['epoch_block']}.json.gz")
             rec.update(epoch_block=d["epoch_block"], spec=d["spec_E-1"], flags=d["flags"], kv=len(d["kv"]), rpc_calls=d["rpc_calls"],

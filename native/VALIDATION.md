@@ -4,7 +4,7 @@ Each row: one finney subnet epoch, read from chain storage, replayed by subtenso
 
 ## Method
 
-- **Dump** (`yumareplay/native.py: dump`): every SubtensorModule item keyed by the subnet (and its mechanism indices), plus the account-keyed items of its hotkeys and their parents/children, raw, at block E-1; the weight rows and LastUpdate entries that commit-reveal revealed in `on_initialize` at E (before the epoch) from E; the Pending* emission at E-2..E+1 for the budgets. The latest epoch is read from the lite endpoint (entrypoint-finney) when it is under 170 blocks old, otherwise from the archive.
+- **Dump** (`yumareplay/native.py: dump`): every SubtensorModule item keyed by the subnet (and its mechanism indices), plus the account-keyed items of its hotkeys and their parents/children, raw, at block E-1; the weight rows and LastUpdate entries that commit-reveal revealed in `on_initialize` at E (before the epoch) from E; the pending timelocked weight commits (`TimelockedWeightCommits`) as they stand after that reveal, i.e. read at E without the entries committed by extrinsics in block E (the epoch masks a validator's weights to UIDs registered after its earliest pending commit); the Pending* emission at E-2..E+1 for the budgets. The latest epoch is read from the lite endpoint (entrypoint-finney) when it is under 170 blocks old, otherwise from the archive.
 - **Replay** (`native/harness/replay_harness.rs`, see BUILD.md): the pallet's unit-test binary at tag vNNN loads that storage and calls `epoch_with_mechanism_budgets`, the call `distribute_emission` makes on chain. No subtensor code is changed.
 - **Byte-exact** means all of: every output vector the epoch stores (Incentive and ConsensusByMechanism per mechanism, Dividends, Emission, ValidatorTrust, Consensus, ValidatorPermit, Active, StakeWeight) has identical SCALE bytes; every Bonds row is identical; and every UID's miner payout in each `IncentiveAlphaEmittedToMiners` event at E equals the replay to the rao.
 - **Budget pin**: the miner budget is exact (Pending(E-1) + one block, and it equals the chain's event sum). The validator (dividend) budget's last per-block increment is floored per pool and not stored anywhere, so it can be off by 1-3 rao. When only the Emission vector (or, on multi-mechanism subnets, the netuid-level aggregates) differs while payouts and Bonds already match, the replay is rerun with the dividend budget moved by -3..+3 rao. The pin column says how many rao; 0 = as dumped.
@@ -15,8 +15,8 @@ Runtime spec 502 (tag v502), one recent epoch per subnet:
 
 | Set | Byte-exact / replayed |
 |---|---|
-| All subnets | **40/41** |
-| Commit-reveal | 32/33 |
+| All subnets | **41/41** |
+| Commit-reveal | 33/33 |
 | Yuma3 | 16/16 |
 | Multi-mechanism (2 mechanisms) | 10/10 |
 | Liquid alpha | 3/3 |
@@ -24,7 +24,7 @@ Runtime spec 502 (tag v502), one recent epoch per subnet:
 | Older spec 499 (tag v499) | 4/4 |
 | Older spec 501 (tag v501) | 6/6 |
 
-Miner payouts: 13872/14120 UID payouts equal to the rao over all replayed epochs. Replay time (epoch only, inside the runner): median 5.143 ms, max 80.281 ms; whole runner process median 26.15 ms. Dump median 18.345 s.
+Miner payouts: 14120/14120 UID payouts equal to the rao over all replayed epochs. Replay time (epoch only, inside the runner): median 5.143 ms, max 80.281 ms; whole runner process median 25.2 ms. Dump median 18.345 s.
 
 Budget pins: SN1 (spec 502) +1 rao, SN3 (spec 502) -1 rao, SN4 (spec 502) -1 rao, SN10 (spec 502) -1 rao, SN15 (spec 502) -1 rao, SN20 (spec 502) -1 rao, SN25 (spec 502) -1 rao, SN30 (spec 502) +1 rao, SN46 (spec 502) -1 rao, SN84 (spec 502) -1 rao, SN89 (spec 502) +1 rao, SN16 (spec 501) -1 rao, SN30 (spec 501) -1 rao, SN1 (spec 499) -1 rao, SN12 (spec 499) +1 rao, SN30 (spec 499) -1 rao, SN1 (spec 498) -1 rao (17 of 54 replays; all others exact with the budgets as dumped).
 
@@ -44,7 +44,7 @@ Budget pins: SN1 (spec 502) +1 rao, SN3 (spec 502) -1 rao, SN4 (spec 502) -1 rao
 | 10 | 502 / v502 | 9695617 | 256 |  |  |  | 1 | 0 | 256/256 | 9/9 | equal | **yes** | -1 | 4.558 | archive |
 | 11 | 502 / v502 | 9695616 | 256 | Y |  |  | 1 | 2 | 256/256 | 9/9 | equal | **yes** | 0 | 5.459 | archive |
 | 12 | 502 / v502 | 9695615 | 64 | Y | Y |  | 2 | 1 | 128/128 | 11/11 | equal | **yes** | 0 | 3.514 | archive |
-| 13 | 502 / v502 | 9695614 | 256 | Y |  |  | 1 | 6 | 8/256 | 3/9 | DIFFER | NO | 0 | 5.976 | archive |
+| 13 | 502 / v502 | 9695614 | 256 | Y |  |  | 1 | 6 | 256/256 | 9/9 | equal | **yes** | 0 | 5.543 | archive |
 | 14 | 502 / v502 | 9695613 | 256 | Y | Y |  | 1 | 4 | 256/256 | 9/9 | equal | **yes** | 0 | 5.452 | archive |
 | 15 | 502 / v502 | 9695612 | 256 | Y | Y | Y | 1 | 4 | 256/256 | 9/9 | equal | **yes** | -1 | 36.617 | archive |
 | 17 | 502 / v502 | 9695610 | 256 | Y |  |  | 1 | 2 | 256/256 | 9/9 | equal | **yes** | 0 | 4.672 | archive |
@@ -89,13 +89,15 @@ Budget pins: SN1 (spec 502) +1 rao, SN3 (spec 502) -1 rao, SN4 (spec 502) -1 rao
 
 ## Mismatches
 
+None.
 
-- SN13 (E 9695614, spec 502): Incentive[13]: 4 entries differ (max off 44); ConsensusByMechanism[13]: 207 entries differ (max off 81); Dividends: 8 entries differ (max off 15); Emission: 256 entries differ (max off 99456013); ValidatorTrust: 5 entries differ (max off 81); Consensus: 207 entries differ (max off 81); Bonds[13]: 7 rows differ (UIDs [72, 77, 89, 121, 174, 227, 247]); payouts mech 13: 8/256 UIDs equal (sum chain 147600823680, replay 147600823680). Reproduced on a second, independent dump of the same block (same diff), so not an archive read error. Not commit-reveal ordering either: replaying with any of the 63 subsets of the 6 rows revealed at E taken from E-1 instead (with and without LastUpdate from E-1) still differs (best: 331 entries). SN13's LastMechansimStepBlock has not advanced since this epoch (still 9695614 about 1,390 blocks later, tempo 360), so the subnet is in an unusual state; cause open.
+**Resolved: SN13 at E 9,695,614** (was 207 Consensus entries, 7 Bonds rows and 248 payouts off). Cause: the dumper did not copy the pending commits (`TimelockedWeightCommits`, `WeightCommits`; it treated them as not read by the epoch). On a commit-reveal subnet `epoch_mechanism_with_budgets` (run_epoch.rs, "Commit-reveal column mask") masks each validator's weights to every UID registered after that validator's earliest unexpired pending commit. At 9,695,614 SN13 had 10 pending commits (blocks 9,695,266-9,695,612 from validators 3, 72, 89, 121, 174, 227; drand rounds not yet published) after the reveal, and UIDs 222, 28 and 6 had registered at 9,695,342, 9,695,459 and 9,695,556, so the chain masked the weights of validators 3, 89, 121, 174 and 227 to some or all of those UIDs and the replay did not. Most epochs have no UID registered after a pending commit of a weight-setting validator, which is why the other subnets (and SN13 at 9,697,054) matched without it. With the commits dumped (state after the reveal at E) SN13 is byte-exact with the budgets as dumped (re-dumped and replayed on drun, batch val16). The other rows were dumped before the fix and are byte-exact without it. The earlier reading that SN13's epochs had stopped came from a lagging archive backend: on chain SubnetEpochIndex went 26,867 (9,695,614) to 26,871 (LastEpochBlock 9,697,054).
 
 ## Limits
 
 - One epoch per subnet, mostly the current spec; older specs only where a runner binary exists (v498, v499, v501) and only a few subnets. Other specs in `spec_tags.json` (last 62 days) have a tag but no built runner here; `native/build.sh` builds one in ~7 min.
 - The validator budget's last per-block increment is not stored on chain, so the replay can need a pin of a few rao (above). A pin never changes miner payouts or Bonds: it is only tried after both already match.
 - 44 of the 136 subnets were attempted in the time box (commit-reveal, Yuma3 and multi-mechanism ones first). Three first-pass dumps (SN4, SN7, SN30) failed on archive reads (backends that lag or have discarded the state, 'Cannot resolve a block range' / 'State already discarded'); each was retried at its next epoch and the retry is the row shown. A subnet whose latest epoch ran under an older spec (SN16, SN18, SN19: epoch before the v502 upgrade at block 9695242) was replayed with that spec's runner (v501).
+- Every row except SN13 was dumped before the pending-commit fix above; they are byte-exact without it.
 - Replay reads storage at E-1 and replays the epoch only; the rest of the block (coinbase, swaps, other subnets) is not replayed.
 

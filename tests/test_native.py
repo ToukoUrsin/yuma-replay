@@ -13,6 +13,15 @@ def test_compact_roundtrip():
         assert N.compact(b) == (n, len(b))
 
 
+def test_drop_commits_from():
+    # VecDeque<(AccountId, commit_block, BoundedVec<u8>, round)>: entries committed at or after the block are dropped
+    ent = lambda b, payload: bytes(32) + b.to_bytes(8, "little") + N.enc_compact(len(payload)) + payload + (7).to_bytes(8, "little")
+    v = N.enc_compact(3) + ent(100, b"ab") + ent(105, b"x" * 70) + ent(110, b"")
+    assert N.drop_commits_from(v, 105) == (N.enc_compact(1) + ent(100, b"ab")).hex()
+    assert N.drop_commits_from(v, 111) == v.hex()
+    assert N.drop_commits_from(v, 100) is None
+
+
 def test_vec_and_pairs():
     h = (N.enc_compact(3) + b"".join(x.to_bytes(2, "little") for x in (1, 65535, 7))).hex()
     assert N.vec(h, 2) == [1, 65535, 7]

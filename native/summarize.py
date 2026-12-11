@@ -49,6 +49,12 @@ def slim(s):
                 "events": {k: v for k, v in ev.items() if not (v.get("present") and v["uids_equal"] == v["uids"])}}}
 
 R = [slim(s) for s in rows]
+# a later replay of the same subnet epoch with the same runner (a later RESULT.json on the command line, e.g. a re-dump with a
+# fixed dumper) supersedes the earlier one
+last = {}
+for i, r in enumerate(R):
+    if r["byte_exact"] is not None: last[(r["netuid"], r["epoch_block"], r["runner_tag"])] = i
+R = [r for i, r in enumerate(R) if r["byte_exact"] is None or last[(r["netuid"], r["epoch_block"], r["runner_tag"])] == i]
 # a skipped / failed row is superseded by a replay of the same subnet at the same epoch or with the same runner (a retry)
 done = [r for r in R if r["byte_exact"] is not None]
 R = done + [r for r in R if r["byte_exact"] is None and not any(
@@ -58,7 +64,7 @@ ran = [r for r in R if r["byte_exact"] is not None]
 cur = max((r["spec"] for r in ran), default=None)
 cur_ran = [r for r in ran if r["spec"] == cur]
 cnt = lambda xs: {"exact": sum(1 for r in xs if r["byte_exact"]), "replayed": len(xs)}
-med = lambda xs: statistics.median(xs) if xs else None
+med = lambda xs: round(statistics.median(xs), 3) if xs else None
 summ = {"current_spec": cur, "current_spec_subnets": cnt(cur_ran),
         "commit_reveal": cnt([r for r in cur_ran if r["commit_reveal"]]), "yuma3": cnt([r for r in cur_ran if r["yuma3"]]),
         "multi_mechanism": cnt([r for r in cur_ran if (r["mech_count"] or 1) > 1]),
@@ -82,7 +88,10 @@ L = [f"# Native engine validation (finney)\n",
      "## Method\n",
      "- **Dump** (`yumareplay/native.py: dump`): every SubtensorModule item keyed by the subnet (and its mechanism indices), plus the "
      "account-keyed items of its hotkeys and their parents/children, raw, at block E-1; the weight rows and LastUpdate entries that "
-     "commit-reveal revealed in `on_initialize` at E (before the epoch) from E; the Pending* emission at E-2..E+1 for the budgets. "
+     "commit-reveal revealed in `on_initialize` at E (before the epoch) from E; the pending timelocked weight commits "
+     "(`TimelockedWeightCommits`) as they stand after that reveal, i.e. read at E without the entries committed by extrinsics in "
+     "block E (the epoch masks a validator's weights to UIDs registered after its earliest pending commit); the Pending* emission at "
+     "E-2..E+1 for the budgets. "
      "The latest epoch is read from the lite endpoint (entrypoint-finney) when it is under 170 blocks old, otherwise from the archive.",
      "- **Replay** (`native/harness/replay_harness.rs`, see BUILD.md): the pallet's unit-test binary at tag vNNN loads that storage and calls "
      "`epoch_with_mechanism_budgets`, the call `distribute_emission` makes on chain. No subtensor code is changed.",
@@ -121,17 +130,25 @@ for r in R:
 L.append("\n## Mismatches\n")
 bad = [r for r in ran if not r["byte_exact"]]
 L.append("None." if not bad else "")
-NOTES = {13: "Reproduced on a second, independent dump of the same block (same diff), so not an archive read error. Not commit-reveal "
-             "ordering either: replaying with any of the 63 subsets of the 6 rows revealed at E taken from E-1 instead (with and "
-             "without LastUpdate from E-1) still differs (best: 331 entries). SN13's LastMechansimStepBlock has not advanced since "
-             "this epoch (still 9695614 about 1,390 blocks later, tempo 360), so the subnet is in an unusual state; cause open."}
+NOTES = {}
 for r in bad:
     m = r["mismatch"] or {}
     parts = [f"{k}: {v.get('entries_differ')} entries differ (max off {v.get('max_abs_off')})" for k, v in m.get("vectors", {}).items()]
     parts += [f"{k}: {v['rows_differ']} rows differ (UIDs {v['first_differ_uids']})" for k, v in m.get("bonds", {}).items()]
     parts += [f"payouts mech {k}: {v.get('uids_equal')}/{v.get('uids')} UIDs equal (sum chain {v.get('sum_chain')}, replay {v.get('sum_replay')})" for k, v in m.get("events", {}).items()]
     L.append(f"- SN{r['netuid']} (E {r['epoch_block']}, spec {r['spec']}): " + "; ".join(parts) + ". " + NOTES.get(r["netuid"], ""))
-L += ["\n## Limits\n",
+L += ["\n**Resolved: SN13 at E 9,695,614** (was 207 Consensus entries, 7 Bonds rows and 248 payouts off). Cause: the dumper did not "
+      "copy the pending commits (`TimelockedWeightCommits`, `WeightCommits`; it treated them as not read by the epoch). On a "
+      "commit-reveal subnet `epoch_mechanism_with_budgets` (run_epoch.rs, \"Commit-reveal column mask\") masks each validator's weights to every UID "
+      "registered after that validator's earliest unexpired pending commit. At 9,695,614 SN13 had 10 pending commits (blocks "
+      "9,695,266-9,695,612 from validators 3, 72, 89, 121, 174, 227; drand rounds not yet published) after the reveal, and UIDs 222, 28 "
+      "and 6 had registered at 9,695,342, 9,695,459 and 9,695,556, so the chain masked the weights of validators 3, 89, 121, 174 and 227 "
+      "to some or all of those UIDs and the replay did not. Most epochs have no UID registered after a pending commit of a weight-"
+      "setting validator, which is why the other subnets (and SN13 at 9,697,054) matched without it. With the commits dumped (state after "
+      "the reveal at E) SN13 is byte-exact with the budgets as dumped (re-dumped and replayed on drun, batch val16). The other rows "
+      "were dumped before the fix and are byte-exact without it. The earlier reading that SN13's epochs had stopped came from a lagging archive backend: on chain SubnetEpochIndex went "
+      "26,867 (9,695,614) to 26,871 (LastEpochBlock 9,697,054).",
+      "\n## Limits\n",
       "- One epoch per subnet, mostly the current spec; older specs only where a runner binary exists (v498, v499, v501) and only a few subnets. "
       "Other specs in `spec_tags.json` (last 62 days) have a tag but no built runner here; `native/build.sh` builds one in ~7 min.",
       "- The validator budget's last per-block increment is not stored on chain, so the replay can need a pin of a few rao (above). "
@@ -140,6 +157,7 @@ L += ["\n## Limits\n",
       "dumps (SN4, SN7, SN30) failed on archive reads (backends that lag or have discarded the state, 'Cannot resolve a block range' / "
       "'State already discarded'); each was retried at its next epoch and the retry is the row shown. A subnet whose latest epoch ran "
       "under an older spec (SN16, SN18, SN19: epoch before the v502 upgrade at block 9695242) was replayed with that spec's runner (v501).",
+      "- Every row except SN13 was dumped before the pending-commit fix above; they are byte-exact without it.",
       "- Replay reads storage at E-1 and replays the epoch only; the rest of the block (coinbase, swaps, other subnets) is not replayed.\n"]
 out_md.write_text("\n".join(L) + "\n")
 print(json.dumps(summ, default=str)[:1500])

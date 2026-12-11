@@ -38,10 +38,12 @@ OUT_NETUID = ("Dividends", "Emission", "ValidatorTrust", "Consensus", "Validator
 OUT_INDEX = ("Incentive", "ConsensusByMechanism")
 WIDTH = {"Incentive": 2, "ConsensusByMechanism": 2, "Dividends": 2, "Emission": 8, "ValidatorTrust": 2,
          "Consensus": 2, "StakeWeight": 2, "ValidatorPermit": 1, "Active": 1}
-# NetUid-prefixed maps the epoch does not read (serving info, pending commits, EVM links): not dumped, to keep
-# the read count down. Everything else keyed by NetUid / NetUidStorageIndex is read in full.
-SKIP_SCAN = {"Axons", "Prometheus", "NeuronCertificates", "Services", "TimelockedWeightCommits", "CRV3WeightCommits",
-             "CRV3WeightCommitsV2", "WeightCommits", "AssociatedEvmAddress", "AssociatedUidsByEvmAddress"}
+# NetUid-prefixed maps the epoch does not read (serving info, legacy CRV3 commits, EVM links): not dumped, to keep
+# the read count down. Everything else keyed by NetUid / NetUidStorageIndex is read in full. The pending commits in
+# WeightCommits and TimelockedWeightCommits ARE read: on a commit-reveal subnet the epoch masks a validator's weights
+# to every UID registered after that validator's earliest pending commit (run_epoch.rs, "Commit-reveal column mask").
+SKIP_SCAN = {"Axons", "Prometheus", "NeuronCertificates", "Services", "CRV3WeightCommits",
+             "CRV3WeightCommitsV2", "AssociatedEvmAddress", "AssociatedUidsByEvmAddress"}
 
 
 # ----------------------------------------------------------------------------------------------- SCALE helpers
@@ -77,6 +79,20 @@ def pairs(hexs: str | None) -> list[tuple[int, int]]:
     n, i = compact(b)
     return [(int.from_bytes(b[i + 4 * k:i + 4 * k + 2], "little"), int.from_bytes(b[i + 4 * k + 2:i + 4 * k + 4], "little"))
             for k in range(n)]
+
+
+def drop_commits_from(value: bytes, block: int) -> str | None:
+    """TimelockedWeightCommits value VecDeque<(AccountId, commit_block u64, BoundedVec<u8>, round u64)> without the
+    entries committed at or after `block` (raw hex; None when nothing is left, i.e. the key is absent)."""
+    n, i = compact(value)
+    kept = []
+    for _ in range(n):
+        s = i
+        cb = int.from_bytes(value[i + 32:i + 40], "little")
+        ln, i = compact(value, i + 40)
+        i += ln + 8
+        if cb < block: kept.append(value[s:i])
+    return (enc_compact(len(kept)) + b"".join(kept)).hex() if kept else None
 
 
 def enc_pairs(row) -> str:
@@ -355,6 +371,20 @@ async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
                 kv[lk] = (enc_compact(len(lu_b)) + b"".join(x.to_bytes(8, "little") for x in lu_b)).hex()
             revealed = uids
         stats["revealed_at_E"] = len(revealed)
+
+        # pending timelocked commits as the epoch sees them. The reveal in on_initialize at E (before the epoch) removes
+        # the revealed and expired entries, so they are read at E, minus the entries that extrinsics in block E added
+        # (commit_block >= E). WeightCommits (v2) is not touched by on_initialize: it stays as read at E-1 above.
+        ncommits = 0
+        for idx in mech_idx:
+            pre = key("TimelockedWeightCommits", [idx])
+            for k in [k for k in kv if k.startswith(pre)]: del kv[k]
+            ks = await scan(pre, he)
+            for k, v in ((await get_many(ks, he)) if ks else {}).items():
+                kept = drop_commits_from(bytes.fromhex(v[2:]), E) if v else None
+                if kept is not None:
+                    kv[k] = kept; ncommits += compact(bytes.fromhex(kept))[0]
+        stats["timelocked_commits_pending_at_epoch"] = ncommits
 
         # what the chain stored at E
         out_keys = {f"{nm}[{i}]": key(nm, [i]) for i in mech_idx for nm in OUT_INDEX}
