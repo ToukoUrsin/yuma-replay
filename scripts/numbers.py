@@ -15,6 +15,10 @@ Inputs (all in the repo):
   data/whys/*.json                       verdicts the hosted page serves without a new archive read
   data/index/meta.json                   the 14-day pay-drop index behind the hosted page
   native/spec_tags.json                  which runtime spec ran which block range
+  native/runners.json                    prebuilt runner per runtime tag (release asset, sha256) that pip installs fetch
+  data/proof/speed/timing-r2.json        20 fresh questions on the hosted page, wall time to the full verdict
+  data/proof/speed/timing-r3.json        20 fresh questions from a drun machine, wall time to the first read (phase 1)
+  data/whys/54_59_*, 21_64_*, 13_170_*   the ghost-commit and commit-reveal-mask verdicts the README names
 
 Sections written here: native, baseline, drops, why, sn34, sn17, sn9, sn50, sn83, diff, rt481, index, whys, links.
 Every other top-level key already in numbers.json (network, bonds, clipping, preflight, ...: the Yuma Replay
@@ -37,7 +41,8 @@ from pathlib import Path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PROOF = ROOT / "data" / "proof"
-OWN = ["native", "baseline", "drops", "why", "sn34", "sn17", "sn9", "sn50", "sn83", "diff", "rt481", "index", "whys", "links"]
+OWN = ["native", "baseline", "drops", "why", "sn34", "sn17", "sn9", "sn50", "sn83", "diff", "rt481", "index", "whys", "links",
+       "speed", "runners", "sn54", "sn21", "sn13"]
 
 
 def rel(p: Path | str) -> str:
@@ -385,6 +390,55 @@ def whys() -> dict:
             "native": native_n, "classes": dict(sorted(cls.items(), key=lambda kv: -kv[1]))}
 
 
+# ---------------------------------------------------------------- speed: full verdict (hosted) and first read (CLI)
+def speed() -> dict:
+    f2, f3 = PROOF / "speed" / "timing-r2.json", PROOF / "speed" / "timing-r3.json"
+    r2, r3 = load(f2), load(f3)
+    a = r2["after"]
+    ok = sorted(c["wall_s"] for c in r3["cases"] if c["ok"])
+    q = lambda p: ok[min(len(ok) - 1, int(round(p * (len(ok) - 1))))]
+    return {
+        "source": [rel(f2), rel(f3)],
+        "full_n": a["n"], "full_done": a["done"], "full_p50_s": a["p50_s"], "full_p90_s": a["p90_s"],
+        "full_min_s": a["min_s"], "full_max_s": a["max_s"], "full_where": r2["app"],
+        "first_n": len(r3["cases"]), "first_ok": len(ok), "first_p50_s": q(.5), "first_p90_s": q(.9),
+        "first_min_s": ok[0], "first_max_s": ok[-1], "first_under_20s": sum(1 for x in ok if x <= 20),
+        "first_drop_found": sum(1 for c in r3["cases"] if c.get("drop_matches_index")),
+        "first_where": r3["where"],
+    }
+
+
+def runners() -> dict:
+    f = ROOT / "native" / "runners.json"
+    m = load(f)
+    rs = m["runners"]
+    return {"source": rel(f), "n": len(rs), "tags": sorted(rs), "release": m["release"], "repo": m["repo"],
+            "gz_mb_min": round(min(r["gz_bytes"] for r in rs.values()) / 1e6, 1),
+            "gz_mb_max": round(max(r["gz_bytes"] for r in rs.values()) / 1e6, 1), "min_glibc": m["min_glibc"]}
+
+
+def ghost_case(stem: str) -> dict:
+    f = ROOT / "data" / "whys" / f"{stem}.json"
+    w = load(f)
+    g = w["validator_ghost"]["ghosts"][-1]
+    assert w["verdict"]["class"] == "ghost_commit_validator"
+    return {"source": rel(f), "netuid": w["netuid"], "uid": w["uid"], "epoch": w["epochs"]["E2"], "class": w["verdict"]["class"],
+            "newest_row_live_blocks": g["newest_row_live_blocks"], "newest_commit_block": g["newest_commit_block"],
+            "older_commit_block": g["older_commit_block"], "overwritten_at": g["overwritten_at"],
+            "newest_round": g["newest_round"], "older_round": g["older_round"]}
+
+
+def crmask_case(stem: str) -> dict:
+    f = ROOT / "data" / "whys" / f"{stem}.json"
+    w = load(f)
+    assert w["verdict"]["class"] == "commit_reveal_mask"
+    m = w["who_weights"]["cr_masked"]
+    e2 = w["match"]["E2"]
+    return {"source": rel(f), "netuid": w["netuid"], "uid": w["uid"], "epoch": w["epochs"]["E2"], "class": w["verdict"]["class"],
+            "registered_at": w["registered_at"], "masked_validators": len(m),
+            "masked_stake_pct": pct(sum(v["stake_share"] for v in m)), "match": match_str(e2)}
+
+
 def why_summary(cases: dict) -> dict:
     fr = [c["first_run_s"] for c in cases.values()]
     cr = [c["cached_run_s"] for c in cases.values()]
@@ -408,6 +462,8 @@ def main() -> None:
         "debugger_generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "native": native(), "baseline": b, "drops": d, "why": why_summary(cases), **cases,
         "diff": diff(), "rt481": rt481(), "index": index(), "whys": whys(),
+        "speed": speed(), "runners": runners(), "sn54": ghost_case("54_59_9690173"), "sn21": ghost_case("21_64_9692366"),
+        "sn13": crmask_case("13_170_9697774"),
         "links": {"source": [rel(PROOF / "issue-365.json"), rel(PROOF / "subtensor-refs.json")],
                   **{k: v for k, v in load(PROOF / "subtensor-refs.json").items() if k in ("tags", "pr_3269", "fix_commit", "fix_commit_in_v481_to_v482")}},
     })

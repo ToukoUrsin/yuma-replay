@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-06T21:56:51Z",
+ "generated_at": "2026-12-11T09:17:42Z",
  "source": "data/epochs/*.json recorded from Bittensor finney by scripts/verify_network.py; recomputed by scripts/make_numbers.py",
  "network": {
   "subnets_read": 128,
@@ -488,7 +488,7 @@
   "vtrust_stored": 0.949996,
   "vtrust_diff": -6e-06
  },
- "debugger_generated_at": "2026-12-11T07:48:14Z",
+ "debugger_generated_at": "2026-12-11T09:17:45Z",
  "native": {
   "source": "data/proof/native-validation.json",
   "current_spec": 502,
@@ -1036,28 +1036,114 @@
  "index": {
   "source": "data/index/meta.json",
   "subnets": 136,
-  "points": 580,
+  "points": 1622,
   "first_point": 9591448,
-  "last_point": 9695668,
-  "drops": 5693,
+  "last_point": 9696046,
+  "drops": 5802,
   "rule": "Incentive fell >30% between consecutive epochs, from >=1000/65535, single-mechanism Yuma subnet, not the owner UID, same holder since before E1",
   "first_utc": "2026-11-26T13:57:24Z",
-  "last_utc": "2026-12-11T01:23:48Z",
+  "last_utc": "2026-12-11T02:39:24Z",
   "days": 14.5
  },
  "whys": {
   "source": "data/whys/*.json",
-  "n": 228,
-  "subnets": 71,
-  "exact_e2": 228,
-  "native": 228,
+  "n": 526,
+  "subnets": 73,
+  "exact_e2": 524,
+  "native": 519,
   "classes": {
-   "validator_weights": 126,
-   "validator_weights_set": 95,
-   "unexplained": 5,
+   "validator_weights_set": 246,
+   "validator_weights": 228,
+   "unexplained": 47,
+   "ghost_commit_validator": 2,
+   "commit_reveal_mask": 1,
    "nobody_weights_you": 1,
    "consensus_clipped": 1
   }
+ },
+ "speed": {
+  "source": [
+   "data/proof/speed/timing-r2.json",
+   "data/proof/speed/timing-r3.json"
+  ],
+  "full_n": 20,
+  "full_done": 20,
+  "full_p50_s": 63.4,
+  "full_p90_s": 236.1,
+  "full_min_s": 10.4,
+  "full_max_s": 453.9,
+  "full_where": "hk-2026-bittensor-global-next (staging), image debugger-7rc2, Fly shared-cpu-1x 512 MB, one worker",
+  "first_n": 20,
+  "first_ok": 20,
+  "first_p50_s": 6.72,
+  "first_p90_s": 7.89,
+  "first_min_s": 5.99,
+  "first_max_s": 20.29,
+  "first_under_20s": 19,
+  "first_drop_found": 20,
+  "first_where": "drun Fly machine (ams, daytona-large pool: 4 vCPU / 8 GB), public archive wss://archive.chain.opentensor.ai, not the touko-agents box and not the hosted app"
+ },
+ "runners": {
+  "source": "native/runners.json",
+  "n": 14,
+  "tags": [
+   "v479",
+   "v481",
+   "v482",
+   "v490",
+   "v491",
+   "v492",
+   "v493",
+   "v494",
+   "v495",
+   "v497",
+   "v498",
+   "v499",
+   "v501",
+   "v502"
+  ],
+  "release": "runners-2026-12-11",
+  "repo": "ToukoUrsin/yuma-replay",
+  "gz_mb_min": 7.5,
+  "gz_mb_max": 8.7,
+  "min_glibc": "2.39"
+ },
+ "sn54": {
+  "source": "data/whys/54_59_9690173.json",
+  "netuid": 54,
+  "uid": 59,
+  "epoch": 9690173,
+  "class": "ghost_commit_validator",
+  "newest_row_live_blocks": 4,
+  "newest_commit_block": 9688298,
+  "older_commit_block": 9688020,
+  "overwritten_at": 9689822,
+  "newest_round": 34692879,
+  "older_round": 34692881
+ },
+ "sn21": {
+  "source": "data/whys/21_64_9692366.json",
+  "netuid": 21,
+  "uid": 64,
+  "epoch": 9692366,
+  "class": "ghost_commit_validator",
+  "newest_row_live_blocks": 2,
+  "newest_commit_block": 9691920,
+  "older_commit_block": 9691706,
+  "overwritten_at": 9692014,
+  "newest_round": 34701653,
+  "older_round": 34701657
+ },
+ "sn13": {
+  "source": "data/whys/13_170_9697774.json",
+  "netuid": 13,
+  "uid": 170,
+  "epoch": 9697774,
+  "class": "commit_reveal_mask",
+  "registered_at": 9697651,
+  "masked_validators": 3,
+  "masked_stake_pct": 67.5,
+  "match": "256/256 UIDs, 9/9 vectors, payouts 256/256"
  },
  "links": {
   "source": [

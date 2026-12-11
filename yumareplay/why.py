@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import copy
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -273,7 +274,7 @@ class NativeEngine:
         self.idx = d2["mech_idx"][0]
         self.label = f"subtensor {tag2} (native Rust epoch)"
         self.base2 = self.base(d2, tag2)
-        self.base1 = self.base(d1, tag1) if d1 is not None and tag1 and N.runner_path(tag1).exists() else None
+        self.base1 = self.base(d1, tag1) if d1 is not None and tag1 and have_runner(tag1) else None
         self.budget_line = self._budget_line(d2, self.base2)
         self._prefix_name = {it["prefix"][2:]: nm for nm, it in d2["items"].items()}
 
@@ -435,6 +436,18 @@ class NativeEngine:
             out.append({"input": ("runtime", self.tag1), "name": f"runtime {self.tag2} -> {self.tag1}",
                         "spec_E1": d1["spec_E-1"], "spec_E2": d2["spec_E-1"]})
         return out
+
+
+def have_runner(tag: str) -> bool:
+    """A native runner for `tag` is here or was just fetched from the release (sha256-checked)."""
+    try:
+        N.ensure_runner(tag)
+        return True
+    except N.RunnerUnavailable:
+        return False
+
+
+FALLBACK = "PYTHON FALLBACK, not subtensor's code"
 
 
 # ================================================================================================ chain facts
@@ -607,9 +620,11 @@ def attribute_runtime(arch: Archive, E1: int, E2: int) -> dict:
 # ================================================================================================ main analysis
 class Why:
     def __init__(self, netuid: int, who: str, frm: int | None = None, to: int | None = None, engine: str = "auto",
-                 arch: Archive | None = None):
+                 arch: Archive | None = None, on_first=None, first_only: bool = False):
         self.netuid, self.who, self.frm, self.to, self.want = netuid, str(who), frm, to, engine
         self.arch = arch or Archive()
+        self.on_first = on_first          # called with the phase-1 answer (first read) before the replay starts
+        self.first_only = first_only      # stop after phase 1
         self.t = {}
         self.res: dict = {"schema": SCHEMA, "netuid": netuid, "query": {"who": str(who), "from": frm, "to": to, "engine": engine},
                           "checks": [], "verdict": None}
@@ -699,9 +714,15 @@ class Why:
         spec = self.arch.spec(E - 1)
         tag = N.tag_for_spec(spec)
         has = N.runner_path(tag).exists()
+        if not has and self.want != "python":
+            try:  # pip install: fetch the prebuilt runner for this runtime from the GitHub release (sha256-pinned)
+                N.ensure_runner(tag)
+                has = True
+            except N.RunnerUnavailable as ex:
+                self.fallback_reason = str(ex)
         use_native = self.want == "native" or (self.want == "auto" and has)
         if self.want == "native" and not has:
-            raise SystemExit(f"no native runner for spec {spec} ({tag}) at {N.runner_path(tag)}")
+            raise SystemExit(f"no native runner for spec {spec} ({tag}): {getattr(self, 'fallback_reason', N.runner_path(tag))}")
         return ("native" if use_native else "python"), spec, tag, has
 
     # ------------------------------------------------------------------ (c)
@@ -796,6 +817,88 @@ class Why:
                      f"that round's pulse was on chain and the older one when its later round arrived.", newest_row_live_blocks=g["newest_row_live_blocks"])
         return True
 
+    # ------------------------------------------------------------------ phase 1: first read
+    def stored_rows(self, E: int, uid: int) -> list[dict]:
+        """Validators at epoch E as storage shows them, no replay: the StakeWeight the epoch stored, the permit, and each
+        Weights row (normalised to sum 1) with its share on `uid`. What a weight-history page reads."""
+        A, n = self.arch, self.netuid
+        sw = A.vec("StakeWeight", [n], E)
+        perm = A.vec("ValidatorPermit", [n], E)
+        ok = [v for v in range(len(sw)) if sw[v] and (not perm or (v < len(perm) and perm[v]))]
+        tot = float(sum(sw[v] for v in ok))
+        if not tot:
+            return []
+        rows = {int(k): {int(a): int(w) for a, w in (r or [])} for k, r in A.storage_map("Weights", [n], E)}
+        out = []
+        for v in ok:
+            r = rows.get(v, {})
+            s = sum(r.values())
+            out.append({"uid": v, "stake_share": sw[v] / tot, "n_weighted": len(r), "w_raw_u16": r.get(uid, 0),
+                        "w_on_uid": (r.get(uid, 0) / s) if s else 0.0})
+        return sorted(out, key=lambda x: -x["stake_share"])
+
+    def first_read(self, uid: int, hk: str, E_to: int, pair, bis: dict, t_all: float) -> dict:
+        """Phase 1: what storage says before any replay. Registration and immunity (checks a, b), who has the UID in its
+        stored Weights row at the latest epoch, the epoch where the stored Incentive fell, and the weight-history
+        candidate (the validator with the largest stake x drop in normalised weight on the UID, as scripts/baseline
+        scores it). Labelled as a first read: the replay (phase 2) replaces it."""
+        A, n = self.arch, self.netuid
+        f = {"phase": 1, "label": "first read, proof running", "netuid": n, "uid": uid, "hotkey": hk, "latest_epoch": E_to,
+             "checks": [dict(c) for c in self.res["checks"] if c["code"] in ("a", "b")], "lines": []}
+        L = f["lines"]
+        try:
+            vs = self.stored_rows(E_to, uid)
+            w = [v for v in vs if v["w_on_uid"] > 0]
+            share = sum(v["stake_share"] for v in w)
+            f["who_weights"] = {"epoch": E_to, "validators": len(vs), "weighting": [v["uid"] for v in w], "stake_share_weighting": share,
+                                "top": vs[:6]}
+            if not vs:
+                L.append(f"Epoch {E_to:,}: the chain stored no stake weight for SN{n}'s validators.")
+            elif not w:
+                top = ", ".join(f"UID {v['uid']} ({_pct(v['stake_share'])}, {v['n_weighted']} UIDs weighted)" for v in vs[:4])
+                L.append(f"Nobody weights you in storage: none of the {len(vs)} validators with stake has UID {uid} in its Weights "
+                         f"row at epoch {E_to:,}. Top by stake weight: {top}.")
+            else:
+                small = lambda x: "<0.1%" if 0 < x < 0.0005 else _pct(x)
+                top = "; ".join(f"UID {v['uid']} ({_pct(v['stake_share'])} of stake, {small(v['w_on_uid'])} of its row)" for v in w[:4])
+                L.append(f"{len(w)} of {len(vs)} validators, holding {_pct(share)} of stake weight, have UID {uid} in their stored "
+                         f"Weights row at epoch {E_to:,}: {top}.")
+            if pair:
+                E1, E2 = pair
+                i1, i2 = A.incentive(n, E1), A.incentive(n, E2)
+                a, b = (i1[uid] if uid < len(i1) else 0), (i2[uid] if uid < len(i2) else 0)
+                f["drop"] = {"E1": E1, "E2": E2, "u16_E1": a, "u16_E2": b}
+                L.append(f"Pay fell at epoch {E2:,}: stored Incentive {_fmt(a)} -> {_fmt(b)} u16 (epoch before: {E1:,}).")
+                r1 = {v["uid"]: v for v in self.stored_rows(E1, uid)}
+                r2 = vs if E2 == E_to else self.stored_rows(E2, uid)
+                cands = []
+                for v in r2:
+                    w1 = r1.get(v["uid"], {}).get("w_on_uid", 0.0)
+                    s = v["stake_share"] * (w1 - v["w_on_uid"])
+                    if s > 0:
+                        cands.append({"uid": v["uid"], "score": s, "stake_share_E2": v["stake_share"], "w_E1": w1, "w_E2": v["w_on_uid"]})
+                cands.sort(key=lambda c: -c["score"])
+                f["candidate"] = cands[0] if cands else None
+                f["candidates"] = cands[:5]
+                if cands:
+                    c = cands[0]
+                    L.append(f"Weight-history candidate: validator UID {c['uid']} ({_pct(c['stake_share_E2'])} of stake weight) had "
+                             f"{_pct(c['w_E1'])} of its row on you at epoch {E1:,} and {_pct(c['w_E2'])} at {E2:,}, the largest "
+                             f"stake x weight drop" + (f" (next: UID {cands[1]['uid']})" if len(cands) > 1 else "") + ".")
+                else:
+                    L.append(f"No validator's stored weight on you fell between epochs {E1:,} and {E2:,}: the cause is elsewhere "
+                             f"(stake, masking, clipping, a hyperparameter or the runtime); the replay tests each.")
+            elif bis.get("u16_to") is not None:
+                L.append(f"No pay drop between blocks {bis['from']:,} and {bis['to']:,} (stored Incentive {_fmt(bis.get('u16_from'))} "
+                         f"-> {_fmt(bis.get('u16_to'))} u16).")
+        except CacheMiss as ex:
+            f["unavailable"] = str(ex)
+            L.append("First read incomplete offline (a storage read is not in the cache).")
+        f["note"] = ("Read from storage only: masking (outdated weights, commit-reveal), consensus clipping and the size of each "
+                     "cause are not checked yet. The replay in subtensor's epoch code replaces this.")
+        f["elapsed_s"] = round(time.time() - t_all, 2)
+        return f
+
     # ------------------------------------------------------------------ (d) bisect
     def bisect(self, uid, frm, to):
         A, n = self.arch, self.netuid
@@ -828,11 +931,21 @@ class Why:
             return self.finish(t_all)
         uid, hk, frm, to, E_to = ident
         n = self.netuid
-        if self.validator_ghost(uid, hk, E_to):
-            return self.finish(t_all)
         t0 = time.time()
         pair, bis = self.bisect(uid, frm, to) if frm < E_to else (None, {"from": frm, "to": to})
         self._tick("bisect_s", t0)
+        # ---- phase 1: the first read from storage, out before any replay
+        t0 = time.time()
+        first = self.first_read(uid, hk, E_to, pair, bis, t_all)
+        self._tick("first_read_s", t0)
+        self.t["first_answer_s"] = first["elapsed_s"]
+        self.res["first_read"] = first
+        if self.on_first:
+            self.on_first(first)
+        if self.first_only:
+            return self.finish(t_all)
+        if self.validator_ghost(uid, hk, E_to):
+            return self.finish(t_all)
         self.res["bisect"] = bis
         E2 = pair[1] if pair else E_to
         E1 = pair[0] if pair else None
@@ -869,9 +982,15 @@ class Why:
                 chk1 = eng.check(1)
             else:
                 chk1 = PythonEngine.check(eng.x1)
+        if eng.kind == "python" and self.want == "auto":
+            why_py = getattr(self, "fallback_reason", None) or ("the native replay did not match the chain at E2"
+                                                               if self.res.get("native_mismatch") else f"no native runner for {tag2}")
+            eng.label = f"{FALLBACK} ({why_py}); python yumareplay port"
+            print(f"yuma: {eng.label}", file=sys.stderr, flush=True)
         self.res["engine"] = {"kind": eng.kind, "label": eng.label, "spec_E2": spec2, "tag_E2": tag2,
                               "native_runner_for_spec": has2, "spec_E1": spec1, "tag_E1": tag1,
-                              "native_runner_for_spec_E1": bool(tag1 and N.runner_path(tag1).exists())}
+                              "native_runner_for_spec_E1": bool(tag1 and N.runner_path(tag1).exists()),
+                              "fallback_reason": getattr(self, "fallback_reason", None)}
         self.res["match"] = {"E2": chk2, "E1": chk1}
         # ---- view at E2 (and E1)
         if eng.kind == "native":
@@ -1154,5 +1273,5 @@ class Why:
 
 
 def why(netuid: int, who: str, frm: int | None = None, to: int | None = None, engine: str = "auto",
-        arch: Archive | None = None) -> dict:
-    return Why(netuid, who, frm, to, engine, arch).run()
+        arch: Archive | None = None, on_first=None, first_only: bool = False) -> dict:
+    return Why(netuid, who, frm, to, engine, arch, on_first=on_first, first_only=first_only).run()

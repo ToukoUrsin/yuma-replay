@@ -280,7 +280,10 @@ def _run_job(job, arch):
             E2 = INDEX.last_epoch(n, e)
             E1 = INDEX.last_epoch(n, E2 - 1) if E2 else None
             arch.prefetch(n, [x for x in (E2, E1) if x])
-        res = WebWhy(n, str(u), frm, to, "auto", arch).run()
+        def on_first(f):
+            job["first"] = f
+            push(f"First read ready ({f['elapsed_s']:.1f} s); proof running")
+        res = WebWhy(n, str(u), frm, to, "auto", arch, on_first=on_first).run()
     finally:
         W.attribute_row = orig
     return res
@@ -344,7 +347,7 @@ def submit(n: int, u: int, e: int | None) -> dict:
 
 
 def _job_view(job: dict) -> dict:
-    out = {k: job[k] for k in ("id", "netuid", "uid", "e", "status", "steps") if k in job}
+    out = {k: job[k] for k in ("id", "netuid", "uid", "e", "status", "steps", "first") if k in job}
     if job["status"] == "queued":
         out["ahead"] = sum(1 for j in JOBS.values() if j["status"] in ("queued", "running") and j["queued_at"] < job["queued_at"])
     out["elapsed_s"] = round((job.get("finished") or time.time()) - job["started"], 1)

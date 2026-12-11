@@ -1,0 +1,136 @@
+{
+ "repo": "ToukoUrsin/yuma-replay",
+ "release": "runners-2026-12-11",
+ "base_url": "https://github.com/ToukoUrsin/yuma-replay/releases/download/runners-2026-12-11/",
+ "platform": "linux-x86_64",
+ "min_glibc": "2.39",
+ "note": "subtensor's pallet-subtensor test binary with native/harness, one per runtime tag (native/BUILD.md). gz_sha256: the release asset; sha256: the unpacked runner. Uploaded by scripts/release_runners.sh.",
+ "runners": {
+  "v479": {
+   "spec": 479,
+   "commit": "f4786f9087cac84cfab37cbdf1e01c399042653a",
+   "asset": "replay-runner-v479-linux-x86_64.gz",
+   "gz_sha256": "b955a11a951b2922253e5946dc7eab6928975a40994e626998534b49e24a341c",
+   "gz_bytes": 7509706,
+   "sha256": "bfa218ffe48bdcc90fd01768766ab8a1990ee81fa6ba48f2e707c58ac976ccac",
+   "bytes": 20021336
+  },
+  "v481": {
+   "spec": 481,
+   "commit": "6a972693ae9580541225bd37696ac2fee26b8ae9",
+   "asset": "replay-runner-v481-linux-x86_64.gz",
+   "gz_sha256": "a4211af5e17ca833e42a7e0468b0ae0a86f7f868c2977cb742a15df48237499b",
+   "gz_bytes": 7613801,
+   "sha256": "4908078891307ac92cef9ce0be49e7b50871d2dcc827d3eb32274bee0a7dacb5",
+   "bytes": 20328536
+  },
+  "v482": {
+   "spec": 482,
+   "commit": "8cf229f8ef969389d054a4c161b53ffd164a041f",
+   "asset": "replay-runner-v482-linux-x86_64.gz",
+   "gz_sha256": "5a3a2d7a0760061a6233298cfc32d31947d9c6f9609e09816d7d2c1860865289",
+   "gz_bytes": 7715472,
+   "sha256": "38fcae6732b8d8caa8283dba377a32332d16129ad4ef74c6149d892313f4581a",
+   "bytes": 20615328
+  },
+  "v490": {
+   "spec": 490,
+   "commit": "d967d13588834f4f5aaa8ef4c8fc1a865d581462",
+   "asset": "replay-runner-v490-linux-x86_64.gz",
+   "gz_sha256": "12e203546f77047cd1e795149ad3e00eb9e22ac90c7bceb76280daa5ee208fd7",
+   "gz_bytes": 8077983,
+   "sha256": "850f446fe8e77ca273531faabed03fa2aa4e68dc1a559a1781bd8d465b9be96d",
+   "bytes": 21733872
+  },
+  "v491": {
+   "spec": 491,
+   "commit": "be3a11b1a5300bb58d6fbad3c629e4a926bb2f44",
+   "asset": "replay-runner-v491-linux-x86_64.gz",
+   "gz_sha256": "12022ee97a38aaf46466115dc9dca6feb8a7ad8444e8b1494a9493515aaa99ac",
+   "gz_bytes": 8096171,
+   "sha256": "a9a4e985eba52530ec0734862643498a173e0afb139f47a5e75974ef8440d337",
+   "bytes": 21783024
+  },
+  "v492": {
+   "spec": 492,
+   "commit": "541a50d38764acdce23578bd8ba54f80156ffb2a",
+   "asset": "replay-runner-v492-linux-x86_64.gz",
+   "gz_sha256": "d03c414ffa7c71c106655ee3d912e073d89953cd203e5dac6c6326ecf5d84c94",
+   "gz_bytes": 8113218,
+   "sha256": "e88a8ab8d5938d01ae53797a07d57e05d28513f1f7dc65ed837587f8d641fedf",
+   "bytes": 21852656
+  },
+  "v493": {
+   "spec": 493,
+   "commit": "8b407e40988ea7a251abb6dbc07a9ab7d602b740",
+   "asset": "replay-runner-v493-linux-x86_64.gz",
+   "gz_sha256": "f6b1938edb49bcba494c6fb7411c87d842d0e50e85ade42435b70ec8f1a1244f",
+   "gz_bytes": 8133337,
+   "sha256": "0bafa659a940b9cab97c52467165cd4713fdb53f0cd96d1255d82fc4500dfae2",
+   "bytes": 21869016
+  },
+  "v494": {
+   "spec": 494,
+   "commit": "a68c6e8c65411a842fbf69269dc385aa13041391",
+   "asset": "replay-runner-v494-linux-x86_64.gz",
+   "gz_sha256": "88338e908e2bce29f7471181a788db6f68050bdd93d1daa737d85391fedf8c4d",
+   "gz_bytes": 8247922,
+   "sha256": "95deacd67cf7d668bbe2d3d6123c9d2dba2d4da9eaee4f5397ebc90ed66de851",
+   "bytes": 22270568
+  },
+  "v495": {
+   "spec": 495,
+   "commit": "e536e6bf4bfa58f1ec4506dff0147e1f9b1c1900",
+   "asset": "replay-runner-v495-linux-x86_64.gz",
+   "gz_sha256": "45ca8184e624b65369cea66e6b52eca1da73f49470a21445737a9e9f911ad984",
+   "gz_bytes": 8453507,
+   "sha256": "4b3550718c6c1168a80729adc29c410f11aaf6291e5b8b0dd62c440e810caf04",
+   "bytes": 22815336
+  },
+  "v497": {
+   "spec": 497,
+   "commit": "24e1fc7b12ea7ce9d390925dac602ba961997824",
+   "asset": "replay-runner-v497-linux-x86_64.gz",
+   "gz_sha256": "45ca8184e624b65369cea66e6b52eca1da73f49470a21445737a9e9f911ad984",
+   "gz_bytes": 8453507,
+   "sha256": "4b3550718c6c1168a80729adc29c410f11aaf6291e5b8b0dd62c440e810caf04",
+   "bytes": 22815336
+  },
+  "v498": {
+   "spec": 498,
+   "commit": "24df82f16984c684f0380344c27c3715995cb1dd",
+   "asset": "replay-runner-v498-linux-x86_64.gz",
+   "gz_sha256": "457d51a53221545ab0b3bca76015045fb8fba23a4dc5f30bd8e8f6c8937ff4a9",
+   "gz_bytes": 8510023,
+   "sha256": "7786e5a5021c650b6cdfbeda3c46e21b56443241eebb7001b4efc6f7375150ad",
+   "bytes": 23032496
+  },
+  "v499": {
+   "spec": 499,
+   "commit": "3efc1d78cd9f64f8e27a40cada82669295782f5f",
+   "asset": "replay-runner-v499-linux-x86_64.gz",
+   "gz_sha256": "c72eb450901ab2e0197deb821fc2b0a0cc79e2dabac7c1f0d45fdd463194bb79",
+   "gz_bytes": 8539594,
+   "sha256": "13d3eb133c14ed860059e1cb6df74a38970667bb8f5047e4a54904c126fbde0e",
+   "bytes": 23102152
+  },
+  "v501": {
+   "spec": 501,
+   "commit": "5e9fae3aaddeb94f1501307b49ec7f4edede1bfb",
+   "asset": "replay-runner-v501-linux-x86_64.gz",
+   "gz_sha256": "1d11f71caf3bd56d7ef4454bf6bc3e6407adce2287686af499c591ca6ed90d68",
+   "gz_bytes": 8600899,
+   "sha256": "bf87d86d1f4cbb41127fe1a7df57c1d6471dbd4dbc5aac3cca11e08977cd8cf4",
+   "bytes": 23401184
+  },
+  "v502": {
+   "spec": 502,
+   "commit": "5bc718c48d93444b17787504affebda7999fd53a",
+   "asset": "replay-runner-v502-linux-x86_64.gz",
+   "gz_sha256": "02256c9d15808dd7f110fd4965b9b9805f26a043484bed4f4430dc1e75c7a9e5",
+   "gz_bytes": 8678397,
+   "sha256": "87c8acd3c5d34b768b66593a7eb9947fb9a4ca64fa9dc12d681dadd6f97efe3a",
+   "bytes": 23577312
+  }
+ }
+}

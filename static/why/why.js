@@ -251,7 +251,7 @@ function renderVerdict(res, el, extra = {}) {
   const pay = res.pay || {};
   const hk = res.hotkey;
   const t = res.timings || {};
-  const took = t.server_wall_s != null ? `Answered in ${t.server_wall_s.toFixed(1)} s on this server` : t.precompute_wall_s != null ? `Precomputed: the first run took ${t.precompute_wall_s.toFixed(0)} s` : "";
+  const took = t.server_wall_s != null ? (t.first_answer_s != null ? `First read in ${t.first_answer_s.toFixed(1)} s, replaced by this proof at ${t.server_wall_s.toFixed(1)} s on this server` : `Answered in ${t.server_wall_s.toFixed(1)} s on this server`) : t.precompute_wall_s != null ? `Precomputed: the first run took ${t.precompute_wall_s.toFixed(0)} s` : "";
   document.title = `SN${res.netuid} UID ${res.uid ?? res.query.who}: ${(SIDE[v.class] || [])[1] || "verdict"} · Yuma Debugger`;
   el.innerHTML = `
     <p class="who"><b>SN${res.netuid} · UID ${esc(res.uid ?? res.query.who)}</b>${hk ? `<span class="mono">${esc(hk)}</span>` : ""}${res.epochs && res.epochs.E2 ? `<span>epoch ${blk(res.epochs.E2)}</span>` : ""}</p>
@@ -353,10 +353,19 @@ async function whyPage() {
   }
 }
 
+function firstView(f) {
+  if (!f) return "";
+  const checks = (f.checks || []).map(c => `<li>${esc(c.text)}</li>`).join("");
+  return `<section class="first" aria-label="First read"><p class="first-tag">First read, proof running · ${(+f.elapsed_s).toFixed(1)} s · storage only</p>
+    ${(f.lines || []).map(l => `<p class="verdict">${esc(l)}</p>`).join("")}
+    ${checks ? `<ul class="first-checks">${checks}</ul>` : ""}
+    <p class="hint">${esc(f.note || "")}</p></section>`;
+}
+
 function runView(job, el, n, u) {
   const steps = job.steps || [];
-  el.innerHTML = `<div class="run" aria-live="polite"><p class="who"><b>SN${n} · UID ${u}</b></p>
-    <p class="verdict">Rerunning the epoch in subtensor's own code. A new question reads about 250 stored values from the public chain archive, which rate-limits heavy use: usually about a minute, sometimes several when the archive is busy.</p>
+  el.innerHTML = `<div class="run" aria-live="polite"><p class="who"><b>SN${n} · UID ${u}</b></p>${firstView(job.first)}
+    <p class="verdict">${job.first ? "Proof running: r" : "R"}erunning the epoch in subtensor's own code. A new question reads about 250 stored values from the public chain archive, which rate-limits heavy use: usually about a minute, sometimes several when the archive is busy.</p>
     <p class="clock">${job.elapsed_s.toFixed(0)} s</p><div class="bar" role="progressbar" aria-label="Steps done"><i style="width:${Math.min(92, 8 + steps.length * 12)}%"></i></div>
     <ol>${job.status === "queued" ? `<li><span class="t">0 s</span>Waiting for ${job.ahead || 1} question${job.ahead > 1 ? "s" : ""} ahead</li>` : ""}${steps.map(s => `<li><span class="t">${s.t.toFixed(1)} s</span>${esc(s.text)}</li>`).join("")}</ol></div>`;
 }

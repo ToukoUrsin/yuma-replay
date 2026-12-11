@@ -21,4 +21,15 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["yumareplay"]
+# yumareplay.native_data is the repo's native/ folder: the pip install carries spec_tags.json (spec -> subtensor tag)
+# and runners.json (release asset + sha256 of each prebuilt runner) so `yuma why` can fetch and verify a runner.
+packages = ["yumareplay", "yumareplay.native_data"]
+
+[tool.setuptools.package-dir]
+"yumareplay.native_data" = "native"
+
+[tool.setuptools.package-data]
+"yumareplay.native_data" = ["spec_tags.json", "runners.json"]
+
+[tool.setuptools.exclude-package-data]
+"yumareplay.native_data" = ["*.py", "*.sh", "*.md"]

@@ -539,9 +539,21 @@ def make_overrides(d: dict, weights: dict | None = None, values: dict | None = N
     return lines
 
 
+def _native_json(name: str) -> dict | None:
+    """native/<name> from the checkout, or the copy installed with the package (yumareplay.native_data)."""
+    p = REPO / "native" / name
+    if p.exists():
+        return json.loads(p.read_text())
+    try:
+        from importlib import resources
+        f = resources.files("yumareplay.native_data") / name
+        return json.loads(f.read_text()) if f.is_file() else None
+    except (ModuleNotFoundError, FileNotFoundError):
+        return None
+
+
 def spec_tags() -> dict:
-    p = REPO / "native" / "spec_tags.json"
-    return json.loads(p.read_text()) if p.exists() else {"transitions": [], "tags": {}}
+    return _native_json("spec_tags.json") or {"transitions": [], "tags": {}}
 
 
 def spec_for_block(block: int) -> int | None:
@@ -557,8 +569,101 @@ def tag_for_spec(spec: int) -> str:
     return t["tag"] if isinstance(t, dict) else (t or f"v{spec}")
 
 
+# ------------------------------------------------------------------------------------------- runner binaries
+# Where a runner comes from, in order: $YUMA_NATIVE_BIN_DIR/<tag>/replay-runner (the hosted app, or a local build),
+# the user cache ~/.cache/yumareplay/runners/<tag>/replay-runner, or a download of the prebuilt asset from the GitHub
+# release named in native/runners.json, checked against the sha256 pinned there (asset and unpacked binary).
+RUNNER_CACHE = Path(os.environ.get("YUMA_RUNNER_CACHE") or Path.home() / ".cache" / "yumareplay" / "runners")
+
+
+class RunnerUnavailable(RuntimeError):
+    """No native runner for this runtime tag on this machine and none could be fetched (the reason is the message)."""
+
+
+def runners_manifest() -> dict:
+    return _native_json("runners.json") or {"runners": {}}
+
+
+def _cached_runner(tag: str) -> Path:
+    return RUNNER_CACHE / tag / "replay-runner"
+
+
 def runner_path(tag: str) -> Path:
-    return BIN_DIR / tag / "replay-runner"
+    """The runner for `tag` if one is on this machine (bin dir, then user cache); else where a download would go."""
+    p = BIN_DIR / tag / "replay-runner"
+    return p if p.exists() else _cached_runner(tag)
+
+
+def platform_problem(min_glibc: str = "2.39") -> str | None:
+    """Why the prebuilt runners cannot run here (None when they can): they are linux x86_64 binaries needing glibc 2.39+."""
+    import platform
+    if sys.platform != "linux" or platform.machine().lower() not in ("x86_64", "amd64"):
+        return f"prebuilt runners are linux x86_64 only; this is {sys.platform} {platform.machine()}"
+    try:
+        lib, ver = os.confstr("CS_GNU_LIBC_VERSION").split()
+    except (ValueError, OSError, AttributeError):
+        return "prebuilt runners need glibc; this system's C library is not glibc"
+    if tuple(int(x) for x in ver.split(".")[:2]) < tuple(int(x) for x in min_glibc.split(".")[:2]):
+        return f"prebuilt runners need glibc {min_glibc}+; this system has {ver}"
+    return None
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def ensure_runner(tag: str, log=None) -> Path:
+    """Path of a runnable runner for `tag`, downloading and verifying the release asset if needed.
+    Raises RunnerUnavailable with the reason when there is none."""
+    import urllib.request
+    p = runner_path(tag)
+    if p.exists():
+        return p
+    log = log or (lambda m: print(m, file=sys.stderr, flush=True))
+    man = runners_manifest()
+    ent = man.get("runners", {}).get(tag)
+    if ent is None:
+        raise RunnerUnavailable(f"no prebuilt runner for {tag} in native/runners.json (build one: native/build.sh {tag})")
+    if os.environ.get("YUMA_NO_RUNNER_DOWNLOAD") == "1":
+        raise RunnerUnavailable("runner download disabled (YUMA_NO_RUNNER_DOWNLOAD=1)")
+    prob = platform_problem(man.get("min_glibc", "2.39"))
+    if prob:
+        raise RunnerUnavailable(prob)
+    base = os.environ.get("YUMA_RUNNER_URL") or man["base_url"]
+    url = base.rstrip("/") + "/" + ent["asset"]
+    dst = _cached_runner(tag)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    gz_tmp = dst.with_name(f".{ent['asset']}.{os.getpid()}.part")
+    bin_tmp = dst.with_name(f".replay-runner.{os.getpid()}.part")
+    t0 = time.time()
+    log(f"Downloading subtensor's epoch runner {tag} ({ent['gz_bytes'] / 1e6:.1f} MB) from {url}")
+    try:
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r, open(gz_tmp, "wb") as f:
+                while chunk := r.read(1 << 20):
+                    f.write(chunk)
+        except Exception as ex:  # noqa: BLE001 - network, 404, file:// missing: all mean "no runner"
+            raise RunnerUnavailable(f"download of {url} failed: {type(ex).__name__}: {str(ex)[:160]}") from ex
+        got = _sha256(gz_tmp)
+        if got != ent["gz_sha256"]:
+            raise RunnerUnavailable(f"{ent['asset']}: sha256 {got[:16]}... does not match the pinned {ent['gz_sha256'][:16]}...")
+        with gzip.open(gz_tmp, "rb") as g, open(bin_tmp, "wb") as f:
+            while chunk := g.read(1 << 20):
+                f.write(chunk)
+        got = _sha256(bin_tmp)
+        if got != ent["sha256"]:
+            raise RunnerUnavailable(f"unpacked runner {tag}: sha256 {got[:16]}... does not match the pinned {ent['sha256'][:16]}...")
+        os.chmod(bin_tmp, 0o755)
+        os.replace(bin_tmp, dst)
+    finally:
+        for t in (gz_tmp, bin_tmp):
+            t.unlink(missing_ok=True)
+    log(f"Runner {tag} verified (sha256 {ent['sha256'][:16]}...) and cached at {dst} in {time.time() - t0:.1f} s")
+    return dst
 
 
 def parse_output(text: str) -> dict:
@@ -581,6 +686,11 @@ def run(d: dict, tag: str | None = None, overrides: list[str] | None = None, tra
     """Run subtensor's epoch at `tag` (default: the tag of the spec that ran block E-1) on dump `d`."""
     tag = tag or tag_for_spec(d["spec_E-1"])
     exe = Path(binary) if binary else runner_path(tag)
+    if not exe.exists() and not binary:
+        try:
+            exe = ensure_runner(tag)
+        except RunnerUnavailable as ex:
+            raise FileNotFoundError(f"no runner for {tag} at {exe}: {ex} (see native/BUILD.md)") from ex
     if not exe.exists(): raise FileNotFoundError(f"no runner for {tag} at {exe} (see native/BUILD.md)")
     wd = Path(workdir or tempfile.mkdtemp(prefix="yuma-native-"))
     wd.mkdir(parents=True, exist_ok=True)

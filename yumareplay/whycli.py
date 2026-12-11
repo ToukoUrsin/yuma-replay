@@ -27,12 +27,28 @@ def main(argv=None):
     w.add_argument("--base-url", default=os.environ.get("YUMA_WEB_URL", "https://hk-2026-bittensor-global-next.fly.dev"),
                    help="hosted page base URL for the link (env YUMA_WEB_URL)")
     w.add_argument("--offline", action="store_true", help="use the local cache only (no archive reads)")
+    w.add_argument("--first", action="store_true",
+                   help="stop after the first read (phase 1: storage only, no replay); --json prints it as JSON")
     a = ap.parse_args(argv)
     from .whydata import Archive
     from .why import why
     from . import verdict as V
     arch = Archive(offline=True) if a.offline else Archive()
-    res = why(a.netuid, a.who, a.frm, a.to, a.engine, arch)
+    on_first = None
+    if not (a.json or a.md):
+        def on_first(f):
+            V.first_read_terminal(f)
+            if not a.first:
+                sys.stdout.write("Proof running: replaying the epoch in subtensor's own code...\n\n")
+                sys.stdout.flush()
+    res = why(a.netuid, a.who, a.frm, a.to, a.engine, arch, on_first=on_first, first_only=a.first)
+    if a.first:
+        if a.json:
+            f = res.get("first_read")
+            sys.stdout.write(V.to_json({**f, "timings": res.get("timings"), "archive_reads": res.get("archive_reads")} if f else res) + "\n")
+        elif not res.get("first_read"):  # registration verdict: final already
+            V.to_terminal(res)
+        return 0
     if a.json:
         sys.stdout.write(V.to_json(res) + "\n")
     elif a.md:

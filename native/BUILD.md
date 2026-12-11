@@ -89,10 +89,14 @@ The binaries are 23.5 MB each, self-contained except glibc/libgcc, so they are s
    repo before `fly deploy` (Fly's builder uploads untracked files unless `.dockerignore` excludes them), and the
    Dockerfile adds `COPY native-bin /app/native-bin` and `ENV YUMA_NATIVE_BIN_DIR=/app/native-bin`. The script checks
    each file's sha256 against this table first. Cost: about 47 MB of image for two tags.
-2. **Older tags on demand from a GitHub release asset.** Upload each built tag once as an asset
-   (`replay-runner-<tag>`) of a release on the entry repo (needs the repo owner; not done by this agent, which may not
-   push). `native.py` would download a missing tag to `$YUMA_NATIVE_BIN_DIR/<tag>/`, check the sha256 against
-   `spec_tags.json` (add a `sha256` field per tag when the asset is uploaded), `chmod +x`, and cache it on the machine.
+2. **pip installs and missing tags: a GitHub release asset (implemented).** Each built tag is one asset
+   `replay-runner-<tag>-linux-x86_64.gz` (gzip -9 -n) plus `SHA256SUMS` on the release named in `native/runners.json`,
+   which pins the sha256 of each asset and of each unpacked runner and ships inside the package
+   (`yumareplay.native_data`). `native.ensure_runner(tag)` looks in `$YUMA_NATIVE_BIN_DIR/<tag>/`, then
+   `~/.cache/yumareplay/runners/<tag>/` (`YUMA_RUNNER_CACHE`), else downloads the asset (`YUMA_RUNNER_URL` overrides the
+   base URL, e.g. `file:///path/` in tests), checks both hashes, `chmod +x`, and caches it. Not linux x86_64, glibc
+   older than 2.39, a failed download or a hash mismatch: `yuma why` runs the Python port and labels the answer
+   PYTHON FALLBACK with the reason. Upload: `scripts/release_runners.sh` (gh, repo write access; checks every hash first).
 3. **Base image must have glibc 2.39 or newer.** The binaries need GLIBC_2.39 symbols, so Debian 12 bookworm (2.36)
    cannot run them. Pin the app's base to `python:3.12-slim-trixie` (glibc 2.41, the distro the binaries were built
    on) instead of the floating `python:3.12-slim`. The machine size (shared-cpu-1x, 512 MB) is enough: a 256-UID

@@ -44,7 +44,7 @@ def match_line(res: dict) -> str:
     if m.get("E1") is None and (res.get("epochs") or {}).get("E1"):
         parts.append(f"E1 not replayed natively (no runner for spec {e.get('spec_E1')}); its chain-stored value is used")
     eng = e["label"]
-    if e["kind"] == "python":
+    if e["kind"] == "python" and "FALLBACK" not in eng:
         eng += f" (no native runner for spec {e['spec_E2']})" if not e.get("native_runner_for_spec") else " (forced)"
     if res.get("native_mismatch"):
         eng += " (native replay did not match the chain at E2; fell back)"
@@ -149,6 +149,20 @@ def to_markdown(res: dict, base_url: str = "{base_url}") -> str:
 
 
 # ------------------------------------------------------------------------------------------------ terminal
+def first_read_terminal(f: dict, console=None) -> None:
+    """Phase 1 of `yuma why`: the storage-only first read, printed before the replay starts."""
+    from rich.console import Console
+    from rich.markup import escape
+    from rich.panel import Panel
+    con = console or Console()
+    marks = {"pass": "ok", "fail": "!!", "info": "--"}
+    body = "\n".join([f"{marks.get(c['status'], c['status'])} ({c['code']}) {escape(c['text'])}" for c in f.get("checks") or []]
+                     + [escape(x) for x in f.get("lines") or []])
+    con.print(Panel(body or "no first read", title=f"yuma why: SN{f['netuid']} UID {f['uid']} - first read, proof running",
+                    subtitle=f"{f.get('elapsed_s')} s, storage only", border_style="yellow"))
+    con.print(f"[dim]{escape(f.get('note', ''))}[/dim]")
+
+
 def to_terminal(res: dict, console=None) -> None:
     from rich.console import Console
     from rich.markup import escape

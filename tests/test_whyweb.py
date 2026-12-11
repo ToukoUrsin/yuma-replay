@@ -156,4 +156,8 @@ def test_job_runs_engine(env):
     steps = {s["src"]: s for s in res["trace"]["E2"]}
     assert steps["run_epoch.rs:1008"]["name"] == "Consensus" and steps["run_epoch.rs:1008"]["value"] == 0
     assert any("Replaying epoch" in s["text"] for s in j["steps"])
+    # phase 1 came out before the replay: the job carried the first read, then the proof replaced it
+    assert j["first"]["phase"] == 1 and j["first"]["label"] == "first read, proof running"
+    first_step = next(i for i, s in enumerate(j["steps"]) if s["text"].startswith("First read ready"))
+    assert first_step < next(i for i, s in enumerate(j["steps"]) if "Replaying epoch" in s["text"])
     assert c.get("/api/why/34/86", params={"e": 9686953}).json()["status"] == "done"   # saved for the next visitor

@@ -1,0 +1,243 @@
+{
+ "method": "web-work/lat.py: 20 fresh questions (drops not precomputed, one per subnet, seed 11, E1 >= 9,640,000), POST /api/why then poll /api/job until done; wall time from the client",
+ "app": "hk-2026-bittensor-global-next (staging), image debugger-7rc2, Fly shared-cpu-1x 512 MB, one worker",
+ "measured_utc": "2026-12-11 08:11-08:43",
+ "before_round2": {
+  "p50_s": 106,
+  "p90_s": 212
+ },
+ "after": {
+  "n": 20,
+  "done": 20,
+  "p50_s": 63.4,
+  "p90_s": 236.1,
+  "max_s": 453.9,
+  "min_s": 10.4,
+  "mean_s": 99.4
+ },
+ "target_p50_s": 30,
+ "target_met": false,
+ "conditions": "During this run 8 precompute machines and 6 index-backfill machines (drun) were reading the same public archive; the archive was also lagging (one backend ~1,500 blocks behind the head). Server-side split for 6 cases: identity 0.5-11 s, fetch 7-55 s, counterfactual 3-78 s.",
+ "cases": [
+  {
+   "case": "117_185_9691910",
+   "status": "done",
+   "wall_s": 30.4,
+   "server_s": 30.1,
+   "class": "validator_weights_set",
+   "engine": "subtensor v499 (native Rust epoch)",
+   "uids_equal": 208,
+   "uids": 208,
+   "error": null
+  },
+  {
+   "case": "51_197_9669656",
+   "status": "done",
+   "wall_s": 48.8,
+   "server_s": 48.77,
+   "class": "validator_weights_set",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "28_19_9644479",
+   "status": "done",
+   "wall_s": 91.6,
+   "server_s": 90.95,
+   "class": "unexplained",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "76_59_9651768",
+   "status": "done",
+   "wall_s": 85.5,
+   "server_s": 85.4,
+   "class": "validator_weights_set",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "92_59_9663528",
+   "status": "done",
+   "wall_s": 46.7,
+   "server_s": 46.5,
+   "class": "validator_weights",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "118_177_9694069",
+   "status": "done",
+   "wall_s": 43.2,
+   "server_s": 42.94,
+   "class": "validator_weights_set",
+   "engine": "subtensor v501 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "63_18_9694844",
+   "status": "done",
+   "wall_s": 453.9,
+   "server_s": 452.87,
+   "class": "validator_weights",
+   "engine": "subtensor v501 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "132_94_9684567",
+   "status": "done",
+   "wall_s": 12.5,
+   "server_s": 12.46,
+   "class": "validator_weights_set",
+   "engine": "subtensor v499 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "129_4_9685410",
+   "status": "done",
+   "wall_s": 10.4,
+   "server_s": 10.35,
+   "class": "validator_weights",
+   "engine": "subtensor v499 (native Rust epoch)",
+   "uids_equal": 226,
+   "uids": 226,
+   "error": null
+  },
+  {
+   "case": "108_194_9663025",
+   "status": "done",
+   "wall_s": 19.9,
+   "server_s": 19.8,
+   "class": "validator_weights_set",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 218,
+   "uids": 218,
+   "error": null
+  },
+  {
+   "case": "50_19_9648777",
+   "status": "done",
+   "wall_s": 68.9,
+   "server_s": 68.82,
+   "class": "validator_weights_set",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "96_176_9641891",
+   "status": "done",
+   "wall_s": 105.0,
+   "server_s": 104.3,
+   "class": "validator_weights_set",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "48_155_9676139",
+   "status": "done",
+   "wall_s": 63.4,
+   "server_s": 63.2,
+   "class": "validator_weights",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "71_35_9672876",
+   "status": "done",
+   "wall_s": 238.9,
+   "server_s": 237.92,
+   "class": "validator_weights_set",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "61_158_9657046",
+   "status": "done",
+   "wall_s": 208.9,
+   "server_s": 208.73,
+   "class": "validator_weights_set",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "34_10_9645913",
+   "status": "done",
+   "wall_s": 13.5,
+   "server_s": 13.21,
+   "class": "validator_weights",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "49_9_9655618",
+   "status": "done",
+   "wall_s": 22.9,
+   "server_s": 22.51,
+   "class": "validator_weights",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "77_209_9648030",
+   "status": "done",
+   "wall_s": 13.9,
+   "server_s": 13.29,
+   "class": "validator_weights_set",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "80_3_9669627",
+   "status": "done",
+   "wall_s": 173.2,
+   "server_s": 172.38,
+   "class": "validator_weights_set",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  },
+  {
+   "case": "6_176_9643061",
+   "status": "done",
+   "wall_s": 236.1,
+   "server_s": 235.29,
+   "class": "validator_weights_set",
+   "engine": "subtensor v498 (native Rust epoch)",
+   "uids_equal": 256,
+   "uids": 256,
+   "error": null
+  }
+ ]
+}

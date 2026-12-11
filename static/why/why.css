@@ -131,3 +131,8 @@ pre.repro{background:var(--sheet);border:1px solid var(--rule);border-radius:12p
   .t .hide-s{display:none}
   h2{margin-top:44px}
 }
+
+.first{border:1px dashed #b98a1d;border-radius:6px;padding:.75rem 1rem;margin:.75rem 0 1rem;background:#fbf6e8}
+.first-tag{font:600 .8rem/1.2 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8a6410;margin:0 0 .4rem}
+.first .verdict{font-size:1rem;margin:.3rem 0}
+.first-checks{margin:.4rem 0;padding-left:1.1rem;font-size:.9rem;color:#444}

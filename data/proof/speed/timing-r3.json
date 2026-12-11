@@ -1,0 +1,704 @@
+{
+ "method": "scripts/first_timing.py: 20 fresh questions (index pay drops with no precomputed verdict, one per subnet, seed 3, E1 >= 9,640,000), run one after another; each is a new process 'yuma why UID --netuid N --from E1+1 --to E2+5 --first --json' with a new empty YUMA_WHY_CACHE, so wall time includes Python start, bittensor import, archive connect, identity checks, bisect and the storage reads of the first read",
+ "phase": "phase 1 (first read, storage only); the replay (phase 2) is not timed here, see timing-r2.json for full verdicts on the hosted page",
+ "where": "drun Fly machine (ams, daytona-large pool: 4 vCPU / 8 GB), public archive wss://archive.chain.opentensor.ai, not the touko-agents box and not the hosted app",
+ "measured_utc": "2026-12-11",
+ "code": "branch debugger, yumareplay/why.py Why.first_read",
+ "summary": {
+  "n": 20,
+  "ok": 20,
+  "p50_s": 6.72,
+  "p90_s": 7.89,
+  "min_s": 5.99,
+  "max_s": 20.29,
+  "mean_s": 7.53,
+  "under_20s": 19,
+  "target_s": 20,
+  "drop_epoch_matches_index": 20,
+  "with_candidate": 20,
+  "archive_reads_live_median": 25
+ },
+ "slowest_note": "77_2_9656310: 20.3 s, of which 15.7 s identity checks (archive reads slow for that question); the other 19 took 6.0-9.0 s",
+ "cases": [
+  {
+   "case": "91_187_9669616",
+   "wall_s": 6.83,
+   "ok": true,
+   "error": null,
+   "in_process_s": 6.16,
+   "drop_E2": 9669616,
+   "drop_matches_index": true,
+   "u16": [
+    26214,
+    5132
+   ],
+   "candidate": 1,
+   "who_weights": 8,
+   "lines": [
+    "8 of 9 validators, holding 99.8% of stake weight, have UID 187 in their stored Weights row at epoch 9,669,616: UID 1 (39.9% of stake, 7.5% of its row); UID 0 (36.3% of stake, 7.5% of its row); UID 202 (9.6% of stake, 40.0% of its row); UID 139 (9.5% of stake, 7.5% of its row).",
+    "Pay fell at epoch 9,669,616: stored Incentive 26,214 -> 5,132 u16 (epoch before: 9,669,256).",
+    "Weight-history candidate: validator UID 1 (39.9% of stake weight) had 40.0% of its row on you at epoch 9,669,256 and 7.5% at 9,669,616, the largest stake x weight drop (next: UID 0)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.61,
+    "bisect_s": 2.39,
+    "first_read_s": 1.16,
+    "first_answer_s": 6.16,
+    "total_s": 6.16
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "117_168_9675350",
+   "wall_s": 8.97,
+   "ok": true,
+   "error": null,
+   "in_process_s": 8.49,
+   "drop_E2": 9675350,
+   "drop_matches_index": true,
+   "u16": [
+    15099,
+    4793
+   ],
+   "candidate": 7,
+   "who_weights": 6,
+   "lines": [
+    "6 of 10 validators, holding 97.9% of stake weight, have UID 168 in their stored Weights row at epoch 9,675,350: UID 7 (51.4% of stake, 7.3% of its row); UID 0 (32.4% of stake, 7.3% of its row); UID 11 (7.0% of stake, 7.3% of its row); UID 13 (5.8% of stake, 1.7% of its row).",
+    "Pay fell at epoch 9,675,350: stored Incentive 15,099 -> 4,793 u16 (epoch before: 9,674,990).",
+    "Weight-history candidate: validator UID 7 (51.4% of stake weight) had 23.0% of its row on you at epoch 9,674,990 and 7.3% at 9,675,350, the largest stake x weight drop (next: UID 0)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 3.63,
+    "bisect_s": 2.63,
+    "first_read_s": 2.23,
+    "first_answer_s": 8.49,
+    "total_s": 8.49
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "92_43_9686928",
+   "wall_s": 6.9,
+   "ok": true,
+   "error": null,
+   "in_process_s": 6.43,
+   "drop_E2": 9686928,
+   "drop_matches_index": true,
+   "u16": [
+    2263,
+    1561
+   ],
+   "candidate": 3,
+   "who_weights": 5,
+   "lines": [
+    "5 of 5 validators, holding 100.0% of stake weight, have UID 43 in their stored Weights row at epoch 9,686,928: UID 3 (83.0% of stake, 2.3% of its row); UID 170 (12.8% of stake, 3.4% of its row); UID 1 (3.5% of stake, 2.3% of its row); UID 2 (0.6% of stake, 2.3% of its row).",
+    "Pay fell at epoch 9,686,928: stored Incentive 2,263 -> 1,561 u16 (epoch before: 9,686,568).",
+    "Weight-history candidate: validator UID 3 (83.0% of stake weight) had 3.4% of its row on you at epoch 9,686,568 and 2.3% at 9,686,928, the largest stake x weight drop (next: UID 1)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 1.93,
+    "bisect_s": 2.71,
+    "first_read_s": 1.79,
+    "first_answer_s": 6.43,
+    "total_s": 6.43
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "28_238_9648439",
+   "wall_s": 6.0,
+   "ok": true,
+   "error": null,
+   "in_process_s": 5.49,
+   "drop_E2": 9648439,
+   "drop_matches_index": true,
+   "u16": [
+    4077,
+    2186
+   ],
+   "candidate": 3,
+   "who_weights": 10,
+   "lines": [
+    "10 of 12 validators, holding 99.5% of stake weight, have UID 238 in their stored Weights row at epoch 9,648,439: UID 3 (58.5% of stake, 3.3% of its row); UID 18 (24.8% of stake, 3.3% of its row); UID 180 (6.4% of stake, 3.3% of its row); UID 245 (4.2% of stake, 3.3% of its row).",
+    "Pay fell at epoch 9,648,439: stored Incentive 4,077 -> 2,186 u16 (epoch before: 9,648,079).",
+    "Weight-history candidate: validator UID 3 (58.5% of stake weight) had 6.2% of its row on you at epoch 9,648,079 and 3.3% at 9,648,439, the largest stake x weight drop (next: UID 18)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 1.85,
+    "bisect_s": 2.28,
+    "first_read_s": 1.36,
+    "first_answer_s": 5.49,
+    "total_s": 5.49
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "3_4_9640904",
+   "wall_s": 6.37,
+   "ok": true,
+   "error": null,
+   "in_process_s": 5.74,
+   "drop_E2": 9640904,
+   "drop_matches_index": true,
+   "u16": [
+    13107,
+    0
+   ],
+   "candidate": 204,
+   "who_weights": 0,
+   "lines": [
+    "Nobody weights you in storage: none of the 2 validators with stake has UID 4 in its Weights row at epoch 9,640,904. Top by stake weight: UID 204 (100.0%, 4 UIDs weighted), UID 4 (0.0%, 0 UIDs weighted).",
+    "Pay fell at epoch 9,640,904: stored Incentive 13,107 -> 0 u16 (epoch before: 9,640,544).",
+    "Weight-history candidate: validator UID 204 (100.0% of stake weight) had 20.0% of its row on you at epoch 9,640,544 and 0.0% at 9,640,904, the largest stake x weight drop."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.22,
+    "bisect_s": 2.34,
+    "first_read_s": 1.18,
+    "first_answer_s": 5.74,
+    "total_s": 5.74
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "118_56_9644749",
+   "wall_s": 7.47,
+   "ok": true,
+   "error": null,
+   "in_process_s": 6.84,
+   "drop_E2": 9644749,
+   "drop_matches_index": true,
+   "u16": [
+    4942,
+    3031
+   ],
+   "candidate": 0,
+   "who_weights": 12,
+   "lines": [
+    "12 of 17 validators, holding 99.4% of stake weight, have UID 56 in their stored Weights row at epoch 9,644,749: UID 0 (47.4% of stake, 4.5% of its row); UID 28 (23.6% of stake, 4.5% of its row); UID 71 (8.1% of stake, 4.5% of its row); UID 249 (7.8% of stake, 7.5% of its row).",
+    "Pay fell at epoch 9,644,749: stored Incentive 4,942 -> 3,031 u16 (epoch before: 9,644,389).",
+    "Weight-history candidate: validator UID 0 (47.4% of stake weight) had 7.5% of its row on you at epoch 9,644,389 and 4.5% at 9,644,749, the largest stake x weight drop (next: UID 28)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.19,
+    "bisect_s": 3.05,
+    "first_read_s": 1.6,
+    "first_answer_s": 6.84,
+    "total_s": 6.84
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "77_2_9656310",
+   "wall_s": 20.29,
+   "ok": true,
+   "error": null,
+   "in_process_s": 19.62,
+   "drop_E2": 9656310,
+   "drop_matches_index": true,
+   "u16": [
+    7895,
+    1055
+   ],
+   "candidate": 0,
+   "who_weights": 13,
+   "lines": [
+    "13 of 16 validators, holding 99.6% of stake weight, have UID 2 in their stored Weights row at epoch 9,656,310: UID 0 (67.0% of stake, 0.5% of its row); UID 112 (10.4% of stake, 1.6% of its row); UID 81 (10.0% of stake, 1.6% of its row); UID 74 (6.2% of stake, 1.1% of its row).",
+    "Pay fell at epoch 9,656,310: stored Incentive 7,895 -> 1,055 u16 (epoch before: 9,655,950).",
+    "Weight-history candidate: validator UID 0 (67.0% of stake weight) had 12.0% of its row on you at epoch 9,655,950 and 0.5% at 9,656,310, the largest stake x weight drop (next: UID 112)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 15.66,
+    "bisect_s": 2.69,
+    "first_read_s": 1.27,
+    "first_answer_s": 19.62,
+    "total_s": 19.62
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "132_79_9662967",
+   "wall_s": 7.8,
+   "ok": true,
+   "error": null,
+   "in_process_s": 7.09,
+   "drop_E2": 9662967,
+   "drop_matches_index": true,
+   "u16": [
+    1710,
+    338
+   ],
+   "candidate": 0,
+   "who_weights": 2,
+   "lines": [
+    "2 of 2 validators, holding 100.0% of stake weight, have UID 79 in their stored Weights row at epoch 9,662,967: UID 0 (76.1% of stake, 0.5% of its row); UID 1 (23.9% of stake, 0.5% of its row).",
+    "Pay fell at epoch 9,662,967: stored Incentive 1,710 -> 338 u16 (epoch before: 9,662,607).",
+    "Weight-history candidate: validator UID 0 (76.1% of stake weight) had 2.6% of its row on you at epoch 9,662,607 and 0.5% at 9,662,967, the largest stake x weight drop (next: UID 1)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.55,
+    "bisect_s": 3.28,
+    "first_read_s": 1.27,
+    "first_answer_s": 7.09,
+    "total_s": 7.09
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "88_78_9654499",
+   "wall_s": 6.7,
+   "ok": true,
+   "error": null,
+   "in_process_s": 6.05,
+   "drop_E2": 9654499,
+   "drop_matches_index": true,
+   "u16": [
+    1566,
+    47
+   ],
+   "candidate": 0,
+   "who_weights": 13,
+   "lines": [
+    "13 of 33 validators, holding 98.6% of stake weight, have UID 78 in their stored Weights row at epoch 9,654,499: UID 0 (74.3% of stake, 0.1% of its row); UID 153 (9.1% of stake, 0.1% of its row); UID 196 (6.2% of stake, 2.4% of its row); UID 98 (5.5% of stake, 0.1% of its row).",
+    "Pay fell at epoch 9,654,499: stored Incentive 1,566 -> 47 u16 (epoch before: 9,654,139).",
+    "Weight-history candidate: validator UID 0 (74.3% of stake weight) had 2.4% of its row on you at epoch 9,654,139 and 0.1% at 9,654,499, the largest stake x weight drop (next: UID 153)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.12,
+    "bisect_s": 2.68,
+    "first_read_s": 1.25,
+    "first_answer_s": 6.05,
+    "total_s": 6.05
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "43_155_9671104",
+   "wall_s": 6.82,
+   "ok": true,
+   "error": null,
+   "in_process_s": 6.24,
+   "drop_E2": 9671104,
+   "drop_matches_index": true,
+   "u16": [
+    52387,
+    0
+   ],
+   "candidate": 20,
+   "who_weights": 1,
+   "lines": [
+    "1 of 10 validators, holding 0.4% of stake weight, have UID 155 in their stored Weights row at epoch 9,671,104: UID 141 (0.4% of stake, 80.0% of its row).",
+    "Pay fell at epoch 9,671,104: stored Incentive 52,387 -> 0 u16 (epoch before: 9,670,744).",
+    "Weight-history candidate: validator UID 20 (92.8% of stake weight) had 80.0% of its row on you at epoch 9,670,744 and 0.0% at 9,671,104, the largest stake x weight drop (next: UID 217)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 1.92,
+    "bisect_s": 2.79,
+    "first_read_s": 1.53,
+    "first_answer_s": 6.24,
+    "total_s": 6.24
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "71_157_9642276",
+   "wall_s": 6.34,
+   "ok": true,
+   "error": null,
+   "in_process_s": 5.75,
+   "drop_E2": 9642276,
+   "drop_matches_index": true,
+   "u16": [
+    1678,
+    215
+   ],
+   "candidate": 0,
+   "who_weights": 8,
+   "lines": [
+    "8 of 8 validators, holding 100.0% of stake weight, have UID 157 in their stored Weights row at epoch 9,642,276: UID 0 (56.9% of stake, 0.3% of its row); UID 3 (19.8% of stake, 0.3% of its row); UID 72 (10.7% of stake, 2.7% of its row); UID 155 (5.9% of stake, 0.3% of its row).",
+    "Pay fell at epoch 9,642,276: stored Incentive 1,678 -> 215 u16 (epoch before: 9,641,916).",
+    "Weight-history candidate: validator UID 0 (56.9% of stake weight) had 2.7% of its row on you at epoch 9,641,916 and 0.3% at 9,642,276, the largest stake x weight drop (next: UID 3)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 1.89,
+    "bisect_s": 2.64,
+    "first_read_s": 1.22,
+    "first_answer_s": 5.75,
+    "total_s": 5.75
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "124_120_9664543",
+   "wall_s": 6.07,
+   "ok": true,
+   "error": null,
+   "in_process_s": 5.47,
+   "drop_E2": 9664543,
+   "drop_matches_index": true,
+   "u16": [
+    2084,
+    1457
+   ],
+   "candidate": 0,
+   "who_weights": 10,
+   "lines": [
+    "10 of 11 validators, holding 99.9% of stake weight, have UID 120 in their stored Weights row at epoch 9,664,543: UID 0 (60.8% of stake, 2.2% of its row); UID 254 (25.5% of stake, 2.2% of its row); UID 194 (5.7% of stake, 2.2% of its row); UID 125 (5.3% of stake, 3.2% of its row).",
+    "Pay fell at epoch 9,664,543: stored Incentive 2,084 -> 1,457 u16 (epoch before: 9,664,183).",
+    "Weight-history candidate: validator UID 0 (60.8% of stake weight) had 3.2% of its row on you at epoch 9,664,183 and 2.2% at 9,664,543, the largest stake x weight drop (next: UID 254)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 1.91,
+    "bisect_s": 2.5,
+    "first_read_s": 1.07,
+    "first_answer_s": 5.47,
+    "total_s": 5.47
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "48_22_9661019",
+   "wall_s": 6.39,
+   "ok": true,
+   "error": null,
+   "in_process_s": 5.81,
+   "drop_E2": 9661019,
+   "drop_matches_index": true,
+   "u16": [
+    4117,
+    0
+   ],
+   "candidate": 141,
+   "who_weights": 7,
+   "lines": [
+    "7 of 23 validators, holding 1.3% of stake weight, have UID 22 in their stored Weights row at epoch 9,661,019: UID 232 (0.7% of stake, 16.7% of its row); UID 57 (0.2% of stake, 30.0% of its row); UID 205 (0.1% of stake, 30.0% of its row); UID 17 (0.1% of stake, 30.0% of its row).",
+    "Pay fell at epoch 9,661,019: stored Incentive 4,117 -> 0 u16 (epoch before: 9,660,659).",
+    "Weight-history candidate: validator UID 141 (81.4% of stake weight) had 6.2% of its row on you at epoch 9,660,659 and 0.0% at 9,661,019, the largest stake x weight drop (next: UID 133)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.04,
+    "bisect_s": 2.65,
+    "first_read_s": 1.12,
+    "first_answer_s": 5.81,
+    "total_s": 5.81
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "7_117_9674872",
+   "wall_s": 7.4,
+   "ok": true,
+   "error": null,
+   "in_process_s": 6.77,
+   "drop_E2": 9674872,
+   "drop_matches_index": true,
+   "u16": [
+    2886,
+    0
+   ],
+   "candidate": 0,
+   "who_weights": 0,
+   "lines": [
+    "Nobody weights you in storage: none of the 4 validators with stake has UID 117 in its Weights row at epoch 9,674,872. Top by stake weight: UID 0 (61.3%, 21 UIDs weighted), UID 1 (31.4%, 21 UIDs weighted), UID 40 (6.1%, 21 UIDs weighted), UID 50 (1.1%, 21 UIDs weighted).",
+    "Pay fell at epoch 9,674,872: stored Incentive 2,886 -> 0 u16 (epoch before: 9,674,512).",
+    "Weight-history candidate: validator UID 0 (61.3% of stake weight) had 4.4% of its row on you at epoch 9,674,512 and 0.0% at 9,674,872, the largest stake x weight drop (next: UID 1)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.47,
+    "bisect_s": 3.29,
+    "first_read_s": 1.0,
+    "first_answer_s": 6.77,
+    "total_s": 6.77
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "73_133_9689074",
+   "wall_s": 6.25,
+   "ok": true,
+   "error": null,
+   "in_process_s": 5.72,
+   "drop_E2": 9689074,
+   "drop_matches_index": true,
+   "u16": [
+    65535,
+    0
+   ],
+   "candidate": 0,
+   "who_weights": 2,
+   "lines": [
+    "2 of 17 validators, holding 1.3% of stake weight, have UID 133 in their stored Weights row at epoch 9,689,074: UID 61 (1.2% of stake, 100.0% of its row); UID 77 (0.0% of stake, 100.0% of its row).",
+    "Pay fell at epoch 9,689,074: stored Incentive 65,535 -> 0 u16 (epoch before: 9,688,714).",
+    "Weight-history candidate: validator UID 0 (77.8% of stake weight) had 100.0% of its row on you at epoch 9,688,714 and 0.0% at 9,689,074, the largest stake x weight drop (next: UID 166)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.02,
+    "bisect_s": 2.47,
+    "first_read_s": 1.22,
+    "first_answer_s": 5.72,
+    "total_s": 5.72
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "63_18_9674324",
+   "wall_s": 6.72,
+   "ok": true,
+   "error": null,
+   "in_process_s": 6.21,
+   "drop_E2": 9674324,
+   "drop_matches_index": true,
+   "u16": [
+    65513,
+    2
+   ],
+   "candidate": 147,
+   "who_weights": 8,
+   "lines": [
+    "8 of 9 validators, holding 96.6% of stake weight, have UID 18 in their stored Weights row at epoch 9,674,324: UID 147 (85.7% of stake, 0.0% of its row); UID 12 (5.2% of stake, 0.0% of its row); UID 141 (3.6% of stake, 100.0% of its row); UID 188 (1.1% of stake, 100.0% of its row).",
+    "Pay fell at epoch 9,674,324: stored Incentive 65,513 -> 2 u16 (epoch before: 9,673,964).",
+    "Weight-history candidate: validator UID 147 (85.7% of stake weight) had 100.0% of its row on you at epoch 9,673,964 and 0.0% at 9,674,324, the largest stake x weight drop (next: UID 42)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.24,
+    "bisect_s": 2.88,
+    "first_read_s": 1.09,
+    "first_answer_s": 6.21,
+    "total_s": 6.21
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "1_151_9643413",
+   "wall_s": 5.99,
+   "ok": true,
+   "error": null,
+   "in_process_s": 5.43,
+   "drop_E2": 9643413,
+   "drop_matches_index": true,
+   "u16": [
+    13241,
+    0
+   ],
+   "candidate": 252,
+   "who_weights": 6,
+   "lines": [
+    "6 of 10 validators, holding 11.6% of stake weight, have UID 151 in their stored Weights row at epoch 9,643,413: UID 26 (7.9% of stake, 19.8% of its row); UID 28 (1.3% of stake, 19.7% of its row); UID 52 (1.3% of stake, 19.7% of its row); UID 30 (1.0% of stake, 19.7% of its row).",
+    "Pay fell at epoch 9,643,413: stored Incentive 13,241 -> 0 u16 (epoch before: 9,643,314).",
+    "Weight-history candidate: validator UID 252 (76.4% of stake weight) had 19.7% of its row on you at epoch 9,643,314 and 0.0% at 9,643,413, the largest stake x weight drop (next: UID 253)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 1.89,
+    "bisect_s": 2.41,
+    "first_read_s": 1.13,
+    "first_answer_s": 5.43,
+    "total_s": 5.43
+   },
+   "archive_reads": {
+    "live": 24,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "103_79_9664206",
+   "wall_s": 6.67,
+   "ok": true,
+   "error": null,
+   "in_process_s": 6.14,
+   "drop_E2": 9664206,
+   "drop_matches_index": true,
+   "u16": [
+    4274,
+    2982
+   ],
+   "candidate": 0,
+   "who_weights": 3,
+   "lines": [
+    "3 of 8 validators, holding 96.7% of stake weight, have UID 79 in their stored Weights row at epoch 9,664,206: UID 0 (61.9% of stake, 4.5% of its row); UID 1 (31.8% of stake, 4.5% of its row); UID 88 (3.0% of stake, 6.5% of its row).",
+    "Pay fell at epoch 9,664,206: stored Incentive 4,274 -> 2,982 u16 (epoch before: 9,663,846).",
+    "Weight-history candidate: validator UID 0 (61.9% of stake weight) had 6.5% of its row on you at epoch 9,663,846 and 4.5% at 9,664,206, the largest stake x weight drop (next: UID 1)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.11,
+    "bisect_s": 2.35,
+    "first_read_s": 1.69,
+    "first_answer_s": 6.14,
+    "total_s": 6.14
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "56_184_9649491",
+   "wall_s": 6.67,
+   "ok": true,
+   "error": null,
+   "in_process_s": 6.15,
+   "drop_E2": 9649491,
+   "drop_matches_index": true,
+   "u16": [
+    2089,
+    0
+   ],
+   "candidate": 119,
+   "who_weights": 3,
+   "lines": [
+    "3 of 14 validators, holding 1.1% of stake weight, have UID 184 in their stored Weights row at epoch 9,649,491: UID 26 (0.9% of stake, 4.5% of its row); UID 205 (0.1% of stake, 8.2% of its row); UID 122 (0.1% of stake, 0.0% of its row).",
+    "Pay fell at epoch 9,649,491: stored Incentive 2,089 -> 0 u16 (epoch before: 9,649,131).",
+    "Weight-history candidate: validator UID 119 (22.7% of stake weight) had 8.2% of its row on you at epoch 9,649,131 and 0.0% at 9,649,491, the largest stake x weight drop (next: UID 101)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.2,
+    "bisect_s": 2.68,
+    "first_read_s": 1.27,
+    "first_answer_s": 6.15,
+    "total_s": 6.15
+   },
+   "archive_reads": {
+    "live": 25,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  },
+  {
+   "case": "18_42_9644613",
+   "wall_s": 7.89,
+   "ok": true,
+   "error": null,
+   "in_process_s": 7.36,
+   "drop_E2": 9644613,
+   "drop_matches_index": true,
+   "u16": [
+    1426,
+    53
+   ],
+   "candidate": 84,
+   "who_weights": 9,
+   "lines": [
+    "9 of 10 validators, holding 99.9% of stake weight, have UID 42 in their stored Weights row at epoch 9,644,613: UID 84 (58.2% of stake, 0.1% of its row); UID 15 (16.8% of stake, 2.2% of its row); UID 56 (7.3% of stake, 0.1% of its row); UID 26 (6.1% of stake, 0.1% of its row).",
+    "Pay fell at epoch 9,644,613: stored Incentive 1,426 -> 53 u16 (epoch before: 9,642,813).",
+    "Weight-history candidate: validator UID 84 (58.2% of stake weight) had 2.2% of its row on you at epoch 9,642,813 and 0.1% at 9,644,613, the largest stake x weight drop (next: UID 87)."
+   ],
+   "unavailable": null,
+   "timings": {
+    "identity_s": 2.09,
+    "bisect_s": 3.97,
+    "first_read_s": 1.29,
+    "first_answer_s": 7.36,
+    "total_s": 7.36
+   },
+   "archive_reads": {
+    "live": 28,
+    "cached": 1,
+    "refusals": 0,
+    "retries": 0
+   }
+  }
+ ]
+}
