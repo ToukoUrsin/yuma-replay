@@ -25,6 +25,7 @@ from pathlib import Path
 
 ARCHIVE = "wss://archive.chain.opentensor.ai:443"
 LITE = "wss://entrypoint-finney.opentensor.ai:443"
+LITE_WINDOW = 170  # blocks: an epoch this recent is read from the lite endpoint (state kept ~256 blocks)
 P = "SubtensorModule"
 MECH_STRIDE = 4096  # NetUidStorageIndex = mech_id * 4096 + netuid
 TEST_NAME = "tests::replay_harness::replay_harness"
@@ -169,13 +170,36 @@ async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
                     ncalls[0] += 1
                     if attempt == 0:
                         return await asyncio.wait_for(S.request(method, params), timeout=90)
-                    return await fresh(method, params, url if attempt % 3 else LITE)
+                    return await fresh(method, params, url if attempt % 3 else (ARCHIVE if url == LITE else LITE))
                 except Exception as ex:  # rate limit / backend without the block / hung socket: retry on a new socket
                     wait = 0 if attempt == 0 else min(120, 5 * 2 ** (attempt - 1))
                     log(f"rpc {method} failed ({str(ex)[:120]}), retry in {wait}s")
                     await asyncio.sleep(wait)
             raise RuntimeError(f"rpc {method} failed 8 times")
 
+        if E is None and url != LITE:
+            # Prefer the lite (pruning) endpoint when the latest epoch is still inside its ~256-block state window:
+            # one consistent set of recent-state nodes, no archive backends that lag or have discarded the state,
+            # and no historical-work rate limit.
+            try:
+                import websockets
+                codec_l = await c._runtimes.codec_at(await rq("chain_getFinalizedHead", []))  # key layout only
+                kl = "0x" + codec_l.storage_key(codec_l.storage_entry(P, "LastMechansimStepBlock"), [netuid]).hex()
+                async with websockets.connect(LITE, max_size=2 ** 24, open_timeout=30) as ws:  # one socket: the lite
+                    async def lq(method, params):                                           # endpoint rate-limits connects
+                        await ws.send(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
+                        r = json.loads(await asyncio.wait_for(ws.recv(), timeout=60))
+                        if "error" in r: raise RuntimeError(str(r["error"]))
+                        return r["result"]
+                    lhead = int((await lq("chain_getHeader", []))["number"], 16)
+                    lh = await lq("chain_getBlockHash", [lhead - 2])
+                    rl = await lq("state_queryStorageAt", [[kl], lh])
+                El = int.from_bytes(bytes.fromhex(rl[0]["changes"][0][1][2:]), "little")
+                if 3 <= lhead - El <= LITE_WINDOW:
+                    log(f"sn{netuid}: epoch {El} is {lhead - El} blocks old, reading it from the lite endpoint")
+                    return await _dump(netuid, El, LITE, log)
+            except Exception as ex:
+                log(f"lite probe failed ({str(ex)[:120]}), using the archive")
         if E is None:
             # The public archive routes calls over backends whose heads differ by hundreds of blocks; take the latest
             # epoch as of the lowest head seen, so every backend can serve E-2..E+1.

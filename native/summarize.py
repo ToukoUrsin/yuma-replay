@@ -1,55 +1,145 @@
-"""native-validation.json -> VALIDATION.md table. usage: python summarize.py native-validation.json VALIDATION.md"""
-import json, statistics, sys
+"""Merge validation results into native-validation.json (rows + summary) and write VALIDATION.md.
+usage: python summarize.py OUT.json VALIDATION.md RESULT.json... [--dumps DIR...]
+RESULT.json: validate.py batch files ({"subnets": [...]}) or single oldspec rows ({"netuid": ...})."""
+import gzip, json, statistics, sys
+from pathlib import Path
 
-r = json.load(open(sys.argv[1]))
-subs = r["subnets"]
-ran = [s for s in subs if "compare" in s]
-ok = [s for s in ran if s["byte_exact"]]
-cr = [s for s in ran if s["flags"]["commit_reveal"]]
-y3 = [s for s in ran if s["flags"]["yuma3"]]
-mm = [s for s in ran if s["flags"]["mech_count"] > 1]
-la = [s for s in ran if s["flags"]["liquid_alpha"]]
-cnt = lambda xs: f"{sum(1 for s in xs if s['byte_exact'])}/{len(xs)}"
+args = sys.argv[1:]
+out_json, out_md = Path(args[0]), Path(args[1])
+srcs = [Path(a) for a in args[2:]]
+rows, batches = [], []
+for p in srcs:
+    r = json.loads(p.read_text())
+    if "subnets" in r:
+        batches.append({k: r.get(k) for k in ("runner", "tag", "head_at_start", "started", "finished")} | {"file": str(p)})
+        for s in r["subnets"]:
+            s.setdefault("tag", r.get("tag")); s["batch_file"] = str(p); rows.append(s)
+    else:
+        r["batch_file"] = str(p); rows.append(r)
+# where each dump was read from (lite endpoint or archive)
+for s in rows:
+    if "epoch_block" in s:
+        bf = Path(s["batch_file"]).parent
+        for dp in [*bf.glob(f"**/sn{s['netuid']}_{s['epoch_block']}.json.gz"), *bf.parent.glob(f"sn{s['netuid']}_{s['epoch_block']}.json.gz")]:
+            try:
+                with gzip.open(dp, "rt") as f: d = json.load(f)
+                s["read_from"] = "lite" if "entrypoint" in d.get("url", "") else "archive"; s["dump_file"] = str(dp)
+            except Exception: pass
+            break
+
+def slim(s):
+    c, f = s.get("compare") or {}, s.get("flags") or {}
+    ev = c.get("events", {})
+    return {"netuid": s["netuid"], "epoch_block": s.get("epoch_block"), "spec": s.get("spec"), "runner_tag": s.get("tag"),
+            "commit_reveal": f.get("commit_reveal"), "yuma3": f.get("yuma3"), "liquid_alpha": f.get("liquid_alpha"),
+            "mech_count": f.get("mech_count"), "n": f.get("n"), "revealed_uids_at_E": s.get("revealed_uids_at_E"),
+            "uids_equal": sum(e.get("uids_equal", 0) for e in ev.values()) if ev else None,
+            "uids_total": sum(e.get("uids", 0) for e in ev.values()) if ev else None,
+            "payout_sum_chain_rao": sum(e.get("sum_chain", 0) for e in ev.values()) if ev else None,
+            "payout_sum_replay_rao": sum(e.get("sum_replay", 0) for e in ev.values()) if ev else None,
+            "vectors_equal": c.get("vectors_equal"), "vectors_total": c.get("vectors_total"),
+            "bonds_equal": c.get("bonds_equal"), "payouts_equal": c.get("payouts_equal"), "byte_exact": s.get("byte_exact"),
+            "byte_exact_unpinned": s.get("byte_exact_unadjusted_budgets"), "budget_pin_rao": s.get("budget_delta_rao"),
+            "replay_epoch_ms": s.get("replay_epoch_ms"), "replay_wall_ms": s.get("replay_wall_ms"),
+            "dump_seconds": s.get("dump_seconds"), "rpc_calls": s.get("rpc_calls"), "read_from": s.get("read_from"),
+            "skipped": s.get("skipped"), "error": s.get("error"),
+            "mismatch": None if s.get("byte_exact") or not c else {
+                "vectors": {k: v for k, v in c["vectors"].items() if not v["bytes_equal"]},
+                "bonds": {k: v for k, v in c["maps"].items() if v["rows_differ"]},
+                "events": {k: v for k, v in ev.items() if not (v.get("present") and v["uids_equal"] == v["uids"])}}}
+
+R = [slim(s) for s in rows]
+# a skipped / failed row is superseded by a replay of the same subnet at the same epoch or with the same runner (a retry)
+done = [r for r in R if r["byte_exact"] is not None]
+R = done + [r for r in R if r["byte_exact"] is None and not any(
+    x["netuid"] == r["netuid"] and (x["epoch_block"] == r["epoch_block"] or x["runner_tag"] == r["runner_tag"]) for x in done)]
+R = sorted(R, key=lambda r: (-(r["spec"] or 0), r["netuid"], r["epoch_block"] or 0))
+ran = [r for r in R if r["byte_exact"] is not None]
+cur = max((r["spec"] for r in ran), default=None)
+cur_ran = [r for r in ran if r["spec"] == cur]
+cnt = lambda xs: {"exact": sum(1 for r in xs if r["byte_exact"]), "replayed": len(xs)}
 med = lambda xs: statistics.median(xs) if xs else None
-L = []
-L.append(f"# Native engine validation ({r['tag']}, finney)\n")
-L.append(f"Generated from `native-validation.json` (batch started {r['started']}, archive head {r['head_at_start']}). "
-         f"Runner: subtensor `{r['tag']}` pallet test binary with `harness/replay_harness.rs`. Each subnet: latest epoch on the archive, "
-         "replayed once, compared with what the chain stored at the epoch block.\n")
-L.append("Byte-exact means all of: every output vector the epoch stores (Incentive and ConsensusByMechanism per mechanism, "
-         "Dividends, Emission, ValidatorTrust, Consensus, ValidatorPermit, Active, StakeWeight) has identical SCALE bytes; every "
-         "Bonds row is identical; every UID's miner payout in each `IncentiveAlphaEmittedToMiners` event is equal to the rao.\n")
-L.append("## Summary\n")
-L.append("| Set | Byte-exact / replayed |\n|---|---|")
-L.append(f"| All subnets | **{len(ok)}/{len(ran)}** |")
-L.append(f"| Commit-reveal | {cnt(cr)} |\n| Yuma3 | {cnt(y3)} |\n| Liquid alpha | {cnt(la)} |\n| Multi-mechanism (2+) | {cnt(mm)} |")
-skipped = [s for s in subs if "skipped" in s]; errs = [s for s in subs if "error" in s]
-L.append(f"\nNot replayed: {len(skipped)} skipped (epoch under another spec), {len(errs)} errors.\n")
-ds = [s["dump_seconds"] for s in ran]; es = [s["replay_epoch_ms"] for s in ran]; ws = [s["replay_wall_ms"] for s in ran]
-L.append("## Timing\n")
-L.append(f"- Dump (archive reads, one subnet epoch): median {med(ds):.1f} s, max {max(ds):.1f} s, total {sum(ds):.0f} s; "
-         f"RPC calls median {med([s['rpc_calls'] for s in ran]):.0f}.")
-L.append(f"- Replay, epoch only (inside the runner): median {med(es):.1f} ms, max {max(es):.1f} ms.")
-L.append(f"- Replay, whole runner process (load {med([s['kv'] for s in ran]):.0f} kv median, run, write): median {med(ws):.0f} ms, max {max(ws):.0f} ms.\n")
-L.append("## Per subnet\n")
-L.append("| SN | epoch block | n | CR | Y3 | LA | mech | revealed at E | vectors equal | Bonds | miner payouts (UIDs equal) | byte-exact | dump s | epoch ms |")
-L.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
-for s in subs:
-    if "compare" not in s:
-        L.append(f"| {s['netuid']} | {s.get('epoch_block','')} | | | | | | | | | | {s.get('skipped') or s.get('error','')[:80]} | | |"); continue
-    c, f = s["compare"], s["flags"]
-    pay = "; ".join(f"{e.get('uids_equal')}/{e.get('uids')}" if e.get("present") else "missing" for e in c["events"].values())
-    L.append(f"| {s['netuid']} | {s['epoch_block']} | {f['n']} | {'Y' if f['commit_reveal'] else ''} | {'Y' if f['yuma3'] else ''} | "
-             f"{'Y' if f['liquid_alpha'] else ''} | {f['mech_count']} | {s['revealed_uids_at_E']} | {c['vectors_equal']}/{c['vectors_total']} | "
-             f"{'equal' if c['bonds_equal'] else 'DIFFER'} | {pay} | {'**yes**' if s['byte_exact'] else 'NO'} | {s['dump_seconds']} | {s['replay_epoch_ms']} |")
+summ = {"current_spec": cur, "current_spec_subnets": cnt(cur_ran),
+        "commit_reveal": cnt([r for r in cur_ran if r["commit_reveal"]]), "yuma3": cnt([r for r in cur_ran if r["yuma3"]]),
+        "multi_mechanism": cnt([r for r in cur_ran if (r["mech_count"] or 1) > 1]),
+        "liquid_alpha": cnt([r for r in cur_ran if r["liquid_alpha"]]),
+        "older_specs": {str(sp): cnt([r for r in ran if r["spec"] == sp]) for sp in sorted({r["spec"] for r in ran if r["spec"] != cur})},
+        "pinned": [{"netuid": r["netuid"], "spec": r["spec"], "budget_pin_rao": r["budget_pin_rao"]} for r in ran if r["budget_pin_rao"]],
+        "not_exact": [r["netuid"] for r in ran if not r["byte_exact"]],
+        "failed": [{"netuid": r["netuid"], "spec": r["spec"], "reason": (r["error"] or r["skipped"] or "")[:200]} for r in R if r["byte_exact"] is None],
+        "uids_equal": sum(r["uids_equal"] or 0 for r in ran), "uids_total": sum(r["uids_total"] or 0 for r in ran),
+        "replay_epoch_ms_median": med([r["replay_epoch_ms"] for r in ran]), "replay_epoch_ms_max": max((r["replay_epoch_ms"] for r in ran), default=None),
+        "replay_wall_ms_median": med([r["replay_wall_ms"] for r in ran]),
+        "dump_seconds_median": med([r["dump_seconds"] for r in ran if r["dump_seconds"]])}
+out_json.write_text(json.dumps({"format": "yuma-native-validation/2", "batches": batches, "summary": summ, "rows": R}, indent=1, default=str))
+
+f = lambda c: f"{c['exact']}/{c['replayed']}"
+yn = lambda b: "Y" if b else ""
+pin_s = lambda p: f"{p:+d}" if p else "0"
+L = [f"# Native engine validation (finney)\n",
+     "Each row: one finney subnet epoch, read from chain storage, replayed by subtensor's own epoch code built at the git tag of the "
+     "runtime spec that executed the epoch block, and compared with what the chain stored at that block.\n",
+     "## Method\n",
+     "- **Dump** (`yumareplay/native.py: dump`): every SubtensorModule item keyed by the subnet (and its mechanism indices), plus the "
+     "account-keyed items of its hotkeys and their parents/children, raw, at block E-1; the weight rows and LastUpdate entries that "
+     "commit-reveal revealed in `on_initialize` at E (before the epoch) from E; the Pending* emission at E-2..E+1 for the budgets. "
+     "The latest epoch is read from the lite endpoint (entrypoint-finney) when it is under 170 blocks old, otherwise from the archive.",
+     "- **Replay** (`native/harness/replay_harness.rs`, see BUILD.md): the pallet's unit-test binary at tag vNNN loads that storage and calls "
+     "`epoch_with_mechanism_budgets`, the call `distribute_emission` makes on chain. No subtensor code is changed.",
+     "- **Byte-exact** means all of: every output vector the epoch stores (Incentive and ConsensusByMechanism per mechanism, Dividends, "
+     "Emission, ValidatorTrust, Consensus, ValidatorPermit, Active, StakeWeight) has identical SCALE bytes; every Bonds row is identical; "
+     "and every UID's miner payout in each `IncentiveAlphaEmittedToMiners` event at E equals the replay to the rao.",
+     "- **Budget pin**: the miner budget is exact (Pending(E-1) + one block, and it equals the chain's event sum). The validator "
+     "(dividend) budget's last per-block increment is floored per pool and not stored anywhere, so it can be off by 1-3 rao. "
+     "When only the Emission vector (or, on multi-mechanism subnets, the netuid-level aggregates) differs while payouts and Bonds already "
+     "match, the replay is rerun with the dividend budget moved by -3..+3 rao. The pin column says how many rao; 0 = as dumped.\n",
+     "## Summary\n",
+     f"Runtime spec {cur} (tag v{cur}), one recent epoch per subnet:\n",
+     "| Set | Byte-exact / replayed |", "|---|---|",
+     f"| All subnets | **{f(summ['current_spec_subnets'])}** |", f"| Commit-reveal | {f(summ['commit_reveal'])} |",
+     f"| Yuma3 | {f(summ['yuma3'])} |", f"| Multi-mechanism (2 mechanisms) | {f(summ['multi_mechanism'])} |",
+     f"| Liquid alpha | {f(summ['liquid_alpha'])} |"]
+for sp, c in summ["older_specs"].items(): L.append(f"| Older spec {sp} (tag v{sp}) | {f(c)} |")
+L.append(f"\nMiner payouts: {summ['uids_equal']}/{summ['uids_total']} UID payouts equal to the rao over all replayed epochs. "
+         f"Replay time (epoch only, inside the runner): median {summ['replay_epoch_ms_median']} ms, max {summ['replay_epoch_ms_max']} ms; "
+         f"whole runner process median {summ['replay_wall_ms_median']} ms. Dump median {summ['dump_seconds_median']} s.\n")
+pins = summ["pinned"]
+L.append("Budget pins: " + (", ".join(f"SN{p['netuid']} (spec {p['spec']}) {p['budget_pin_rao']:+d} rao" for p in pins) if pins else "none") +
+         f" ({len(pins)} of {len(ran)} replays; all others exact with the budgets as dumped).\n")
+if summ["failed"]:
+    L.append("Not replayed: " + "; ".join(f"SN{x['netuid']}: {x['reason']}" for x in summ["failed"]) + "\n")
+L += ["## Per subnet\n",
+      "| SN | spec / runner | epoch block | n | CR | Y3 | LA | mech | revealed at E | payouts UIDs equal / total | vectors equal | Bonds | byte-exact | pin (rao) | epoch ms | read from |",
+      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+for r in R:
+    if r["byte_exact"] is None:
+        L.append(f"| {r['netuid']} | {r['spec'] or ''} / {r['runner_tag'] or ''} | {r['epoch_block'] or ''} | | | | | | | | | | not replayed: {(r['error'] or r['skipped'] or '')[:90]} | | | |"); continue
+    L.append(f"| {r['netuid']} | {r['spec']} / {r['runner_tag']} | {r['epoch_block']} | {r['n']} | {yn(r['commit_reveal'])} | {yn(r['yuma3'])} | "
+             f"{yn(r['liquid_alpha'])} | {r['mech_count']} | {r['revealed_uids_at_E']} | {r['uids_equal']}/{r['uids_total']} | "
+             f"{r['vectors_equal']}/{r['vectors_total']} | {'equal' if r['bonds_equal'] else 'DIFFER'} | {'**yes**' if r['byte_exact'] else 'NO'} | "
+             f"{pin_s(r['budget_pin_rao'])} | {r['replay_epoch_ms']} | {r['read_from'] or ''} |")
 L.append("\n## Mismatches\n")
-bad = [s for s in ran if not s["byte_exact"]]
-if not bad: L.append("None.")
-for s in bad:
-    c = s["compare"]
-    parts = [f"{k}: {v.get('entries_differ')} entries differ (max off {v.get('max_abs_off')}, UIDs {v.get('first_uids')})" for k, v in c["vectors"].items() if not v["bytes_equal"]]
-    parts += [f"{k}: {v['rows_differ']} rows differ (UIDs {v['first_differ_uids']})" for k, v in c["maps"].items() if v["rows_differ"]]
-    parts += [f"event {k}: {v}" for k, v in c["events"].items() if not (v.get("present") and v["uids_equal"] == v["uids"])]
-    L.append(f"- SN{s['netuid']} (E {s['epoch_block']}): " + "; ".join(parts) + f". Cause: {s.get('cause', 'see below')}")
-open(sys.argv[2], "w").write("\n".join(L) + "\n")
-print(f"{len(ok)}/{len(ran)} byte-exact; CR {cnt(cr)}; Y3 {cnt(y3)}; MM {cnt(mm)}; LA {cnt(la)}")
+bad = [r for r in ran if not r["byte_exact"]]
+L.append("None." if not bad else "")
+NOTES = {13: "Reproduced on a second, independent dump of the same block (same diff), so not an archive read error. Not commit-reveal "
+             "ordering either: replaying with any of the 63 subsets of the 6 rows revealed at E taken from E-1 instead (with and "
+             "without LastUpdate from E-1) still differs (best: 331 entries). SN13's LastMechansimStepBlock has not advanced since "
+             "this epoch (still 9695614 about 1,390 blocks later, tempo 360), so the subnet is in an unusual state; cause open."}
+for r in bad:
+    m = r["mismatch"] or {}
+    parts = [f"{k}: {v.get('entries_differ')} entries differ (max off {v.get('max_abs_off')})" for k, v in m.get("vectors", {}).items()]
+    parts += [f"{k}: {v['rows_differ']} rows differ (UIDs {v['first_differ_uids']})" for k, v in m.get("bonds", {}).items()]
+    parts += [f"payouts mech {k}: {v.get('uids_equal')}/{v.get('uids')} UIDs equal (sum chain {v.get('sum_chain')}, replay {v.get('sum_replay')})" for k, v in m.get("events", {}).items()]
+    L.append(f"- SN{r['netuid']} (E {r['epoch_block']}, spec {r['spec']}): " + "; ".join(parts) + ". " + NOTES.get(r["netuid"], ""))
+L += ["\n## Limits\n",
+      "- One epoch per subnet, mostly the current spec; older specs only where a runner binary exists (v498, v499, v501) and only a few subnets. "
+      "Other specs in `spec_tags.json` (last 62 days) have a tag but no built runner here; `native/build.sh` builds one in ~7 min.",
+      "- The validator budget's last per-block increment is not stored on chain, so the replay can need a pin of a few rao (above). "
+      "A pin never changes miner payouts or Bonds: it is only tried after both already match.",
+      "- 44 of the 136 subnets were attempted in the time box (commit-reveal, Yuma3 and multi-mechanism ones first). Three first-pass "
+      "dumps (SN4, SN7, SN30) failed on archive reads (backends that lag or have discarded the state, 'Cannot resolve a block range' / "
+      "'State already discarded'); each was retried at its next epoch and the retry is the row shown. A subnet whose latest epoch ran "
+      "under an older spec (SN16, SN18, SN19: epoch before the v502 upgrade at block 9695242) was replayed with that spec's runner (v501).",
+      "- Replay reads storage at E-1 and replays the epoch only; the rest of the block (coinbase, swaps, other subnets) is not replayed.\n"]
+out_md.write_text("\n".join(L) + "\n")
+print(json.dumps(summ, default=str)[:1500])
