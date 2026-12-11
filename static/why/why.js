@@ -45,15 +45,25 @@ const SIDE = {
   validator_stake: ["them", "A validator's stake changed."],
   activity_cutoff: ["them", "A validator stopped setting weights and went past the activity cutoff."],
   ghost_commit: ["them", "A validator's commit-reveal reveal changed its weights."],
+  commit_reveal_mask: ["them", "Validators weight you, but each still had a weight commit pending from before you registered, so the epoch drops those weights."],
+  ghost_commit_validator: ["you", "Your own older weight commit was revealed after your newest one and overwrote it."],
   mixed: ["them", "Several validator inputs together explain it."],
   hyperparameter: ["subnet", "A subnet hyperparameter changed."],
   runtime: ["chain", "A runtime upgrade changed the epoch code."],
   no_drop: [null, "No pay drop in this window."],
   unexplained: [null, "No tested input explains the drop."],
 };
-const CHECK = {a: "Registration", b: "Immunity", c: "Who weights you", "e-hyper": "Hyperparameters", "e-runtime": "Runtime",
+const CHECK = {a: "Registration", b: "Immunity", c: "Who weights you", g: "Your reveals", "e-hyper": "Hyperparameters", "e-runtime": "Runtime",
   "e-activity": "Activity cutoff", "e-clipping": "Consensus clipping", honesty: "Weight history"};
 const STATUS = {pass: "Not the cause", fail: "Cause", info: "Note"};
+const SIDE_LABEL = {you: "You", them: "Them", subnet: "Subnet", chain: "Chain"};
+// "Who weights you" failing is how the verdict reached this UID, not a second cause: label it with the verdict's side.
+function checkStatus(c, res) {
+  if (c.status !== "fail") return [c.status, STATUS[c.status] || c.status];
+  const side = SIDE_LABEL[(SIDE[(res.verdict || {}).class] || [])[0]];
+  if (c.code === "c" || c.code === "g") return ["mech", "How it hit you" + (side ? " · " + side : "")];
+  return ["fail", "Cause" + (side ? " · " + side : "")];
+}
 
 function inputName(inp) {
   const [k, v] = inp;
@@ -81,9 +91,11 @@ function sideHtml(cls) {
 function evidence(res) {
   const singles = res.singles || [], ms = res.minimal_set || {};
   const inSet = new Set((ms.steps || []).map(s => JSON.stringify(s.input)));
-  let rows = singles.filter(s => Math.abs(s.restored) > 0.0005 || inSet.has(JSON.stringify(s.input))).slice(0, 6);
-  if (!rows.length && singles.length) rows = singles.slice(0, 3);
+  // Only rows that matter: in the smallest set, or bringing back at least 1% on their own; at most 5.
+  let rows = singles.filter(s => inSet.has(JSON.stringify(s.input)) || Math.abs(s.restored) >= 0.01).slice(0, 5);
+  if (!rows.length && singles.length) rows = singles.slice(0, 1);
   if (!rows.length) return "";
+  const rest = singles.length - rows.length;
   let h = `<h2>What brings the pay back</h2><p class="muted" style="margin:-6px 0 14px;max-width:42em">Epoch ${fmt(res.epochs.E2)} replayed with one input set back to how it was at epoch ${fmt(res.epochs.E1)}; ${singles.length} changed inputs tested, the ones that matter shown.</p>
   <div class="tscroll"><table class="t"><thead><tr><th>Input undone</th><th class="r hide-s">Stake</th><th class="r">Weight on you</th><th class="r">Pay restored</th></tr></thead><tbody>`;
   for (const s of rows) {
@@ -96,6 +108,7 @@ function evidence(res) {
     const last = ms.steps[ms.steps.length - 1];
     h += `<tr><td colspan="3"><b>Together:</b> ${ms.steps.map(s => esc(inputName(s.input))).join(" + ")}</td><td class="r"><span class="big">${pct(ms.restored)}</span><br><span class="muted">${fmt(last.u16)} u16</span></td></tr>`;
   }
+  if (rest > 0) h += `<tr><td colspan="4" class="muted">${rest} other changed input${rest === 1 ? "" : "s"} bring back less than 1% each.</td></tr>`;
   return h + "</tbody></table></div>";
 }
 
@@ -105,10 +118,13 @@ function whoWeights(res) {
   const hist = w.history || {};
   let h = `<h2>Who weights you</h2><p class="muted" style="margin:-6px 0 14px;max-width:42em">Top validators by stake at epoch ${fmt(w.epoch)}, as the epoch read them${w.src && w.src.weights_norm ? ` (${esc(w.src.weights_norm)})` : ""}. Kappa ${pct(w.kappa)}.</p>
   <div class="tscroll"><table class="t"><thead><tr><th>Validator</th><th class="r">Stake</th><th class="r hide-s">UIDs weighted</th><th class="r">Weight on you</th>${Object.keys(hist).length ? '<th class="r">Samples with weight on you</th>' : ""}</tr></thead><tbody>`;
-  for (const v of w.top_validators || []) {
+  const crm = new Map((w.cr_masked || []).map(x => [x.uid, x]));
+  // Rows that matter: validators with weight on you, masked by commit-reveal, or holding 1%+ of stake; at most 5.
+  const tv = (w.top_validators || []).filter(v => v.w_raw_on_uid > 0 || crm.has(v.uid) || v.stake_share >= 0.01).slice(0, 5);
+  for (const v of tv) {
     const hh = hist[String(v.uid)];
     h += `<tr><td>UID ${v.uid}<br><span class="hk">${esc(short(v.hotkey))}</span></td><td class="r">${pct(v.stake_share)}</td><td class="r hide-s">${fmt(v.n_weighted)}</td>
-      <td class="r">${(+v.w_raw_on_uid).toFixed(4)}</td>${Object.keys(hist).length ? `<td class="r">${hh ? (hh.weighted_you_at.length + " of " + hh.sampled_blocks.length) : ""}</td>` : ""}</tr>`;
+      <td class="r">${(+v.w_raw_on_uid).toFixed(4)}${crm.has(v.uid) ? `<br><span class="muted">dropped: commit pending since ${crm.get(v.uid).pending_commit_block ? fmt(crm.get(v.uid).pending_commit_block) : "before you registered"}</span>` : ""}</td>${Object.keys(hist).length ? `<td class="r">${hh ? (hh.weighted_you_at.length + " of " + hh.sampled_blocks.length) : ""}</td>` : ""}</tr>`;
   }
   return h + "</tbody></table></div>";
 }
@@ -139,7 +155,7 @@ function chain(res) {
 function checks(res) {
   const cs = res.checks || [];
   if (!cs.length) return "";
-  return '<h2>Checks</h2><ul class="checks">' + cs.map(c => `<li><span class="st ${c.status}">${STATUS[c.status] || esc(c.status)}</span><span><b>${esc(CHECK[c.code] || c.code)}.</b> ${esc(c.text)}</span></li>`).join("") + "</ul>";
+  return '<h2>Checks</h2><ul class="checks">' + cs.map(c => { const [k, l] = checkStatus(c, res); return `<li><span class="st ${k}">${esc(l)}</span><span><b>${esc(CHECK[c.code] || c.code)}.</b> ${esc(c.text)}</span></li>`; }).join("") + "</ul>";
 }
 
 function tval(s) {
@@ -176,7 +192,7 @@ function trace(res) {
   <div class="tscroll"><table class="t"><thead><tr><th>Line</th><th>Step</th>${t1.length ? `<th class="r">Epoch ${fmt(res.epochs.E1)}</th>` : ""}<th class="r">Epoch ${fmt(res.epochs.E2)}</th></tr></thead><tbody>`;
   t2.forEach((s, i) => {
     const a = by1.get(s.src + "|" + s.name);
-    const url = `https://github.com/opentensor/subtensor/blob/${encodeURIComponent(tag)}/${s.file || "pallets/subtensor/src/epoch/run_epoch.rs"}#L${s.line || s.src.split(":")[1]}`;
+    const url = `https://github.com/RaoFoundation/subtensor/blob/${encodeURIComponent(tag)}/${s.file || "pallets/subtensor/src/epoch/run_epoch.rs"}#L${s.line || s.src.split(":")[1]}`;
     h += `<tr class="${i === first ? "zero" : ""}"><td class="ln"><a href="${url}" rel="noopener">:${esc(s.src.split(":")[1])}</a></td><td>${esc(s.name)}</td>${t1.length ? `<td class="r">${tval(a)}</td>` : ""}<td class="r">${tval(s)}</td></tr>`;
   });
   return h + "</tbody></table></div></details>";
@@ -217,6 +233,15 @@ function headline(res) {
     return `No validator weights UID ${uid}. The top ${top.length} validators hold ${pct(share)} of stake and each weight ${ns.length === 1 ? fmt(ns[0]) : fmt(Math.min(...ns)) + "–" + fmt(Math.max(...ns))} other UIDs${k ? `; none had weight on you at any of ${k} sampled blocks` : ", none of them you"}.`;
   }
   if (c === "consensus_clipped") return `Only ${pct(ww.stake_weighting_uid)} of validator stake weights UID ${uid}, below the ${pct(ww.kappa)} that consensus needs, so the epoch clips every weight on it to zero.`;
+  if (c === "commit_reveal_mask") {
+    const m = ww.cr_masked || [], share = m.reduce((a, x) => a + x.stake_share, 0);
+    const reg = (res.registered_at != null) ? ` at block ${fmt(res.registered_at)}` : "";
+    return `${m.length === 1 ? "A validator" : m.length + " validators"} holding ${pct(share)} of stake weight UID ${uid}, but the epoch drops those weights: each still had a weight commit pending from before you registered${reg}. They count once those older commits are revealed.`;
+  }
+  if (c === "ghost_commit_validator") {
+    const g = res.validator_ghost || {}, h = (g.ghosts || []).slice(-1)[0];
+    if (h) return `Your newest weights were live for ${h.newest_row_live_blocks} blocks. Your older commit (block ${fmt(h.older_commit_block)}) carried a later drand round, was revealed at block ${fmt(h.overwritten_at)} and overwrote them${g.row_at_epoch_from_older ? `, so epoch ${fmt(E2)} used the older weights` : ""}.`;
+  }
   if (c === "weights_masked") return `Validators' weights on UID ${uid} do not count: the epoch masks them (set before you registered, or from validators without a permit).`;
   return v.text || "No verdict.";
 }
@@ -232,7 +257,6 @@ function renderVerdict(res, el, extra = {}) {
     <p class="who"><b>SN${res.netuid} · UID ${esc(res.uid ?? res.query.who)}</b>${hk ? `<span class="mono">${esc(hk)}</span>` : ""}${res.epochs && res.epochs.E2 ? `<span>epoch ${blk(res.epochs.E2)}</span>` : ""}</p>
     ${sideHtml(v.class)}
     <p class="verdict">${esc(headline(res))}</p>
-    ${headline(res) !== v.text ? `<p class="detail">${esc(v.text.replace(/ -> /g, " → "))}</p>` : ""}
     ${pay.E1 && pay.E2 ? `<p class="paychg">Incentive ${fmt(pay.E1.chain_u16)} → ${fmt(pay.E2.chain_u16)} (u16 on chain)${pay.E1.chain_rao != null && pay.E2.chain_rao != null ? ` · ${fmt(pay.E1.chain_rao)} → ${fmt(pay.E2.chain_rao)} rao per epoch` : ""}</p>` : ""}
     <p class="proof">${engineLine(res)}</p>
     ${took ? `<p class="proof muted">${took}</p>` : ""}
@@ -332,7 +356,7 @@ async function whyPage() {
 function runView(job, el, n, u) {
   const steps = job.steps || [];
   el.innerHTML = `<div class="run" aria-live="polite"><p class="who"><b>SN${n} · UID ${u}</b></p>
-    <p class="verdict">Rerunning the epoch in subtensor's own code. A new question reads about 250 stored values from the public chain archive, which rate-limits heavy use: from 10 seconds to a few minutes.</p>
+    <p class="verdict">Rerunning the epoch in subtensor's own code. A new question reads about 250 stored values from the public chain archive, which rate-limits heavy use: usually about a minute, sometimes several when the archive is busy.</p>
     <p class="clock">${job.elapsed_s.toFixed(0)} s</p><div class="bar" role="progressbar" aria-label="Steps done"><i style="width:${Math.min(92, 8 + steps.length * 12)}%"></i></div>
     <ol>${job.status === "queued" ? `<li><span class="t">0 s</span>Waiting for ${job.ahead || 1} question${job.ahead > 1 ? "s" : ""} ahead</li>` : ""}${steps.map(s => `<li><span class="t">${s.t.toFixed(1)} s</span>${esc(s.text)}</li>`).join("")}</ol></div>`;
 }

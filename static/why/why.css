@@ -91,6 +91,7 @@ h2{font:600 1.05rem/1.3 var(--sans);margin:56px 0 14px;letter-spacing:.005em}
 .checks .st{font-size:.86rem;font-weight:600;color:var(--ink3);padding-top:2px}
 .checks .st.fail{color:var(--cut)}
 .checks .st.pass{color:var(--earn)}
+.checks .st.mech{color:var(--ink2,#444)}
 details.trace{margin-top:56px;border-top:1.5px solid var(--ink)}
 details.trace summary{cursor:pointer;font-weight:600;padding:16px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}
 details.trace summary::-webkit-details-marker{display:none}

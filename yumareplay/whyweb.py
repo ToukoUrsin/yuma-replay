@@ -21,7 +21,9 @@ STATIC = ROOT / "static"
 DATA = Path(os.environ.get("YUMA_WEB_DATA") or ROOT / "data")
 SS58 = re.compile(r"5[1-9A-HJ-NP-Za-km-z]{46,48}")
 router = APIRouter()
-_POOL = ThreadPoolExecutor(2, thread_name_prefix="prefetch")  # native dumps of E1 and E2, read side by side
+# Native dumps of E2 then E1, one at a time: measured on this app (11.12), two dumps side by side took 27-28 s each
+# against 8.3 s alone (the public archive slows concurrent historical reads from one IP).
+_POOL = ThreadPoolExecutor(1, thread_name_prefix="prefetch")
 _PREFETCH: dict = {}
 
 
@@ -139,25 +141,43 @@ class IndexedArchive(Archive):
     def prefetch(self, netuid, epochs):
         """Start reading the native dumps of these epoch blocks in parallel (own connection each) while the identity
         checks run, when the index already names the epochs and a runner exists for their runtime."""
+        from concurrent.futures import Future
         from . import native as N
         if self.offline:
             return
+        todo = {}
         for E in epochs:
             p = self.root / "native" / f"{netuid}_{E}.json.gz"
             spec = N.spec_for_block(E - 1)
             if p.exists() or p in _PREFETCH or spec is None or not N.runner_path(N.tag_for_spec(spec)).exists():
                 continue
+            todo[E] = p
+            _PREFETCH[p] = Future()
+        if not todo:
+            return
+        t0 = [time.time()]
 
-            def go(E=E, p=p):
-                t0 = time.time()
-                d = N.dump(netuid, E, log=lambda m: print(json.dumps({"prefetch": f"{netuid}@{E}", "msg": m[:160]}), flush=True))
-                tmp = p.with_name(p.name + ".part")
-                N.save(d, tmp)
-                tmp.rename(p)
-                print(json.dumps({"prefetch": f"{netuid}@{E}", "seconds": round(time.time() - t0, 1),
-                                  "rpc_calls": d.get("rpc_calls")}), flush=True)
-                return int(d.get("rpc_calls") or 0)
-            _PREFETCH[p] = _POOL.submit(go)
+        def done(E, d, err):
+            p, fut = todo[E], _PREFETCH.get(todo[E])
+            if err is not None or d is None:
+                print(json.dumps({"prefetch": f"{netuid}@{E}", "error": str(err)[:200]}), flush=True)
+                if fut: fut.set_exception(err or RuntimeError("no dump"))
+                return
+            tmp = p.with_name(p.name + ".part")
+            N.save(d, tmp)
+            tmp.rename(p)
+            print(json.dumps({"prefetch": f"{netuid}@{E}", "seconds": round(time.time() - t0[0], 1), "rpc_calls": d.get("rpc_calls")}), flush=True)
+            t0[0] = time.time()
+            if fut: fut.set_result(int(d.get("rpc_calls") or 0))
+
+        def go():  # E2 then E1 on one archive connection
+            try:
+                N.dump_many(netuid, list(todo), done, log=lambda m: print(json.dumps({"prefetch": netuid, "msg": m[:160]}), flush=True))
+            except Exception as ex:  # noqa: BLE001
+                for p in todo.values():
+                    f = _PREFETCH.get(p)
+                    if f and not f.done(): f.set_exception(ex)
+        _POOL.submit(go)
 
     def native_dump(self, netuid, E):
         p = self.root / "native" / f"{netuid}_{E}.json.gz"
@@ -273,14 +293,18 @@ def window_for(n: int, u: int, e: int | None):
 
 
 def _worker_loop():
+    import bittensor  # noqa: F401 - import before a prefetch thread does: two threads importing it at once deadlock
     arch = IndexedArchive()  # the worker's own archive: one connection, one disk cache (sqlite stays in this thread)
     try:
-        arch.st()  # open the archive connection before the first question: it costs ~10 s on a small machine
+        arch.st  # open the archive connection before the first question  # noqa: B018
     except Exception:  # noqa: BLE001 - offline, or the archive is down: the first job retries
         pass
+    last_done = time.time()
     while True:
         jid = Q.get()
         job = JOBS[jid]
+        if time.time() - last_done > 45:  # an idle (or suspended) machine's socket is usually dead: reconnect first
+            arch._st = None
         job.update(status="running", started=time.time())
         arch.stats = {"live": 0, "cached": 0, "refusals": 0, "retries": 0, "index": 0}
         try:
@@ -292,7 +316,7 @@ def _worker_loop():
         except BaseException as ex:  # noqa: BLE001 - a failed job reports, the worker lives on
             job.update(status="error", error=f"{type(ex).__name__}: {str(ex)[:300]}")
         finally:
-            job["finished"] = time.time()
+            job["finished"] = last_done = time.time()
             BY_KEY.pop(job["key"], None)
 
 

@@ -28,8 +28,9 @@ from pathlib import Path
 
 import numpy as np
 
+from . import crmask
 from . import native as N
-from .whydata import Archive, ss58, ss58_pub
+from .whydata import Archive, CacheMiss, ss58, ss58_pub
 from .whytrace import uid_trace
 from .yuma import U16, EpochInputs, chain_u16, run_epoch
 
@@ -144,6 +145,9 @@ def view_from_trace(text: str, d: dict, uid: int) -> dict:
     s_wpd, wpd = get("Weights (permit+diag)"); src["weights_permit_diag"] = s_wpd
     s_wn, wn = get("Weights (mask+norm)"); src["weights_norm"] = s_wn
     s_c, cons = get("Consensus"); src["consensus"] = s_c
+    crm = [(f, ln) for f, ln, msg in N.trace_records(text) if "Commit-reveal column mask" in msg]
+    if crm:
+        src["cr_mask"] = f"{crm[0][0].split('/')[-1]}:{crm[0][1]}"
     s_cl, clip = get("Clipped Weights"); src["clipped"] = s_cl
     s_i, inc = get("Incentive (=Rank)"); src["incentive"] = s_i
     s_lu, lu = get("Last update"); s_reg, reg = get("Block at registration")
@@ -155,6 +159,10 @@ def view_from_trace(text: str, d: dict, uid: int) -> dict:
         return {int(e[0]): float(e[1]) for e in m[v] if isinstance(e, list) and len(e) == 2}
 
     hks = [ss58(h) if h else "" for h in d.get("hotkeys", [])]
+    try:
+        pend = crmask.pending_commit_blocks(d) if d["flags"].get("commit_reveal") else {}
+    except Exception:  # noqa: BLE001 - an older dump without the commit maps
+        pend = {}
     vals = []
     for v in range(n):
         st = float(stake[v]) if isinstance(stake, list) and v < len(stake) else 0.0
@@ -170,7 +178,10 @@ def view_from_trace(text: str, d: dict, uid: int) -> dict:
                      "w_raw_on_uid": (raw.get(uid, 0.0) / rs) if rs > 0 else 0.0,
                      "w_on_uid": rowmap(wn, v).get(uid, 0.0),
                      "outdated_on_uid": rowmap(wpd, v).get(uid, 0.0) > 0 and rowmap(wout, v).get(uid, 0.0) == 0,
-                     "clipped_on_uid": rowmap(clip, v).get(uid, 0.0)})
+                     # survives the outdate mask, gone after the next step: the commit-reveal column mask removed it
+                     "cr_masked_on_uid": bool(d["flags"].get("commit_reveal")) and rowmap(wout, v).get(uid, 0.0) > 0
+                                         and rowmap(wn, v).get(uid, 0.0) == 0,
+                     "clipped_on_uid": rowmap(clip, v).get(uid, 0.0), "pending_commit_block": pend.get(v)})
     ci = float(inc[uid]) if isinstance(inc, list) and uid < len(inc) else 0.0
     return {"n": n, "block": d["epoch_block"], "kappa": (d["flags"].get("kappa") or 0) / U16,
             "activity_cutoff": int(ac) if str(ac or "").isdigit() else ac,
@@ -454,6 +465,63 @@ def find_change(pred, lo: int, hi: int) -> tuple[int, int]:
     return hi, k
 
 
+def _last_update_change(arch: Archive, netuid: int, v: int, lo: int, hi: int, pred) -> tuple[int, int]:
+    """find_change(pred, lo, hi) for a validator's weight row, trying its LastUpdate block first: the block of its
+    last set_weights / reveal up to hi is the change block when pred holds there and not one block before (2 reads
+    instead of ~9 bisection probes)."""
+    try:
+        lu = arch.vec("LastUpdate", [netuid], hi)
+        b = int(lu[v]) if v < len(lu) else 0
+        if lo < b <= hi and pred(b) and not pred(b - 1):
+            return b, 2
+    except Exception:  # noqa: BLE001 - fall back to bisection
+        pass
+    return find_change(pred, lo, hi)
+
+
+GHOST_GAP = 40  # blocks: two reveals of one validator this close together are checked for a drand round inversion
+
+
+def ghost_for_validator(arch: Archive, netuid: int, v: int, hk: str, E: int) -> dict | None:
+    """Ghost commit by drand round inversion, seen from the validator: inside the tempo before epoch E, one of its reveals
+    came from an OLDER commit than the reveal just before it, so its newest weights were live only between the two
+    reveals (s8 spike). The commits pending at the previous epoch E0 and gone at E were revealed (or expired) in between;
+    each one's reveal block is found by bisection on the pending-commit map (a reveal does not touch LastUpdate)."""
+    E0 = arch.last_epoch(netuid, E - 1)
+    left = sorted(commits(arch, netuid, hk, E0) - commits(arch, netuid, hk, E), key=lambda c: c[1])
+    rev = []
+    for c in left[:6]:
+        blk, _ = find_change(lambda b, c=c: c not in commits(arch, netuid, hk, b), E0, E)
+        rev.append({"commit_block": c[1], "reveal_round": c[2], "revealed_at": blk})
+    out = {"window": [E0, E], "reveals": rev, "is_ghost": False}
+    hits = []
+    order = sorted(rev, key=lambda r: (r["revealed_at"], r["commit_block"]))
+    for r1, r2 in zip(order, order[1:]):
+        if r1["commit_block"] > r2["commit_block"] and r2["revealed_at"] > r1["revealed_at"] and \
+                r2["revealed_at"] - r1["revealed_at"] <= GHOST_GAP:
+            b1, b2 = r1["revealed_at"], r2["revealed_at"]
+            hits.append({"revealed_newest_at": b1, "overwritten_at": b2, "newest_row_live_blocks": b2 - b1,
+                         "newest_commit_block": r1["commit_block"], "newest_round": r1["reveal_round"],
+                         "older_commit_block": r2["commit_block"], "older_round": r2["reveal_round"],
+                         "newest_row_differs": weights_row(arch, netuid, v, b1) != weights_row(arch, netuid, v, b2),
+                         "extrinsics_newest": commit_extrinsic(arch, netuid, hk, r1["commit_block"]),
+                         "extrinsics_older": commit_extrinsic(arch, netuid, hk, r2["commit_block"])})
+    if not hits:
+        out["text"] = (f"checked {len(rev)} reveal(s) in blocks {E0 + 1:,}..{E:,}: each came in commit order")
+        return out
+    h = hits[-1]
+    rows_e = weights_row(arch, netuid, v, E)
+    out.update(is_ghost=True, ghosts=hits, row_at_epoch_from_older=rows_e == weights_row(arch, netuid, v, h["overwritten_at"]),
+               newest_row_live_blocks=h["newest_row_live_blocks"])
+    tail = (f", and epoch {E:,} used the older weights" if out["row_at_epoch_from_older"] else
+            f"; a later reveal changed the row again before epoch {E:,}")
+    out["text"] = (f"your newest weights (commit at block {h['newest_commit_block']:,}, drand round {h['newest_round']:,}) were revealed "
+                   f"at block {h['revealed_newest_at']:,} and live for {h['newest_row_live_blocks']} blocks: at block "
+                   f"{h['overwritten_at']:,} your OLDER commit (block {h['older_commit_block']:,}, round {h['older_round']:,}, a later "
+                   f"round) was revealed and overwrote them" + tail)
+    return out
+
+
 def commit_extrinsic(arch: Archive, netuid: int, hk: str, cb: int) -> list[str]:
     return [f"{cb}-{e['xt']}" for e in arch.events(cb)
             if e["module"] == "SubtensorModule" and "Commit" in (e["event"] or "") and hk in e["attrs"]
@@ -469,7 +537,7 @@ def attribute_row(arch: Archive, netuid: int, v: int, hk: str, uid: int, E1: int
         out["row_change_block"] = None
         out["note"] = "weight row identical at E1 and E2 (only its last_update / activity changed)"
         return out
-    blk, probes = find_change(lambda b: weights_row(arch, netuid, v, b) == r2, E1, E2)
+    blk, probes = _last_update_change(arch, netuid, v, E1, E2, lambda b: weights_row(arch, netuid, v, b) == r2)
     before = dict(weights_row(arch, netuid, v, blk - 1)); after = dict(r2)
     out.update(row_change_block=blk, storage_probes=probes + 2,
                w_on_uid_u16_before_after=[before.get(uid, 0), after.get(uid, 0)],
@@ -498,7 +566,7 @@ def attribute_row(arch: Archive, netuid: int, v: int, hk: str, uid: int, E1: int
         rb = weights_row(arch, netuid, v, blk - 1)
         ghost = None
         if rb != r1 and out["commits_consumed"]:
-            b0, _ = find_change(lambda b: weights_row(arch, netuid, v, b) != r1, E1, blk - 1)
+            b0, _ = _last_update_change(arch, netuid, v, E1, blk - 1, lambda b: weights_row(arch, netuid, v, b) != r1)
             used0 = sorted(commits(arch, netuid, hk, b0 - 1) - commits(arch, netuid, hk, b0))
             newest_final = max(c["commit_block"] for c in out["commits_consumed"])
             newer = [cb for _, cb, _ in used0 if cb > newest_final]
@@ -652,6 +720,22 @@ class Why:
                  "src": view.get("src", {})}
         src = view.get("src", {})
         cite = lambda k: f" ({src[k]})" if src.get(k) else ""
+        crm = [v for v in active if v.get("cr_masked_on_uid")]
+        share_crm = sum(v["stake_share"] for v in crm)
+        facts["cr_masked"] = [{"uid": v["uid"], "stake_share": v["stake_share"], "pending_commit_block": v.get("pending_commit_block"),
+                               "w_raw_on_uid": v["w_raw_on_uid"]} for v in crm]
+        if crm and share_crm >= share_w:
+            reg = view.get("uid_registered_at")
+            per = "; ".join(f"UID {v['uid']} ({_pct(v['stake_share'])} of stake, {_pct(v['w_raw_on_uid'])} of its row on you"
+                            + (f", commit pending since block {v['pending_commit_block']:,}" if v.get("pending_commit_block") else "") + ")"
+                            for v in crm[:4])
+            rest = (f" Only {_pct(share_w)} of active stake still reaches you." if weighting else " No other validator's weight reaches you.")
+            txt = (f"Commit-reveal column mask: {len(crm)} validator(s) holding {_pct(share_crm)} of active stake weight UID {uid}, "
+                   f"but each still had a weight commit pending from before you registered" + (f" (block {reg:,})" if reg else "") +
+                   f", and the epoch drops a validator's weights to every UID registered after its earliest pending commit"
+                   f"{cite('cr_mask')}: {per}.{rest} Their weights count once those older commits are revealed.")
+            self.check("c", "fail", txt, **facts)
+            return "commit_reveal_mask", txt, facts
         if not weighting:
             if raw_only:
                 why = "; ".join(f"UID {v['uid']} ({_pct(v['stake_share'])} of stake) " +
@@ -686,6 +770,32 @@ class Why:
                            "last_weight_u16": next((w for b, w in reversed(ws) if w > 0), None)}
         return out
 
+    # ------------------------------------------------------------------ validator side: ghost commit
+    def validator_ghost(self, uid, hk, E) -> bool:
+        """For a validator on a commit-reveal subnet (it has a weight row at E): did its own older commit overwrite its
+        newest weights just before the epoch? Sets the verdict and returns True when it did."""
+        A, n = self.arch, self.netuid
+        try:
+            if not A.storage("CommitRevealWeightsEnabled", [n], E) or not weights_row(A, n, uid, E):
+                return False
+            t0 = time.time()
+            g = ghost_for_validator(A, n, uid, hk, E)
+            self._tick("ghost_s", t0)
+        except CacheMiss:
+            return False
+        if not g:
+            return False
+        self.res["validator_ghost"] = g
+        if not g["is_ghost"]:
+            self.check("g", "pass", f"Validator UID {uid}: {g['text']}.")
+            return False
+        self.check("g", "fail", f"Validator UID {uid}: {g['text']}.", **{k: g["ghosts"][-1][k] for k in ("revealed_newest_at", "overwritten_at")})
+        self.res["epochs"] = {"E1": None, "E2": E}
+        self.verdict("ghost_commit_validator", f"Ghost commit: {g['text'][0].upper() + g['text'][1:]}. Both commits were in "
+                     f"flight together and the newer one carried the earlier drand round, so subtensor revealed it as soon as "
+                     f"that round's pulse was on chain and the older one when its later round arrived.", newest_row_live_blocks=g["newest_row_live_blocks"])
+        return True
+
     # ------------------------------------------------------------------ (d) bisect
     def bisect(self, uid, frm, to):
         A, n = self.arch, self.netuid
@@ -718,12 +828,19 @@ class Why:
             return self.finish(t_all)
         uid, hk, frm, to, E_to = ident
         n = self.netuid
+        if self.validator_ghost(uid, hk, E_to):
+            return self.finish(t_all)
         t0 = time.time()
         pair, bis = self.bisect(uid, frm, to) if frm < E_to else (None, {"from": frm, "to": to})
         self._tick("bisect_s", t0)
         self.res["bisect"] = bis
         E2 = pair[1] if pair else E_to
         E1 = pair[0] if pair else None
+        if E1 and E1 < (self.res.get("registered_at") or 0):
+            # the epoch before the change ran before this hotkey registered: the pay it stored was the previous holder's
+            self.check("b", "info", f"Epoch {E1:,} ran before this hotkey registered at block {self.res['registered_at']:,}: its stored "
+                       f"pay belonged to the UID's previous holder, so only epoch {E2:,} is examined.")
+            E1 = None
         self.res["epochs"] = {"E1": E1, "E2": E2}
         # ---- fetch and replay E2 (and E1)
         t0 = time.time()
@@ -798,8 +915,13 @@ class Why:
                         parts.append(f"UID {t['uid']} still ({_fmt(h['last_weight_u16'])}/65,535)")
                 extra = f" Weight-history samples {lo:,}..{E2:,} (Weights rows on UID {uid}): " + "; ".join(parts) + "."
             self.verdict(cls_c, txt_c + extra)
-            self.check("honesty", "info", "Reading the Weights rows in storage gives the same answer here; the replay adds the "
-                       "chain match and the epoch step that zeroes the pay" + (" (run_epoch.rs lines above)." if eng.kind == "native" else "."))
+            if cls_c == "commit_reveal_mask":
+                self.check("honesty", "info", "The Weights rows in storage still show these validators weighting UID "
+                           f"{uid}; the commit-reveal mask that drops those weights is applied inside the epoch "
+                           f"({v2.get('src', {}).get('cr_mask', 'run_epoch.rs')}), from their pending commits.")
+            else:
+                self.check("honesty", "info", "Reading the Weights rows in storage gives the same answer here; the replay adds the "
+                           "chain match and the epoch step that zeroes the pay" + (" (run_epoch.rs lines above)." if eng.kind == "native" else "."))
             return self.finish(t_all)
         if not E1:
             u = c2

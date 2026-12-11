@@ -109,6 +109,7 @@ def test_prefetch_starts_both_dumps(env, monkeypatch):
     ww = env["ww"]
     seen = []
     monkeypatch.setattr(N, "dump", lambda n, E, log=None: seen.append((n, E)) or {"rpc_calls": 7})
+    monkeypatch.setattr(N, "dump_many", lambda n, Es, on_done, url=None, log=None: [seen.append((n, E)) or on_done(E, {"rpc_calls": 7}, None) for E in Es])
     monkeypatch.setattr(N, "save", lambda d, p: Path(p).write_text("{}"))
     monkeypatch.setattr(N, "runner_path", lambda tag: Path(__file__))   # any existing file: "a runner exists"
     a = ww.IndexedArchive(root=env["cache"] / "pf", offline=False)

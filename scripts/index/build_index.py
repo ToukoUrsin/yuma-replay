@@ -30,17 +30,27 @@ def points(a):
     st = C.connect()
     t0 = time.time()
     nets = subnets(st, a.end)
-    out = {"nets": nets, "step": a.step, "start": a.start, "end": a.end, "points": []}
-    for X in range(a.start, a.end, a.step):
+    # Sample each subnet at least once per epoch interval (tempo + 1 blocks): a subnet whose tempo is below --step
+    # (SN1: tempo 99) gets its own denser grid, read only for it; the rest share the --step grid.
+    tempo = {n: int(_plain(v) or 360) for n, v in zip(nets, C.qb(st, a.end, M.Tempo, [[n] for n in nets]))}
+    due: dict[int, list[int]] = {}
+    for n in nets:
+        if a.dense_only and tempo[n] >= a.step:  # backfill: only the subnets the shared grid under-samples
+            continue
+        for X in range(a.start, a.end, max(1, min(a.step, tempo[n]))):
+            due.setdefault(X, []).append(n)
+    out = {"nets": nets, "step": a.step, "tempo": tempo, "start": a.start, "end": a.end, "points": []}
+    for X in sorted(due):
+        ns = due[X]
         try:
-            lms = C.qb(st, X, M.LastMechansimStepBlock, [[n] for n in nets])
-            inc = C.qb(st, X, M.Incentive, [[n] for n in nets])
+            lms = C.qb(st, X, M.LastMechansimStepBlock, [[n] for n in ns])
+            inc = C.qb(st, X, M.Incentive, [[n] for n in ns])
         except Exception as e:  # noqa: BLE001
             C.log(point=X, error=repr(e)[:300])
             out["points"].append({"X": X, "error": repr(e)[:200]})
             continue
         row = {}
-        for n, l, i in zip(nets, lms, inc):
+        for n, l, i in zip(ns, lms, inc):
             l = int(_plain(l) or 0)
             if l:
                 row[str(n)] = [l, _vec(i) or []]
@@ -83,6 +93,7 @@ def main():
     sub = ap.add_subparsers(dest="mode", required=True)
     p = sub.add_parser("points"); p.add_argument("--start", type=int, required=True); p.add_argument("--end", type=int, required=True)
     p.add_argument("--step", type=int, default=180); p.add_argument("--out", required=True)
+    p.add_argument("--dense-only", action="store_true", help="read only subnets with tempo < step (backfill older shards)")
     h = sub.add_parser("head"); h.add_argument("--block", type=int); h.add_argument("--network", default=""); h.add_argument("--out", required=True)
     a = ap.parse_args()
     points(a) if a.mode == "points" else head(a)

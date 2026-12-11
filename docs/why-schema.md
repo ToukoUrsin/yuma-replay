@@ -52,7 +52,11 @@ incentive is the chain's u16 (0..65535), payouts are rao (integers), shares are 
 
 `not_registered`, `deregistered`, `just_registered`, `nobody_weights_you`, `weights_masked`, `consensus_clipped`,
 `no_drop`, `validator_weights`, `validator_stake`, `hyperparameter`, `runtime`, `ghost_commit`, `activity_cutoff`,
-`validator_weights_set` (several weight rows together), `mixed`, `unexplained`.
+`validator_weights_set` (several weight rows together), `mixed`, `unexplained`,
+`commit_reveal_mask` (validators weight the UID, but each had a weight commit pending from before it registered, so
+run_epoch.rs drops those weights; `who_weights.cr_masked` lists them with `pending_commit_block`),
+`ghost_commit_validator` (asked about a validator: its newest commit was revealed and then overwritten a few blocks later
+by its own older commit with a later drand round; `validator_ghost.ghosts` has both commits and reveal blocks).
 
 ## `match.E1` / `match.E2`
 

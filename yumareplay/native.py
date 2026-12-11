@@ -25,6 +25,7 @@ from pathlib import Path
 
 ARCHIVE = "wss://archive.chain.opentensor.ai:443"
 LITE = "wss://entrypoint-finney.opentensor.ai:443"
+PIPELINE = int(os.environ.get("YUMA_DUMP_PIPELINE", "6"))  # requests in flight on the one dump socket
 LITE_WINDOW = 170  # blocks: an epoch this recent is read from the lite endpoint (state kept ~256 blocks)
 P = "SubtensorModule"
 MECH_STRIDE = 4096  # NetUidStorageIndex = mech_id * 4096 + netuid
@@ -162,12 +163,19 @@ def enc_value(d: dict, name: str, value) -> str:
 
 
 # ------------------------------------------------------------------------------------------------------ dump
-async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
+class _Reuse:
+    """An open SubstrateConnection used as a context manager without closing it (several dumps on one socket)."""
+    def __init__(self, c): self.c = c
+    async def __aenter__(self): return self.c
+    async def __aexit__(self, *exc): return False
+
+
+async def _dump(netuid: int, E: int | None, url: str, log, conn=None) -> dict:
     from bittensor._transport.interface import SubstrateConnection
 
     t_start = time.time()
     ncalls = [0]
-    async with SubstrateConnection(url) as c:
+    async with (SubstrateConnection(url) if conn is None else _Reuse(conn)) as c:
         S = c._session
 
         async def fresh(method, params, endpoint):
@@ -230,9 +238,8 @@ async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
             k0 = "0x" + codec0.storage_key(e0, [netuid]).hex()
             r0 = await rq("state_queryStorageAt", [[k0], head])
             E = int.from_bytes(bytes.fromhex(r0[0]["changes"][0][1][2:]), "little")
-        hashes = {}
-        for lab, b in (("E-2", E - 2), ("E-1", E - 1), ("E", E), ("E+1", E + 1)):
-            hashes[lab] = await rq("chain_getBlockHash", [b])
+        labs = (("E-2", E - 2), ("E-1", E - 1), ("E", E), ("E+1", E + 1))
+        hashes = dict(zip([lab for lab, _ in labs], await asyncio.gather(*(rq("chain_getBlockHash", [b]) for _, b in labs))))
         if hashes["E+1"] is None:
             raise RuntimeError(f"block {E + 1} not produced yet")
         hb, he = hashes["E-1"], hashes["E"]
@@ -301,11 +308,14 @@ async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
             if v is not None: kv[k] = v[2:]
             elif dflt is not None: kv[k] = dflt   # absent ValueQuery item: the mainnet default
         stats["exact_keys"] = len(exact)
-        for nm, pre in scans:
-            ks = await scan(pre, hb)
-            if ks:
-                vals = await get_many(ks, hb)
-                kv.update({k: v[2:] for k, v in vals.items() if v is not None})
+        sem = asyncio.Semaphore(PIPELINE)
+
+        async def scan_read(nm, pre):  # one map: its keys, then its values (maps are read side by side, PIPELINE at a time)
+            async with sem:
+                ks = await scan(pre, hb)
+                return nm, ks, ((await get_many(ks, hb)) if ks else {})
+        for nm, ks, vals in await asyncio.gather(*(scan_read(nm, pre) for nm, pre in scans)):
+            kv.update({k: v[2:] for k, v in vals.items() if v is not None})
             stats[nm] = stats.get(nm, 0) + len(ks)
         # subnet hotkeys (uid order) and their parents / children: stake inheritance reads them
         n = int.from_bytes(bytes.fromhex(kv.get(key("SubnetworkN", [netuid]), "0000")), "little")
@@ -392,18 +402,22 @@ async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
         got_e = await get_many(list(out_keys.values()), he)
         chain_out = {nm: (got_e[k][2:] if got_e.get(k) else None) for nm, k in out_keys.items()}
         outp = {f"Bonds[{i}]": key("Bonds", [i]) for i in mech_idx}
-        chain_outp = {}
-        for nm, pre in outp.items():
-            ks = await scan(pre, he)
-            vals = await get_many(ks, he) if ks else {}
-            chain_outp[nm] = {k: v[2:] for k, v in vals.items() if v is not None}
+        async def outp_read(nm, pre):
+            async with sem:
+                ks = await scan(pre, he)
+                return nm, ((await get_many(ks, he)) if ks else {})
+        chain_outp = {nm: {k: v[2:] for k, v in vals.items() if v is not None}
+                      for nm, vals in await asyncio.gather(*(outp_read(nm, pre) for nm, pre in outp.items()))}
 
         # budgets: Pending* at E-1 plus one block's increment (read at E+1: drained to 0 at E, E+1 adds one block)
+        pnames = ("PendingServerEmission", "PendingValidatorEmission", "PendingRootAlphaDivs", "PendingOwnerCut")
+        plabs = ("E-2", "E-1", "E", "E+1")
+        pgot = dict(zip(plabs, await asyncio.gather(*(get_many([key(nm, [netuid]) for nm in pnames], hashes[lab]) for lab in plabs))))
         pend = {}
-        for nm in ("PendingServerEmission", "PendingValidatorEmission", "PendingRootAlphaDivs", "PendingOwnerCut"):
+        for nm in pnames:
             k = key(nm, [netuid]); pend[nm] = {}
-            for lab in ("E-2", "E-1", "E", "E+1"):
-                v = (await get_many([k], hashes[lab])).get(k)
+            for lab in plabs:
+                v = pgot[lab].get(k)
                 pend[nm][lab] = int.from_bytes(bytes.fromhex(v[2:]), "little") if v else 0
         inc = lambda nm: pend[nm]["E+1"]
         budgets = {"miner": pend["PendingServerEmission"]["E-1"] + inc("PendingServerEmission"),
@@ -427,9 +441,56 @@ async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
                 "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 
 
+def dump_many(netuid: int, epochs: list[int], on_done, url: str = ARCHIVE, log=None) -> None:
+    """Dump several epochs of one subnet one after another on ONE archive connection (a new archive handshake can take
+    10 s or more when it is busy). on_done(E, dump, error) is called as each finishes. A recent epoch goes through
+    dump() and its lite-endpoint route instead."""
+    log = log or (lambda m: print(m, file=sys.stderr, flush=True))
+    from bittensor._transport.interface import SubstrateConnection
+    lite = [E for E in epochs if _recent(E, log)] if url == ARCHIVE and os.environ.get("YUMA_DUMP_LITE", "1") == "1" else []
+
+    async def go():
+        conn = None
+        try:
+            for E in epochs:
+                try:
+                    if E in lite:
+                        d = await _dump(netuid, E, LITE, log)
+                    else:
+                        if conn is None:
+                            conn = SubstrateConnection(url); await conn.__aenter__()
+                        d = await _dump(netuid, E, url, log, conn=conn)
+                    on_done(E, d, None)
+                except Exception as ex:  # noqa: BLE001 - reported per epoch; the caller retries with dump()
+                    on_done(E, None, ex)
+        finally:
+            if conn is not None:
+                try: await conn.__aexit__(None, None, None)
+                except Exception: pass  # noqa: BLE001,E701
+    asyncio.run(go())
+
+
+def _recent(E: int, log) -> bool:
+    """True when epoch block E is still inside the lite endpoint's state window."""
+    try:
+        from websockets.sync.client import connect
+        with connect(LITE, max_size=2 ** 24, open_timeout=10) as ws:
+            ws.send(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "chain_getHeader", "params": []}))
+            lhead = int(json.loads(ws.recv(timeout=10))["result"]["number"], 16)
+        return 3 <= lhead - E <= LITE_WINDOW
+    except Exception as ex:  # noqa: BLE001 - the archive serves every block anyway
+        log(f"lite probe failed ({str(ex)[:120]}), using the archive")
+        return False
+
+
 def dump(netuid: int, epoch_block: int | None = None, url: str = ARCHIVE, log=None) -> dict:
     """Read everything one subnet epoch needs. Latest epoch when epoch_block is None."""
     log = log or (lambda m: print(m, file=sys.stderr, flush=True))
+    if epoch_block is not None and url == ARCHIVE and os.environ.get("YUMA_DUMP_LITE", "1") == "1" and _recent(epoch_block, log):
+        # A recent epoch is still in the lite (pruning) endpoint's state window: read it there, away from the archive's
+        # historical-work rate limit.
+        log(f"sn{netuid}: epoch {epoch_block} is recent, reading it from the lite endpoint")
+        url = LITE
     return asyncio.run(_dump(netuid, epoch_block, url, log))
 
 
