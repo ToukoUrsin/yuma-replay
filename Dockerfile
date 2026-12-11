@@ -12,8 +12,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 YUMA_NATIVE_BIN_DIR=/app/native
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY yumareplay ./yumareplay
+# the package ships native/spec_tags.json and native/runners.json as yumareplay.native_data (pyproject.toml)
+COPY native/spec_tags.json native/runners.json ./native/
 RUN pip install --no-cache-dir ".[web]"
-COPY native/spec_tags.json ./native/spec_tags.json
 COPY --from=runners /native-bin ./native-bin
 COPY static ./static
 COPY data/epochs ./data/epochs
