@@ -153,13 +153,25 @@ async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
     async with SubstrateConnection(url) as c:
         S = c._session
 
+        async def fresh(method, params, endpoint):
+            """One request on a new socket: the archive is load-balanced over backends with different heads, and a
+            new connection usually lands on one that knows the block."""
+            import websockets
+            async with websockets.connect(endpoint, max_size=2 ** 28, open_timeout=30) as ws:
+                await ws.send(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
+                r = json.loads(await asyncio.wait_for(ws.recv(), timeout=90))
+            if "error" in r: raise RuntimeError(str(r["error"]))
+            return r["result"]
+
         async def rq(method, params):
             for attempt in range(8):
                 try:
                     ncalls[0] += 1
-                    return await S.request(method, params)
-                except Exception as ex:  # rate limit / flaky archive backend: back off and retry
-                    wait = min(120, 5 * 2 ** attempt)
+                    if attempt == 0:
+                        return await asyncio.wait_for(S.request(method, params), timeout=90)
+                    return await fresh(method, params, url if attempt % 3 else LITE)
+                except Exception as ex:  # rate limit / backend without the block / hung socket: retry on a new socket
+                    wait = 0 if attempt == 0 else min(120, 5 * 2 ** (attempt - 1))
                     log(f"rpc {method} failed ({str(ex)[:120]}), retry in {wait}s")
                     await asyncio.sleep(wait)
             raise RuntimeError(f"rpc {method} failed 8 times")
@@ -273,7 +285,7 @@ async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
         stats["account_keys"] = len(ks); stats["account_keys_present"] = sum(1 for v in vals.values() if v is not None)
 
         # chain events at E: reveals that ran in on_initialize before the epoch, and the miner payout events
-        ev = await c.query("System", "Events", [], he)
+        ev = await asyncio.wait_for(c.query("System", "Events", [], he), timeout=120)
         reveal_hk, miner_events, ev_names = set(), {}, {}
         def hexacct(a):
             if isinstance(a, (bytes, bytearray)): return bytes(a).hex()
