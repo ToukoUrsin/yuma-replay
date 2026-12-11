@@ -1,0 +1,576 @@
+"""Native engine: replay a finney subnet epoch with subtensor's own Rust epoch code.
+
+Pipeline: dump() reads, from a public finney node, the raw storage that epoch_with_mechanism_budgets reads
+(state at E-1; revealed weights at E on commit-reveal subnets), the budgets, and what the chain stored at E
+(output vectors, Bonds, the IncentiveAlphaEmittedToMiners events). write_input() turns that into the runner's
+text input. run() executes the runner (pallet-subtensor's test binary built at the runtime's git tag, see
+native/BUILD.md) with optional storage overrides and a captured log trace. compare() checks the replay
+against the chain byte for byte; uid_trace() gives one UID's values at every log point with file:line.
+
+The chain-reading part needs the bittensor SDK (11.3.x); the rest is stdlib only.
+"""
+from __future__ import annotations
+
+import asyncio
+import gzip
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ARCHIVE = "wss://archive.chain.opentensor.ai:443"
+LITE = "wss://entrypoint-finney.opentensor.ai:443"
+P = "SubtensorModule"
+MECH_STRIDE = 4096  # NetUidStorageIndex = mech_id * 4096 + netuid
+TEST_NAME = "tests::replay_harness::replay_harness"
+REPO = Path(__file__).resolve().parent.parent
+BIN_DIR = Path(os.environ.get("YUMA_NATIVE_BIN_DIR",
+                              "/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/native-bin"))
+
+# Outputs the epoch writes (compared against the chain at E)
+OUT_NETUID = ("Dividends", "Emission", "ValidatorTrust", "Consensus", "ValidatorPermit", "Active", "StakeWeight")
+OUT_INDEX = ("Incentive", "ConsensusByMechanism")
+WIDTH = {"Incentive": 2, "ConsensusByMechanism": 2, "Dividends": 2, "Emission": 8, "ValidatorTrust": 2,
+         "Consensus": 2, "StakeWeight": 2, "ValidatorPermit": 1, "Active": 1}
+# NetUid-prefixed maps the epoch does not read (serving info, pending commits, EVM links): not dumped, to keep
+# the read count down. Everything else keyed by NetUid / NetUidStorageIndex is read in full.
+SKIP_SCAN = {"Axons", "Prometheus", "NeuronCertificates", "Services", "TimelockedWeightCommits", "CRV3WeightCommits",
+             "CRV3WeightCommitsV2", "WeightCommits", "AssociatedEvmAddress", "AssociatedUidsByEvmAddress"}
+
+
+# ----------------------------------------------------------------------------------------------- SCALE helpers
+def compact(b: bytes, i: int = 0) -> tuple[int, int]:
+    m = b[i] & 3
+    if m == 0: return b[i] >> 2, i + 1
+    if m == 1: return int.from_bytes(b[i:i + 2], "little") >> 2, i + 2
+    if m == 2: return int.from_bytes(b[i:i + 4], "little") >> 2, i + 4
+    n = (b[i] >> 2) + 4
+    return int.from_bytes(b[i + 1:i + 1 + n], "little"), i + 1 + n
+
+
+def enc_compact(n: int) -> bytes:
+    if n < 1 << 6: return bytes([n << 2])
+    if n < 1 << 14: return ((n << 2) | 1).to_bytes(2, "little")
+    if n < 1 << 30: return ((n << 2) | 2).to_bytes(4, "little")
+    raw = n.to_bytes((n.bit_length() + 7) // 8, "little")
+    return bytes([((len(raw) - 4) << 2) | 3]) + raw
+
+
+def vec(hexs: str | None, width: int) -> list[int] | None:
+    if hexs is None: return None
+    b = bytes.fromhex(hexs[2:] if hexs.startswith("0x") else hexs)
+    if not b: return []
+    n, i = compact(b)
+    return [int.from_bytes(b[i + k * width:i + (k + 1) * width], "little") for k in range(n)]
+
+
+def pairs(hexs: str | None) -> list[tuple[int, int]]:
+    """Vec<(u16, u16)> (Weights / Bonds rows)."""
+    if not hexs: return []
+    b = bytes.fromhex(hexs[2:] if hexs.startswith("0x") else hexs)
+    n, i = compact(b)
+    return [(int.from_bytes(b[i + 4 * k:i + 4 * k + 2], "little"), int.from_bytes(b[i + 4 * k + 2:i + 4 * k + 4], "little"))
+            for k in range(n)]
+
+
+def enc_pairs(row) -> str:
+    return (enc_compact(len(row)) + b"".join(int(a).to_bytes(2, "little") + int(v).to_bytes(2, "little") for a, v in row)).hex()
+
+
+def _rotl(x, r): return ((x << r) | (x >> (64 - r))) & 0xFFFFFFFFFFFFFFFF
+
+
+def xxh64(b: bytes, seed: int = 0) -> int:
+    M = 0xFFFFFFFFFFFFFFFF
+    P1, P2, P3, P4, P5 = 11400714785074694791, 14029467366897019727, 1609587929392839161, 9650029242287828579, 2870177450012600261
+    rd = lambda a, x: _rotl((a + x * P2) & M, 31) * P1 & M
+    n, i = len(b), 0
+    if n >= 32:
+        v = [(seed + P1 + P2) & M, (seed + P2) & M, seed, (seed - P1) & M]
+        while i + 32 <= n:
+            for j in range(4): v[j] = rd(v[j], int.from_bytes(b[i + 8 * j:i + 8 * j + 8], "little"))
+            i += 32
+        h = (_rotl(v[0], 1) + _rotl(v[1], 7) + _rotl(v[2], 12) + _rotl(v[3], 18)) & M
+        for x in v: h = ((h ^ rd(0, x)) * P1 + P4) & M
+    else:
+        h = (seed + P5) & M
+    h = (h + n) & M
+    while i + 8 <= n:
+        h = (_rotl(h ^ rd(0, int.from_bytes(b[i:i + 8], "little")), 27) * P1 + P4) & M; i += 8
+    if i + 4 <= n:
+        h = (_rotl(h ^ (int.from_bytes(b[i:i + 4], "little") * P1 & M), 23) * P2 + P3) & M; i += 4
+    while i < n:
+        h = _rotl(h ^ (b[i] * P5 & M), 11) * P1 & M; i += 1
+    h ^= h >> 33; h = h * P2 & M; h ^= h >> 29; h = h * P3 & M; h ^= h >> 32
+    return h
+
+
+def _hash(name: str, data: bytes) -> bytes:
+    if name == "Identity": return data
+    if name == "Blake2_128Concat": return hashlib.blake2b(data, digest_size=16).digest() + data
+    if name == "Twox64Concat": return xxh64(data).to_bytes(8, "little") + data
+    raise ValueError(f"hasher {name} not supported")
+
+
+_INT = {"u8": 1, "u16": 2, "u32": 4, "u64": 8, "u128": 16, "NetUid": 2, "NetUidStorageIndex": 2, "MechId": 1}
+
+
+def _enc_param(t: str, v) -> bytes:
+    if t in _INT: return int(v).to_bytes(_INT[t], "little")
+    if t == "AccountId32": return bytes.fromhex(v[2:] if str(v).startswith("0x") else v)
+    raise ValueError(f"param type {t} not supported")
+
+
+def storage_key(d: dict, name: str, params=()) -> str:
+    """Raw storage key of SubtensorModule::name(params), from the item table recorded in the dump."""
+    it = d["items"][name]
+    k = bytes.fromhex(it["prefix"][2:])
+    for t, h, v in zip(it["params"], it["hashers"], params):
+        k += _hash(h, _enc_param(t, v))
+    return "0x" + k.hex()
+
+
+def enc_value(d: dict, name: str, value) -> str:
+    """SCALE-encode a simple value (ints, bool) for item `name`; anything else: pass raw hex (str starting 0x)."""
+    if isinstance(value, str) and value.startswith("0x"): return value
+    t = d["items"][name]["value"]
+    if t == "bool": return "0x01" if value else "0x00"
+    if t in _INT: return "0x" + int(value).to_bytes(_INT[t], "little").hex()
+    raise ValueError(f"{name}: value type {t} needs raw hex")
+
+
+# ------------------------------------------------------------------------------------------------------ dump
+async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
+    from bittensor._transport.interface import SubstrateConnection
+
+    t_start = time.time()
+    ncalls = [0]
+    async with SubstrateConnection(url) as c:
+        S = c._session
+
+        async def rq(method, params):
+            for attempt in range(8):
+                try:
+                    ncalls[0] += 1
+                    return await S.request(method, params)
+                except Exception as ex:  # rate limit / flaky archive backend: back off and retry
+                    wait = min(120, 5 * 2 ** attempt)
+                    log(f"rpc {method} failed ({str(ex)[:120]}), retry in {wait}s")
+                    await asyncio.sleep(wait)
+            raise RuntimeError(f"rpc {method} failed 8 times")
+
+        if E is None:
+            head = await rq("chain_getFinalizedHead", [])
+            codec0 = await c._runtimes.codec_at(head)
+            e0 = codec0.storage_entry(P, "LastMechansimStepBlock")
+            k0 = "0x" + codec0.storage_key(e0, [netuid]).hex()
+            r0 = await rq("state_queryStorageAt", [[k0], head])
+            E = int.from_bytes(bytes.fromhex(r0[0]["changes"][0][1][2:]), "little")
+        hashes = {}
+        for lab, b in (("E-2", E - 2), ("E-1", E - 1), ("E", E), ("E+1", E + 1)):
+            hashes[lab] = await rq("chain_getBlockHash", [b])
+        if hashes["E+1"] is None:
+            raise RuntimeError(f"block {E + 1} not produced yet")
+        hb, he = hashes["E-1"], hashes["E"]
+        spec_b = (await rq("state_getRuntimeVersion", [hb]))["specVersion"]
+        spec_e = (await rq("state_getRuntimeVersion", [he]))["specVersion"]
+        codec = await c._runtimes.codec_at(hb)
+        rt = codec._rt
+        tname = lambda t: rt.type_name_of(int(str(t).split("::")[1])) if "::" in str(t) else str(t)
+        pallet = [x for x in rt.metadata_ir()["pallets"] if x["name"] == P][0]
+
+        async def get_many(keys, h, chunk=800):
+            out = {}
+            for i in range(0, len(keys), chunk):
+                r = await rq("state_queryStorageAt", [keys[i:i + chunk], h])
+                for g in r or []:
+                    for k, v in g["changes"]:
+                        out[k] = v
+            return out
+
+        async def scan(prefix, h):
+            keys, start = [], prefix
+            while True:
+                page = await rq("state_getKeysPaged", [prefix, 1000, start, h]) or []
+                keys += page
+                if len(page) < 1000: break
+                start = page[-1]
+            return keys
+
+        items, entries = {}, {}
+        for s in pallet["storage"]:
+            nm = s["name"]
+            e = codec.storage_entry(P, nm)
+            entries[nm] = e
+            items[nm] = {"prefix": "0x" + codec.storage_key(e, []).hex()[:64], "params": [tname(t) for t in e.param_types],
+                         "hashers": list(e.param_hashers), "value": tname(e.value_type), "modifier": e.modifier}
+
+        def key(nm, params):
+            return "0x" + codec.storage_key(entries[nm], params).hex()
+
+        mraw = await get_many([key("MechanismCountCurrent", [netuid])], hb)
+        mv = list(mraw.values())[0] if mraw else None
+        mcount = int.from_bytes(bytes.fromhex(mv[2:]), "little") if mv else 1
+        mcount = max(1, mcount)
+        mech_idx = [m * MECH_STRIDE + netuid for m in range(mcount)]
+
+        exact, scans, acct2, acct1, skipped = {}, [], [], [], []
+        for nm, it in items.items():
+            pt, dflt = it["params"], (entries[nm].default_bytes.hex() if it["modifier"] == "Default" else None)
+            if not pt:
+                exact[key(nm, [])] = dflt
+            elif pt[0] in ("NetUid", "NetUidStorageIndex"):
+                ids = [netuid] if pt[0] == "NetUid" else mech_idx
+                for i in ids:
+                    k = key(nm, [i])
+                    if len(pt) == 1: exact[k] = dflt
+                    elif nm in SKIP_SCAN: skipped.append(nm)
+                    else: scans.append((nm, k))
+            elif pt == ["AccountId32", "NetUid"]: acct2.append(nm)
+            elif pt == ["AccountId32"]: acct1.append(nm)
+            else: skipped.append(nm)
+        stats = {}
+        kv = {}
+        got = await get_many(list(exact), hb)
+        for k, dflt in exact.items():
+            v = got.get(k)
+            if v is not None: kv[k] = v[2:]
+            elif dflt is not None: kv[k] = dflt   # absent ValueQuery item: the mainnet default
+        stats["exact_keys"] = len(exact)
+        for nm, pre in scans:
+            ks = await scan(pre, hb)
+            if ks:
+                vals = await get_many(ks, hb)
+                kv.update({k: v[2:] for k, v in vals.items() if v is not None})
+            stats[nm] = stats.get(nm, 0) + len(ks)
+        # subnet hotkeys (uid order) and their parents / children: stake inheritance reads them
+        n = int.from_bytes(bytes.fromhex(kv.get(key("SubnetworkN", [netuid]), "0000")), "little")
+        kpre = key("Keys", [netuid])
+        uid_hk = {}
+        for k, v in kv.items():
+            if k.startswith(kpre) and len(k) == len(kpre) + 4:
+                uid_hk[int.from_bytes(bytes.fromhex(k[-4:]), "little")] = v
+        hotkeys = [uid_hk.get(u) for u in range(n)]
+        extra = set()
+        for nm in ("ParentKeys", "ChildKeys"):
+            ks = [key(nm, ["0x" + h, netuid]) for h in hotkeys if h]
+            for v in (await get_many(ks, hb)).values():
+                if not v: continue
+                b = bytes.fromhex(v[2:]); cnt, i = compact(b)
+                for _ in range(cnt):
+                    extra.add(b[i + 8:i + 40].hex()); i += 40
+        allhk = sorted({h for h in hotkeys if h} | extra)
+        stats["hotkeys"] = len([h for h in hotkeys if h]); stats["extra_hotkeys"] = len(extra - set(hotkeys))
+        ks = [key(nm, ["0x" + h, nn]) for nm in acct2 for h in allhk for nn in sorted({netuid, 0})]
+        ks += [key(nm, ["0x" + h]) for nm in acct1 for h in allhk]
+        vals = await get_many(ks, hb)
+        kv.update({k: v[2:] for k, v in vals.items() if v is not None})
+        stats["account_keys"] = len(ks); stats["account_keys_present"] = sum(1 for v in vals.values() if v is not None)
+
+        # chain events at E: reveals that ran in on_initialize before the epoch, and the miner payout events
+        ev = await c.query("System", "Events", [], he)
+        reveal_hk, miner_events, ev_names = set(), {}, {}
+        def hexacct(a):
+            if isinstance(a, (bytes, bytearray)): return bytes(a).hex()
+            if isinstance(a, (list, tuple)) and len(a) == 32 and all(isinstance(x, int) for x in a): return bytes(a).hex()
+            if isinstance(a, str) and a.startswith("0x"): return a[2:]
+            if isinstance(a, str): return c.ss58_decode(a) if hasattr(c, "ss58_decode") else a
+            return str(a)
+        for x in ev or []:
+            if x.get("module_id") != P: continue
+            eid = x.get("event_id"); attrs = x.get("attributes")
+            if eid == "TimelockedWeightsRevealed":
+                a = list(attrs.values()) if isinstance(attrs, dict) else list(attrs)
+                if int(a[0]) in mech_idx: reveal_hk.add(hexacct(a[1]).removeprefix("0x"))
+            elif eid == "IncentiveAlphaEmittedToMiners":
+                idx = int(attrs["netuid"]) if isinstance(attrs, dict) else int(attrs[0])
+                if idx in mech_idx:
+                    em = attrs["emissions"] if isinstance(attrs, dict) else attrs[1]
+                    miner_events[str(idx)] = [int(z) for z in em]
+            if eid: ev_names[eid] = ev_names.get(eid, 0) + 1
+        # revealed rows: Weights row and LastUpdate entry as they stood after the reveal at E (before the epoch)
+        revealed = []
+        if reveal_hk:
+            hk_uid = {h: u for u, h in enumerate(hotkeys) if h}
+            uids = sorted(hk_uid[h] for h in reveal_hk if h in hk_uid)
+            for idx in mech_idx:
+                wk = [key("Weights", [idx, u]) for u in uids]
+                lk = key("LastUpdate", [idx])
+                at_e = await get_many(wk + [lk], he)
+                for k in wk:
+                    v = at_e.get(k)
+                    if v is not None: kv[k] = v[2:]
+                    else: kv.pop(k, None)
+                lu_e, lu_b = vec(at_e.get(lk), 8) or [], vec("0x" + kv.get(lk, "00"), 8) or []
+                for u in uids:
+                    if u < len(lu_e) and u < len(lu_b): lu_b[u] = lu_e[u]
+                kv[lk] = (enc_compact(len(lu_b)) + b"".join(x.to_bytes(8, "little") for x in lu_b)).hex()
+            revealed = uids
+        stats["revealed_at_E"] = len(revealed)
+
+        # what the chain stored at E
+        out_keys = {f"{nm}[{i}]": key(nm, [i]) for i in mech_idx for nm in OUT_INDEX}
+        out_keys.update({nm: key(nm, [netuid]) for nm in OUT_NETUID})
+        got_e = await get_many(list(out_keys.values()), he)
+        chain_out = {nm: (got_e[k][2:] if got_e.get(k) else None) for nm, k in out_keys.items()}
+        outp = {f"Bonds[{i}]": key("Bonds", [i]) for i in mech_idx}
+        chain_outp = {}
+        for nm, pre in outp.items():
+            ks = await scan(pre, he)
+            vals = await get_many(ks, he) if ks else {}
+            chain_outp[nm] = {k: v[2:] for k, v in vals.items() if v is not None}
+
+        # budgets: Pending* at E-1 plus one block's increment (read at E+1: drained to 0 at E, E+1 adds one block)
+        pend = {}
+        for nm in ("PendingServerEmission", "PendingValidatorEmission", "PendingRootAlphaDivs", "PendingOwnerCut"):
+            k = key(nm, [netuid]); pend[nm] = {}
+            for lab in ("E-2", "E-1", "E", "E+1"):
+                v = (await get_many([k], hashes[lab])).get(k)
+                pend[nm][lab] = int.from_bytes(bytes.fromhex(v[2:]), "little") if v else 0
+        inc = lambda nm: pend[nm]["E+1"]
+        budgets = {"miner": pend["PendingServerEmission"]["E-1"] + inc("PendingServerEmission"),
+                   "local": pend["PendingValidatorEmission"]["E-1"] + inc("PendingValidatorEmission"),
+                   "root": pend["PendingRootAlphaDivs"]["E-1"] + inc("PendingRootAlphaDivs"),
+                   "increment_E+1_equals_E-1": all(pend[nm]["E-1"] - pend[nm]["E-2"] == pend[nm]["E+1"]
+                                                   for nm in ("PendingServerEmission", "PendingValidatorEmission", "PendingRootAlphaDivs"))}
+        def flag(nm, w=1, dflt=0):
+            v = kv.get(key(nm, [netuid]))
+            return int.from_bytes(bytes.fromhex(v), "little") if v else dflt
+        flags = {"yuma3": bool(flag("Yuma3On")), "liquid_alpha": bool(flag("LiquidAlphaOn")),
+                 "commit_reveal": bool(flag("CommitRevealWeightsEnabled")), "mech_count": mcount, "n": n,
+                 "tempo": flag("Tempo"), "kappa": flag("Kappa")}
+        return {"format": "yuma-native-dump/1", "netuid": netuid, "epoch_block": E, "block_hashes": hashes,
+                "spec_E-1": spec_b, "spec_E": spec_e, "mech_idx": mech_idx, "flags": flags, "budgets": budgets,
+                "pending": pend, "hotkeys": hotkeys, "revealed_uids_at_E": revealed, "kv": kv, "out_keys": out_keys,
+                "outp_prefixes": outp, "chain_at_E": chain_out, "chain_maps_at_E": chain_outp,
+                "chain_miner_events": miner_events, "event_counts_at_E": ev_names, "items": items,
+                "not_read": sorted(set(skipped)), "stats": stats, "rpc_calls": ncalls[0], "url": url,
+                "dump_seconds": round(time.time() - t_start, 2),
+                "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+
+
+def dump(netuid: int, epoch_block: int | None = None, url: str = ARCHIVE, log=None) -> dict:
+    """Read everything one subnet epoch needs. Latest epoch when epoch_block is None."""
+    log = log or (lambda m: print(m, file=sys.stderr, flush=True))
+    return asyncio.run(_dump(netuid, epoch_block, url, log))
+
+
+def save(d: dict, path: str | Path) -> Path:
+    path = Path(path)
+    with gzip.open(path, "wt") as f: json.dump(d, f, separators=(",", ":"))
+    return path
+
+
+def load(path: str | Path) -> dict:
+    with gzip.open(path, "rt") as f: return json.load(f)
+
+
+# --------------------------------------------------------------------------------------------------- runner
+def write_input(d: dict, path: str | Path) -> Path:
+    path = Path(path)
+    b = d["budgets"]
+    with open(path, "w") as f:
+        f.write(f"netuid {d['netuid']}\nblock {d['epoch_block']}\nbudgets {b['miner']} {b['local']} {b['root']}\n")
+        for k, v in d["kv"].items(): f.write(f"kv {k} {v}\n")
+        for nm, k in d["out_keys"].items(): f.write(f"out {nm} {k}\n")
+        for nm, k in d["outp_prefixes"].items(): f.write(f"outp {nm} {k}\n")
+    return path
+
+
+def make_overrides(d: dict, weights: dict | None = None, values: dict | None = None, raw: dict | None = None,
+                   delete: list | None = None, budgets: tuple | None = None, mech: int = 0) -> list[str]:
+    """Counterfactual storage changes, applied after the recorded state and before the epoch.
+    weights: {uid: [(dest_uid, u16 weight), ...]} replaces that validator's row ([] / None removes it);
+    values: {"Kappa": 32767, ("Yuma3On",): True, ("TotalHotkeyAlpha", hk_hex, netuid): 123} - a bare name is keyed
+    by the subnet; raw: {key_hex: value_hex}; delete: [key_hex]; budgets: (miner, local, root) rao."""
+    idx = d["mech_idx"][mech]
+    lines = []
+    for uid, row in (weights or {}).items():
+        k = storage_key(d, "Weights", (idx, int(uid)))
+        lines.append(f"kv {k} {enc_pairs(sorted(row))}" if row else f"del {k}")
+    for name, v in (values or {}).items():
+        if isinstance(name, tuple): name, params = name[0], name[1:]
+        else:
+            pt = d["items"][name]["params"]
+            params = () if not pt else ((idx,) if pt[0] == "NetUidStorageIndex" else (d["netuid"],))
+        lines.append(f"kv {storage_key(d, name, params)} {enc_value(d, name, v)[2:]}")
+    for k, v in (raw or {}).items(): lines.append(f"kv {k} {v.removeprefix('0x')}")
+    for k in delete or []: lines.append(f"del {k}")
+    if budgets: lines.append("budgets {} {} {}".format(*budgets))
+    return lines
+
+
+def spec_tags() -> dict:
+    p = REPO / "native" / "spec_tags.json"
+    return json.loads(p.read_text()) if p.exists() else {"transitions": [], "tags": {}}
+
+
+def spec_for_block(block: int) -> int | None:
+    """Spec that executed `block`, from native/spec_tags.json (None outside the recorded window)."""
+    for r in spec_tags().get("ranges", []):
+        if r["first_block"] <= block and (r["last_block"] is None or block <= r["last_block"]):
+            return None if r.get("starts_before_window") and block == r["first_block"] else r["spec"]
+    return None
+
+
+def tag_for_spec(spec: int) -> str:
+    t = spec_tags().get("tags", {}).get(str(spec))
+    return t["tag"] if isinstance(t, dict) else (t or f"v{spec}")
+
+
+def runner_path(tag: str) -> Path:
+    return BIN_DIR / tag / "replay-runner"
+
+
+def parse_output(text: str) -> dict:
+    o = {"out": {}, "outp": {}, "emit": {}, "events": {}, "meta": {}}
+    for line in text.splitlines():
+        p = line.split(" ")
+        if not p or not p[0]: continue
+        if p[0] == "OUT": o["out"][p[1]] = p[2] if len(p) > 2 else ""
+        elif p[0] == "OUTP": o["outp"].setdefault(p[1], {})["0x" + p[2]] = p[3] if len(p) > 3 else ""
+        elif p[0] == "EMIT": o["emit"][p[1]] = (int(p[2]), int(p[3]))
+        elif p[0] == "EVENT":
+            idx = int(re.sub(r"\D", "", p[2]))
+            o["events"][str(idx)] = [int(x) for x in p[3].split(",")] if len(p) > 3 and p[3] else []
+        else: o["meta"][p[0]] = " ".join(p[1:])
+    return o
+
+
+def run(d: dict, tag: str | None = None, overrides: list[str] | None = None, trace: bool = False,
+        binary: str | Path | None = None, workdir: str | Path | None = None, timeout: int = 300) -> dict:
+    """Run subtensor's epoch at `tag` (default: the tag of the spec that ran block E-1) on dump `d`."""
+    tag = tag or tag_for_spec(d["spec_E-1"])
+    exe = Path(binary) if binary else runner_path(tag)
+    if not exe.exists(): raise FileNotFoundError(f"no runner for {tag} at {exe} (see native/BUILD.md)")
+    wd = Path(workdir or tempfile.mkdtemp(prefix="yuma-native-"))
+    wd.mkdir(parents=True, exist_ok=True)
+    inp = write_input(d, wd / "input.txt")
+    env = dict(os.environ, REPLAY_INPUT=str(inp), REPLAY_OUTPUT=str(wd / "output.txt"))
+    if overrides:
+        (wd / "overrides.txt").write_text("\n".join(overrides) + "\n")
+        env["REPLAY_OVERRIDES"] = str(wd / "overrides.txt")
+    if trace: env["REPLAY_TRACE"] = str(wd / "trace.log")
+    t0 = time.time()
+    r = subprocess.run([str(exe), TEST_NAME, "--exact", "--test-threads=1", "--nocapture"], env=env,
+                       capture_output=True, text=True, timeout=timeout)
+    wall_ms = round((time.time() - t0) * 1000, 1)
+    if r.returncode != 0 or not (wd / "output.txt").exists():
+        raise RuntimeError(f"runner {tag} failed rc={r.returncode}: {(r.stdout + r.stderr)[-2000:]}")
+    o = parse_output((wd / "output.txt").read_text())
+    o.update(tag=tag, binary=str(exe), wall_ms=wall_ms, epoch_ms=int(o["meta"].get("epoch_us", 0)) / 1000, workdir=str(wd))
+    if trace: o["trace_path"] = str(wd / "trace.log")
+    return o
+
+
+# --------------------------------------------------------------------------------------------------- compare
+def compare(d: dict, o: dict) -> dict:
+    """Replay vs what the chain stored at E: every output vector byte for byte, Bonds rows, and each miner payout
+    (per mechanism) against the IncentiveAlphaEmittedToMiners event to the rao."""
+    res = {"vectors": {}, "maps": {}, "events": {}}
+    for nm, ch in d["chain_at_E"].items():
+        mine = o["out"].get(nm)
+        w = WIDTH[nm.split("[")[0]]
+        a, b = vec(ch, w), vec(mine or "", w) if mine is not None else None
+        r = {"bytes_equal": (ch or "") == (mine or ""), "n_chain": len(a or []), "n_replay": len(b or [])}
+        if not r["bytes_equal"] and a is not None and b is not None:
+            diffs = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+            r.update(entries_differ=len(diffs) + abs(len(a) - len(b)), first_uids=diffs[:10],
+                     max_abs_off=max([abs(a[i] - b[i]) for i in diffs] or [0]))
+        res["vectors"][nm] = r
+    for nm, ch in d["chain_maps_at_E"].items():
+        mine = o["outp"].get(nm, {})
+        ks = set(ch) | set(mine)
+        bad = sorted(k for k in ks if ch.get(k) != mine.get(k))
+        res["maps"][nm] = {"rows_chain": len(ch), "rows_replay": len(mine), "rows_differ": len(bad),
+                           "first_differ_uids": [int.from_bytes(bytes.fromhex(k[-4:]), "little") for k in bad[:10]]}
+    for idx, ch in d["chain_miner_events"].items():
+        mine = o["events"].get(idx)
+        if mine is None:
+            res["events"][idx] = {"present": False}; continue
+        diffs = [i for i in range(max(len(ch), len(mine))) if (ch[i] if i < len(ch) else None) != (mine[i] if i < len(mine) else None)]
+        res["events"][idx] = {"present": True, "uids": len(ch), "uids_equal": len(ch) - len(diffs), "sum_chain": sum(ch),
+                              "sum_replay": sum(mine), "first_differ": [(i, ch[i] if i < len(ch) else None, mine[i] if i < len(mine) else None) for i in diffs[:5]]}
+    for idx in o["events"]:
+        if idx not in d["chain_miner_events"]: res["events"][idx] = {"present": False, "note": "replay emitted, chain did not"}
+    res["vectors_equal"] = sum(1 for r in res["vectors"].values() if r["bytes_equal"])
+    res["vectors_total"] = len(res["vectors"])
+    res["bonds_equal"] = all(m["rows_differ"] == 0 for m in res["maps"].values())
+    res["payouts_equal"] = bool(res["events"]) and all(e.get("present") and e["uids_equal"] == e["uids"] for e in res["events"].values())
+    res["byte_exact"] = res["vectors_equal"] == res["vectors_total"] and res["bonds_equal"] and res["payouts_equal"]
+    return res
+
+
+# ----------------------------------------------------------------------------------------------------- trace
+_LOG = re.compile(r"^\s*(?:[\w]+: )?(\S+\.rs):(\d+): (.*)$")
+
+
+def trace_records(text: str) -> list[tuple[str, int, str]]:
+    recs, cur = [], None
+    for line in text.splitlines():
+        m = _LOG.match(line)
+        if m: cur = [m.group(1), int(m.group(2)), m.group(3)]; recs.append(cur)
+        elif cur: cur[2] += " " + line.strip()
+    return [tuple(r) for r in recs]
+
+
+def _pyval(v: str):
+    s = re.sub(r"\b[A-Za-z]\w*\((-?[\d.e+-]+)\)", r"\1", v).replace("(", "[").replace(")", "]")
+    s = re.sub(r"\btrue\b", "true", s)
+    try: return json.loads(s)
+    except Exception: return None
+
+
+def uid_trace(text: str, uid: int, n: int, file_filter: str = "epoch") -> list[dict]:
+    """Every value the epoch logged for `uid`, in execution order, with source file and line."""
+    rows = []
+    for f, ln, msg in trace_records(text):
+        if file_filter and file_filter not in f: continue
+        name, _, val = msg.partition(": ")
+        if not _: continue
+        if not val.startswith("["):
+            rows.append({"file": f, "line": ln, "name": name, "value": val[:200], "scope": "scalar"}); continue
+        x = _pyval(val)
+        if not isinstance(x, list) or len(x) != n: continue
+        if all(not isinstance(e, list) for e in x):
+            rows.append({"file": f, "line": ln, "name": name, "value": x[uid], "scope": "vector"})
+        elif all(isinstance(e, list) for e in x):
+            if any(r and isinstance(r[0], list) for r in x):
+                col = {i: e[1] for i, r in enumerate(x) for e in r if isinstance(e, list) and len(e) == 2 and e[0] == uid}
+                row = {e[0]: e[1] for e in x[uid] if isinstance(e, list) and len(e) == 2}
+            else:
+                col = {i: r[uid] for i, r in enumerate(x) if len(r) > uid and r[uid]}
+                row = {j: v for j, v in enumerate(x[uid]) if v}
+            rows.append({"file": f, "line": ln, "name": name, "column": col, "row": row, "scope": "matrix"})
+    return rows
+
+
+# ------------------------------------------------------------------------------------------------------- CLI
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(prog="python -m yumareplay.native")
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    a = sp.add_parser("dump"); a.add_argument("netuid", type=int); a.add_argument("--block", type=int); a.add_argument("--url", default=ARCHIVE); a.add_argument("-o", required=True)
+    b = sp.add_parser("replay"); b.add_argument("dump"); b.add_argument("--tag"); b.add_argument("--bin"); b.add_argument("--overrides"); b.add_argument("--trace-uid", type=int); b.add_argument("--workdir")
+    x = ap.parse_args(argv)
+    if x.cmd == "dump":
+        d = dump(x.netuid, x.block, x.url); save(d, x.o)
+        print(json.dumps({"netuid": d["netuid"], "epoch_block": d["epoch_block"], "spec": d["spec_E-1"], "flags": d["flags"],
+                          "kv": len(d["kv"]), "rpc_calls": d["rpc_calls"], "dump_seconds": d["dump_seconds"]}))
+    else:
+        d = load(x.dump)
+        ov = Path(x.overrides).read_text().splitlines() if x.overrides else None
+        o = run(d, x.tag, ov, trace=x.trace_uid is not None, binary=x.bin, workdir=x.workdir)
+        out = {"tag": o["tag"], "epoch_ms": o["epoch_ms"], "wall_ms": o["wall_ms"], "compare": compare(d, o)}
+        if x.trace_uid is not None:
+            out["trace"] = uid_trace(Path(o["trace_path"]).read_text(), x.trace_uid, d["flags"]["n"])
+        print(json.dumps(out, indent=1, default=str))
+
+
+if __name__ == "__main__":
+    main()
