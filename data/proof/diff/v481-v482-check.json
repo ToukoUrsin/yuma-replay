@@ -1,0 +1,169 @@
+{
+ "source": "s3b sweep.json (chain-only: funded PendingServerEmission vs IncentiveAlphaEmittedToMiners sum)",
+ "epochs": 16,
+ "equal_to_the_rao": 16,
+ "rows": [
+  {
+   "netuid": 16,
+   "epoch": 9333811,
+   "s3b_funded_minus_paid_rao": 73800000023,
+   "diff_miners_change_rao": 73800000023,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 16,
+   "epoch": 9334171,
+   "s3b_funded_minus_paid_rao": 73800000034,
+   "diff_miners_change_rao": 73800000034,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 35,
+   "epoch": 9333936,
+   "s3b_funded_minus_paid_rao": 12600000027,
+   "diff_miners_change_rao": 12600000027,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 35,
+   "epoch": 9334296,
+   "s3b_funded_minus_paid_rao": 12600000033,
+   "diff_miners_change_rao": 12600000033,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 36,
+   "epoch": 9333963,
+   "s3b_funded_minus_paid_rao": 12600000027,
+   "diff_miners_change_rao": 12600000027,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 36,
+   "epoch": 9334323,
+   "s3b_funded_minus_paid_rao": 12600000035,
+   "diff_miners_change_rao": 12600000035,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 41,
+   "epoch": 9333786,
+   "s3b_funded_minus_paid_rao": 18000005632,
+   "diff_miners_change_rao": 18000005632,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 149
+  },
+  {
+   "netuid": 41,
+   "epoch": 9334146,
+   "s3b_funded_minus_paid_rao": 18000005172,
+   "diff_miners_change_rao": 18000005172,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 149
+  },
+  {
+   "netuid": 47,
+   "epoch": 9333780,
+   "s3b_funded_minus_paid_rao": 102240000013,
+   "diff_miners_change_rao": 102240000013,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 47,
+   "epoch": 9334140,
+   "s3b_funded_minus_paid_rao": 102240000010,
+   "diff_miners_change_rao": 102240000010,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 59,
+   "epoch": 9333992,
+   "s3b_funded_minus_paid_rao": 61,
+   "diff_miners_change_rao": 61,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 59,
+   "epoch": 9334352,
+   "s3b_funded_minus_paid_rao": -4816499976,
+   "diff_miners_change_rao": -4816499976,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 70,
+   "epoch": 9333822,
+   "s3b_funded_minus_paid_rao": 1800000030,
+   "diff_miners_change_rao": 1800000030,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 70,
+   "epoch": 9334182,
+   "s3b_funded_minus_paid_rao": 1800000032,
+   "diff_miners_change_rao": 1800000032,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 1
+  },
+  {
+   "netuid": 122,
+   "epoch": 9333705,
+   "s3b_funded_minus_paid_rao": 82800000015,
+   "diff_miners_change_rao": 82800000015,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 2
+  },
+  {
+   "netuid": 122,
+   "epoch": 9334065,
+   "s3b_funded_minus_paid_rao": 82800000081,
+   "diff_miners_change_rao": 82800000081,
+   "equal": true,
+   "base_paid_equals_chain_event": true,
+   "head_paid_equals_funded": true,
+   "uids_changed": 2
+  }
+ ],
+ "underpaid_sum_rao": 607680011225,
+ "overpaid_sum_rao": 4816499976
+}

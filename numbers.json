@@ -487,5 +487,605 @@
   "vtrust_predicted": 0.950002,
   "vtrust_stored": 0.949996,
   "vtrust_diff": -6e-06
+ },
+ "debugger_generated_at": "2026-12-11T07:48:14Z",
+ "native": {
+  "source": "data/proof/native-validation.json",
+  "current_spec": 502,
+  "subnets_exact": 41,
+  "subnets": 41,
+  "subnets_exact_frac": "41/41",
+  "commit_reveal": "33/33",
+  "yuma3": "16/16",
+  "multi_mechanism": "10/10",
+  "liquid_alpha": "3/3",
+  "older_specs": {
+   "498": "3/3",
+   "499": "4/4",
+   "501": "6/6"
+  },
+  "older_specs_exact": 13,
+  "older_specs_replayed": 13,
+  "replays": 54,
+  "replays_exact": 54,
+  "specs": [
+   498,
+   499,
+   501,
+   502
+  ],
+  "payouts_exact": "14,120/14,120",
+  "payout_uids_equal": 14120,
+  "payout_uids": 14120,
+  "values_exact": "508/508",
+  "bonds_equal": "54/54",
+  "pinned": 17,
+  "pin_max_abs_rao": 1,
+  "pinned_frac": "17/54",
+  "replay_epoch_ms_median": 5.143,
+  "replay_epoch_ms_max": 80.281,
+  "runner_wall_ms_median": 25.2,
+  "dump_seconds_median": 18.345,
+  "mismatches": 0,
+  "failed": 0
+ },
+ "baseline": {
+  "source": [
+   "data/proof/baseline/summary.json",
+   "data/proof/baseline/cases.jsonl"
+  ],
+  "n": 49,
+  "selected": 50,
+  "excluded": 1,
+  "subnets": 32,
+  "commit_reveal_cases": 39,
+  "e2_first": 9623920,
+  "e2_last": 9693424,
+  "e2_first_utc": "2026-12-01T02:11:48Z",
+  "e2_last_utc": "2026-12-10T17:55:00Z",
+  "mean_restored_ours_pct": 72.9,
+  "mean_restored_b1_pct": 72.9,
+  "mean_restored_b2_pct": 72.9,
+  "median_restored_ours_pct": 86.9,
+  "ci95_mean_ours_pct": [
+   62.4,
+   82.6
+  ],
+  "diff_vs_b1_pp": 0.0,
+  "ci95_diff_vs_b1_pp": [
+   0.0,
+   0.0
+  ],
+  "diff_vs_b2_pp": 0.0,
+  "ci95_diff_vs_b2_pp": [
+   0.0,
+   0.0
+  ],
+  "same_restored_as_b1": 49,
+  "ours_better_than_b1": 0,
+  "b1_names_different_validator": 4,
+  "b1_names_same_validator": 45,
+  "different_validator_all_ties_at_0": true,
+  "single_cause_ge90": 23,
+  "not_single_cause": 26,
+  "not_single_cause_mean_single_pct": 49.1,
+  "multi_reached_90": 23,
+  "multi_mean_set_restored_pct": 94.5,
+  "multi_set_size_min": 2,
+  "multi_set_size_max": 6,
+  "multi_set_size_mean": 2.83,
+  "topk_heuristic_restored_pct": 94.1,
+  "topk_diff_pp": 0.3,
+  "topk_ci95_diff_pp": [
+   -0.1,
+   1.2
+  ],
+  "minimal_set_size_hist": {
+   "1": 23,
+   "2": 15,
+   "3": 2,
+   "6": 1,
+   "None": 3,
+   "4": 2,
+   "5": 3
+  },
+  "cause_class": {
+   "validator row change (CR reveal)": 37,
+   "validator row change (set_weights)": 8,
+   "mixed/unexplained by any one group": 4
+  },
+  "no_validator_weights_uid": 1,
+  "drop_size_hist": {
+   "100%": 20,
+   "90-99%": 7,
+   "50-90%": 11,
+   "30-50%": 11
+  }
+ },
+ "drops": {
+  "source": "data/proof/baseline/cases.jsonl",
+  "n": 49,
+  "single_cause_n": 23,
+  "single_min_pct": 90.3,
+  "single_max_pct": 138.6,
+  "single_max_pct_capped": 100.0,
+  "multi_n": 26,
+  "set_sizes": "2-6",
+  "subnets": 32,
+  "commit_reveal": 39,
+  "linear_sn9": "78.2% vs 12.7%",
+  "linear_sn9_source": "data/proof/why/sn9-uid171.json"
+ },
+ "why": {
+  "source": [
+   "data/proof/why/sn34-uid86.json",
+   "data/proof/why/sn17-uid43.json",
+   "data/proof/why/sn9-uid171.json",
+   "data/proof/why/sn50-uid125.json",
+   "data/proof/why/sn83-uid154.json"
+  ],
+  "cases": 5,
+  "exact": 5,
+  "first_run_s_min": 22.99,
+  "first_run_s_max": 306.6,
+  "first_run_s_median": 43.15,
+  "cached_run_s_max": 0.68
+ },
+ "sn34": {
+  "source": [
+   "data/proof/why/sn34-uid86.json",
+   "data/proof/why/sn34-uid86.first_run.json"
+  ],
+  "netuid": 34,
+  "uid": 86,
+  "class": "validator_weights",
+  "engine": "subtensor v499 (native Rust epoch)",
+  "tag": "v499",
+  "e1_block": 9686593,
+  "e2_block": 9686953,
+  "match_e2": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+  "match_e1": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+  "exact": true,
+  "budget_pin_rao": [
+   1,
+   1
+  ],
+  "first_run_s": 22.99,
+  "first_run_archive_reads": 206,
+  "cached_run_s": 0.55,
+  "reproduce": "yuma why 86 --netuid 34 --from 9686000 --to 9687300",
+  "n": 256,
+  "inc_e1_u16": 55704,
+  "inc_e2_u16": 0,
+  "pay_e1_rao": 125460700338,
+  "pay_e2_rao": 0,
+  "e1_utc": "2026-12-09T19:08:48Z",
+  "e2_utc": "2026-12-09T20:20:48Z",
+  "bisect_probes": 11,
+  "bisect_from": 9686000,
+  "bisect_to": 9687300,
+  "replay_uids_differ": "0 of 256 at E1, 0 of 256 at E2",
+  "cause_validator_uid": 135,
+  "cause_hotkey": "5HjBSeeoz52CLfvDWDkzupqrYLHz1oToDPHjdmJjc4TF68LQ",
+  "cause_stake_pct": 91.3,
+  "cause_kind": "reveal",
+  "reveal_block": 9686602,
+  "reveal_utc": "2026-12-09T19:10:36Z",
+  "commit_blocks": [
+   "9686295-12",
+   "9686396-7",
+   "9686497-26"
+  ],
+  "weight_on_uid_u16_before_after": [
+   65535,
+   0
+  ],
+  "zero_line": 1012,
+  "consensus_line": 1008,
+  "stake_weighting_uid_pct": 7.2,
+  "restored_u16": 55704,
+  "restored_pct": 100.0,
+  "restored_rao": 125460700275,
+  "same_as_weight_history": true
+ },
+ "sn17": {
+  "source": [
+   "data/proof/why/sn17-uid43.json",
+   "data/proof/why/sn17-uid43.first_run.json"
+  ],
+  "netuid": 17,
+  "uid": 43,
+  "class": "validator_weights_set",
+  "engine": "subtensor v498 (native Rust epoch)",
+  "tag": "v498",
+  "e1_block": 9654570,
+  "e2_block": 9654930,
+  "match_e2": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+  "match_e1": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+  "exact": true,
+  "budget_pin_rao": [
+   0,
+   0
+  ],
+  "first_run_s": 25.66,
+  "first_run_archive_reads": 256,
+  "cached_run_s": 0.63,
+  "reproduce": "yuma why 43 --netuid 17 --from 9654500 --to 9655000",
+  "inc_e1_u16": 65535,
+  "inc_e2_u16": 0,
+  "e2_utc": "2026-12-05T09:35:48Z",
+  "best_single_pct": 0.0,
+  "set_size": 2,
+  "set_restored_pct": 100.0,
+  "set": [
+   {
+    "validator": 251,
+    "kind": "reveal",
+    "block": 9654576,
+    "extrinsics": [
+     "9654498-10"
+    ],
+    "alone_pct": 0.0
+   },
+   {
+    "validator": 42,
+    "kind": "reveal",
+    "block": 9654930,
+    "extrinsics": [
+     "9654719-18"
+    ],
+    "alone_pct": 0.0
+   }
+  ],
+  "last_step_alternatives": [
+   199,
+   2,
+   230
+  ],
+  "weight_history_names": 251,
+  "weight_history_restored_pct": 0.0
+ },
+ "sn9": {
+  "source": [
+   "data/proof/why/sn9-uid171.json",
+   "data/proof/why/sn9-uid171.first_run.json"
+  ],
+  "netuid": 9,
+  "uid": 171,
+  "class": "validator_weights_set",
+  "engine": "subtensor v498 (native Rust epoch)",
+  "tag": "v498",
+  "e1_block": 9679418,
+  "e2_block": 9679778,
+  "match_e2": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+  "match_e1": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+  "exact": true,
+  "budget_pin_rao": [
+   0,
+   -1
+  ],
+  "first_run_s": 43.15,
+  "first_run_archive_reads": 278,
+  "cached_run_s": 0.68,
+  "reproduce": "yuma why 171 --netuid 9 --from 9679300 --to 9679800",
+  "inc_e1_u16": 27247,
+  "inc_e2_u16": 13139,
+  "e2_utc": "2026-12-08T20:25:48Z",
+  "best_single_pct": 12.7,
+  "set_size": 5,
+  "set_restored_pct": 98.8,
+  "set": [
+   {
+    "validator": 254,
+    "kind": "set_weights",
+    "block": 9679767,
+    "extrinsics": [
+     "9679767-25"
+    ],
+    "alone_pct": 12.7
+   },
+   {
+    "validator": 22,
+    "kind": "set_weights",
+    "block": 9679772,
+    "extrinsics": [
+     "9679772-8"
+    ],
+    "alone_pct": 1.5
+   },
+   {
+    "validator": 40,
+    "kind": "set_weights",
+    "block": 9679419,
+    "extrinsics": [
+     "9679419-9"
+    ],
+    "alone_pct": 0.7
+   },
+   {
+    "validator": 236,
+    "kind": "set_weights",
+    "block": 9679776,
+    "extrinsics": [
+     "9679776-5"
+    ],
+    "alone_pct": 0.4
+   },
+   {
+    "validator": 76,
+    "kind": "set_weights",
+    "block": 9679775,
+    "extrinsics": [
+     "9679775-26"
+    ],
+    "alone_pct": 0.2
+   }
+  ],
+  "last_step_alternatives": [
+   64
+  ],
+  "weight_history_names": 254,
+  "weight_history_restored_pct": 12.7
+ },
+ "sn50": {
+  "source": [
+   "data/proof/why/sn50-uid125.json",
+   "data/proof/why/sn50-uid125.first_run.json",
+   "data/proof/issue-365.json"
+  ],
+  "netuid": 50,
+  "uid": 125,
+  "class": "nobody_weights_you",
+  "engine": "subtensor v502 (native Rust epoch)",
+  "tag": "v502",
+  "e1_block": null,
+  "e2_block": 9695577,
+  "match_e2": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+  "match_e1": null,
+  "exact": true,
+  "budget_pin_rao": [
+   0
+  ],
+  "first_run_s": 306.6,
+  "first_run_archive_reads": 159,
+  "cached_run_s": 0.49,
+  "reproduce": "yuma why 125 --netuid 50 --from 9645392 --to 9695792",
+  "issue_number": 365,
+  "issue_url": "https://github.com/synthdataco/synth-subnet/issues/365",
+  "issue_title": "[Mining] UID 125 — incentive 0: axon healthy and globally reachable, but zero validator queries in 2+ days",
+  "issue_date": "2026-12-07",
+  "epoch": 9695577,
+  "epoch_utc": "2026-12-11T01:05:36Z",
+  "registered_at": 9653360,
+  "registered_utc": "2026-12-05T04:21:48Z",
+  "hotkey_changed": true,
+  "top_validators": 4,
+  "top_stake_pct": 98.8,
+  "top_validator_uids": [
+   1,
+   209,
+   210,
+   8
+  ],
+  "weighted_uids": 148,
+  "sampled_blocks": 6,
+  "ever_weighted": false,
+  "active_validators": 6
+ },
+ "sn83": {
+  "source": [
+   "data/proof/why/sn83-uid154.json",
+   "data/proof/why/sn83-uid154.first_run.json"
+  ],
+  "netuid": 83,
+  "uid": 154,
+  "class": "consensus_clipped",
+  "engine": "subtensor v501 (native Rust epoch)",
+  "tag": "v501",
+  "e1_block": null,
+  "e2_block": 9695184,
+  "match_e2": "256/256 UIDs, 9/9 vectors, payouts 256/256",
+  "match_e1": null,
+  "exact": true,
+  "budget_pin_rao": [
+   0
+  ],
+  "first_run_s": 86.39,
+  "first_run_archive_reads": 137,
+  "cached_run_s": 0.46,
+  "reproduce": "yuma why 154 --netuid 83 --from 9694500 --to 9695184",
+  "epoch": 9695184,
+  "epoch_utc": "2026-12-10T23:47:00Z",
+  "validators_weighting_uid": 1,
+  "stake_weighting_uid_pct": 0.4,
+  "kappa_pct": 50.0,
+  "consensus_line": 1008,
+  "zero_line": 1012
+ },
+ "diff": {
+  "v501-v502": {
+   "source": "data/proof/diff/v501-v502.json",
+   "base": "v501",
+   "head": "v502",
+   "base_spec": "501",
+   "head_spec": "502",
+   "subnets": 25,
+   "subnets_changed": 0,
+   "epochs": 25,
+   "uids_replayed": 5305,
+   "uid_epochs_changed": 0,
+   "max_uid_change_rao": 0,
+   "total_change_rao": 0,
+   "total_change_alpha": 0.0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "base_matches_chain": 25,
+   "head_matches_chain": 25,
+   "replay_seconds": 2.74,
+   "base_build_seconds": "400",
+   "head_build_seconds": "494"
+  },
+  "v479-v501": {
+   "source": "data/proof/diff/v479-v501.json",
+   "base": "v479",
+   "head": "v501",
+   "base_spec": "479",
+   "head_spec": "501",
+   "subnets": 3,
+   "subnets_changed": 3,
+   "epochs": 3,
+   "uids_replayed": 404,
+   "uid_epochs_changed": 171,
+   "max_uid_change_rao": 260,
+   "total_change_rao": 5183,
+   "total_change_alpha": 0.0,
+   "miners_change_rao": 5183,
+   "validators_change_rao": 0,
+   "base_matches_chain": 0,
+   "head_matches_chain": 3,
+   "replay_seconds": 0.51,
+   "base_build_seconds": "185",
+   "head_build_seconds": "400"
+  },
+  "v481-v482": {
+   "source": [
+    "data/proof/diff/v481-v482.json",
+    "data/proof/diff/v481-v482-check.json"
+   ],
+   "base": "v481",
+   "head": "v482",
+   "base_spec": "481",
+   "head_spec": "482",
+   "subnets": 8,
+   "subnets_changed": 8,
+   "epochs": 16,
+   "uids_replayed": 1728,
+   "uid_epochs_changed": 314,
+   "max_uid_change_rao": 102240000013,
+   "total_change_rao": 602863511249,
+   "total_change_alpha": 602.864,
+   "miners_change_rao": 602863511249,
+   "validators_change_rao": 0,
+   "base_matches_chain": 16,
+   "head_matches_chain": 0,
+   "replay_seconds": 0.95,
+   "base_build_seconds": "429",
+   "head_build_seconds": "194",
+   "equals_chain_shortfall": "16/16"
+  },
+  "action-v501-v502": {
+   "source": [
+    "data/proof/diff/action-v501-v502/yuma-diff.json",
+    "data/proof/diff/action-v501-v502/act-steps.txt",
+    "data/proof/diff/action-v501-v502/outputs.txt"
+   ],
+   "base": "5e9fae3aad",
+   "head": "5bc718c48d",
+   "base_spec": "501",
+   "head_spec": "502",
+   "subnets": 25,
+   "subnets_changed": 0,
+   "epochs": 25,
+   "uids_replayed": 5305,
+   "uid_epochs_changed": 0,
+   "max_uid_change_rao": 0,
+   "total_change_rao": 0,
+   "total_change_alpha": 0.0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "base_matches_chain": 25,
+   "head_matches_chain": 25,
+   "replay_seconds": 2.18,
+   "base_build_seconds": "435",
+   "head_build_seconds": "374",
+   "all_steps_succeeded": true,
+   "outputs": "changed-uids=0"
+  }
+ },
+ "rt481": {
+  "source": [
+   "data/proof/rt481/sweep.json",
+   "native/spec_tags.json",
+   "data/proof/block-timestamps.json"
+  ],
+  "spec": 481,
+  "first_block": 9319004,
+  "last_block": 9334380,
+  "blocks": 15377,
+  "first_utc": "2026-10-19T17:24:24Z",
+  "last_utc": "2026-10-21T20:55:48Z",
+  "days": 2.1,
+  "subnets": 8,
+  "netuids": [
+   16,
+   35,
+   36,
+   41,
+   47,
+   59,
+   70,
+   122
+  ],
+  "epochs": 343,
+  "epochs_affected": 254,
+  "underpaid_alpha": 9213.5,
+  "underpaid_rao": 9213538235659,
+  "overpaid_alpha": 4.8,
+  "overpaid_rao": 4816499976
+ },
+ "index": {
+  "source": "data/index/meta.json",
+  "subnets": 136,
+  "points": 580,
+  "first_point": 9591448,
+  "last_point": 9695668,
+  "drops": 5693,
+  "rule": "Incentive fell >30% between consecutive epochs, from >=1000/65535, single-mechanism Yuma subnet, not the owner UID, same holder since before E1",
+  "first_utc": "2026-11-26T13:57:24Z",
+  "last_utc": "2026-12-11T01:23:48Z",
+  "days": 14.5
+ },
+ "whys": {
+  "source": "data/whys/*.json",
+  "n": 228,
+  "subnets": 71,
+  "exact_e2": 228,
+  "native": 228,
+  "classes": {
+   "validator_weights": 126,
+   "validator_weights_set": 95,
+   "unexplained": 5,
+   "nobody_weights_you": 1,
+   "consensus_clipped": 1
+  }
+ },
+ "links": {
+  "source": [
+   "data/proof/issue-365.json",
+   "data/proof/subtensor-refs.json"
+  ],
+  "tags": {
+   "v479": "f4786f9087cac84cfab37cbdf1e01c399042653a",
+   "v481": "6a972693ae9580541225bd37696ac2fee26b8ae9",
+   "v482": "8cf229f8ef969389d054a4c161b53ffd164a041f",
+   "v498": "24df82f16984c684f0380344c27c3715995cb1dd",
+   "v499": "3efc1d78cd9f64f8e27a40cada82669295782f5f",
+   "v501": "5e9fae3aaddeb94f1501307b49ec7f4edede1bfb",
+   "v502": "5bc718c48d93444b17787504affebda7999fd53a"
+  },
+  "pr_3269": {
+   "created_at": "2026-10-20T13:34:42Z",
+   "html_url": "https://github.com/RaoFoundation/subtensor/pull/3269",
+   "merged_at": null,
+   "number": 3269,
+   "state": "closed",
+   "title": "Fix Yuma miner payouts to honor funded emission budgets"
+  },
+  "fix_commit": {
+   "date": "2026-10-20T13:31:50Z",
+   "message": "Fix Yuma miner payouts to honor funded emission budgets",
+   "sha": "2c7f792fd430a37c129358d59fa7a60a82d14667"
+  },
+  "fix_commit_in_v481_to_v482": true
  }
 }

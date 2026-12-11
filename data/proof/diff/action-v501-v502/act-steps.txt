@@ -1,0 +1,38 @@
+[yuma diff/yuma-diff]   ✅  Success - Set up job
+[yuma diff/yuma-diff]   ✅  Success - Pre yuma diff (pull request) [2.378156024s]
+[yuma diff/yuma-diff]   ✅  Success - Pre prebuild the base runner and refresh recorded epochs (push to main) [1.250987557s]
+[yuma diff/yuma-diff]   ✅  Success - Main Install yumareplay [17.586195635s]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: resolve refs [34.938507ms]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: build tools [17.61982612s]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: cargo cache [381.144961ms]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: epoch cache [375.266619ms]
+[yuma diff/yuma-diff]   ❓  ::notice::yuma diff: built the runner of 5e9fae3aad in 435 s
+[yuma diff/yuma-diff]   ✅  Success - Main diff: runners [7m15.274983871s]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: save head runner [536.902206ms]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: save cargo cache [4.105995538s]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: replay real epochs on base and head [28m55.131421094s]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: save epoch cache [474.858667ms]
+[yuma diff/yuma-diff]   ✅  Success - Main prebuild the base runner and refresh recorded epochs (push to main) [36m51.573141691s]
+[yuma diff/yuma-diff]   ✅  Success - Main keep outputs for the test [11.314966ms]
+[yuma diff/yuma-diff]   ✅  Success - Post prebuild the base runner and refresh recorded epochs (push to main) [17.582378ms]
+[yuma diff/yuma-diff]   ✅  Success - Complete job
+[yuma diff/yuma-diff]   ✅  Success - Set up job
+[yuma diff/yuma-diff]   ✅  Success - Pre yuma diff (pull request) [1.322320881s]
+[yuma diff/yuma-diff]   ✅  Success - Pre prebuild the base runner and refresh recorded epochs (push to main) [1.292978827s]
+[yuma diff/yuma-diff]   ✅  Success - Main Install yumareplay [16.467479311s]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: resolve refs [42.118341ms]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: build tools [391.814037ms]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: prebuilt base runner [520.694459ms]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: cargo cache [5.339636466s]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: epoch cache [409.584275ms]
+[yuma diff/yuma-diff]   ❓  ::notice::yuma diff: built the runner of 5bc718c48d in 374 s
+[yuma diff/yuma-diff]   ✅  Success - Main diff: runners [6m14.054610397s]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: save head runner [540.575598ms]
+[yuma diff/yuma-diff]   ❓  ::notice::yuma diff: 0 UID-epochs change pay (10 s, 1 epochs read from the archive)
+[yuma diff/yuma-diff]   ✅  Success - Main diff: replay real epochs on base and head [10.094234033s]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: save epoch cache [453.951526ms]
+[yuma diff/yuma-diff]   ✅  Success - Main diff: upload report [599.528206ms]
+[yuma diff/yuma-diff]   ✅  Success - Main yuma diff (pull request) [6m48.972405195s]
+[yuma diff/yuma-diff]   ✅  Success - Main keep outputs for the test [10.881035ms]
+[yuma diff/yuma-diff]   ✅  Success - Post yuma diff (pull request) [16.117558ms]
+[yuma diff/yuma-diff]   ✅  Success - Complete job

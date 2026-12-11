@@ -1,0 +1,191 @@
+{
+ "n_drops_selected": 50,
+ "n_excluded": 1,
+ "excluded_reasons": {
+  "replay not bit-exact with chain": 1
+ },
+ "n": 49,
+ "subnets": 32,
+ "commit_reveal_cases": 39,
+ "E2_range": [
+  9623920,
+  9693424
+ ],
+ "raw": {
+  "mean_ours": 0.7287,
+  "mean_baseline1": 0.7287,
+  "mean_baseline2": 0.7287,
+  "median_ours": 0.8685,
+  "median_baseline1": 0.8685,
+  "median_baseline2": 0.8685,
+  "diff_ours_minus_b1": 0.0,
+  "ci95_ours_minus_b1": [
+   0.0,
+   0.0
+  ],
+  "diff_ours_minus_b2": 0.0,
+  "ci95_ours_minus_b2": [
+   0.0,
+   0.0
+  ],
+  "ci95_mean_ours": [
+   0.6238,
+   0.8264
+  ],
+  "ci95_mean_b1": [
+   0.6215,
+   0.829
+  ],
+  "ci95_mean_b2": [
+   0.6212,
+   0.8268
+  ],
+  "cases_ours_better_b1": 0,
+  "cases_equal_b1": 49,
+  "cases_ours_better_b2": 0,
+  "cases_equal_b2": 49,
+  "cases_ge90_ours": 23,
+  "cases_ge90_b1": 23,
+  "cases_ge90_b2": 23
+ },
+ "clipped01": {
+  "mean_ours": 0.7177,
+  "mean_baseline1": 0.7177,
+  "mean_baseline2": 0.7177,
+  "median_ours": 0.8685,
+  "median_baseline1": 0.8685,
+  "median_baseline2": 0.8685,
+  "diff_ours_minus_b1": 0.0,
+  "ci95_ours_minus_b1": [
+   0.0,
+   0.0
+  ],
+  "diff_ours_minus_b2": 0.0,
+  "ci95_ours_minus_b2": [
+   0.0,
+   0.0
+  ],
+  "ci95_mean_ours": [
+   0.6134,
+   0.8112
+  ],
+  "ci95_mean_b1": [
+   0.6162,
+   0.8108
+  ],
+  "ci95_mean_b2": [
+   0.6143,
+   0.8103
+  ],
+  "cases_ours_better_b1": 0,
+  "cases_equal_b1": 49,
+  "cases_ours_better_b2": 0,
+  "cases_equal_b2": 49,
+  "cases_ge90_ours": 23,
+  "cases_ge90_b1": 23,
+  "cases_ge90_b2": 23
+ },
+ "row_only_variant": {
+  "mean_ours": 0.7624,
+  "mean_baseline1": 0.7624,
+  "mean_baseline2": 0.7624,
+  "diff_ours_minus_b1": 0.0,
+  "ci95_ours_minus_b1": [
+   0.0,
+   0.0
+  ],
+  "diff_ours_minus_b2": 0.0,
+  "ci95_ours_minus_b2": [
+   0.0,
+   0.0
+  ],
+  "cases_ours_better_b1": 0,
+  "cases_ours_better_b2": 0
+ },
+ "not_single_cause": {
+  "n": 26,
+  "mean_ours_single": 0.4913,
+  "mean_baseline1": 0.4913,
+  "reached_90_with_set": 23,
+  "mean_minimal_set_restored": 0.9445
+ },
+ "multi_cause_sets": {
+  "n": 23,
+  "mean_ours_greedy_set": 0.9445,
+  "mean_baseline1_topk_same_size": 0.9413,
+  "diff": 0.0032,
+  "ci95_diff": [
+   -0.0015,
+   0.0118
+  ],
+  "cases_ours_better": 1,
+  "cases_equal": 20,
+  "cases_baseline_better": 2,
+  "set_size_mean": 2.83
+ },
+ "different_validator_cases": [
+  {
+   "netuid": 19,
+   "uid": 252,
+   "ours": "weights[20]",
+   "ours_restored": 0.0,
+   "b1": 61,
+   "b1_restored": 0.0
+  },
+  {
+   "netuid": 6,
+   "uid": 2,
+   "ours": "weights[25]",
+   "ours_restored": 0.0,
+   "b1": 114,
+   "b1_restored": 0.0
+  },
+  {
+   "netuid": 6,
+   "uid": 176,
+   "ours": "weights[25]",
+   "ours_restored": 0.0,
+   "b1": 114,
+   "b1_restored": 0.0
+  },
+  {
+   "netuid": 17,
+   "uid": 43,
+   "ours": "weights[2]",
+   "ours_restored": 0.0,
+   "b1": 251,
+   "b1_restored": 0.0
+  }
+ ],
+ "baseline1_names_nobody": 0,
+ "baseline1_names_different_validator": 4,
+ "baseline1_names_different_input": 4,
+ "baseline2_names_nobody": 0,
+ "baseline2_names_different_validator": 4,
+ "baseline2_names_different_input": 4,
+ "ours_kind": {
+  "weights": 49
+ },
+ "single_cause_ge_90": 23,
+ "minimal_set_size_hist": {
+  "1": 23,
+  "2": 15,
+  "3": 2,
+  "6": 1,
+  "None": 3,
+  "4": 2,
+  "5": 3
+ },
+ "cause_class": {
+  "validator row change (CR reveal)": 37,
+  "validator row change (set_weights)": 8,
+  "mixed/unexplained by any one group": 4
+ },
+ "no_validator_weights_uid_E2": 1,
+ "rel_drop_hist": {
+  "100%": 20,
+  "90-99%": 7,
+  "50-90%": 11,
+  "30-50%": 11
+ }
+}

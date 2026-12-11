@@ -1,0 +1,37 @@
+{
+ "s3": {
+  "uids_changed": "171/404",
+  "max_uid_rao": 259,
+  "total_rao": 5182,
+  "per_subnet": {
+   "SN30": {
+    "changed": 39,
+    "max": 259,
+    "total": 1327
+   },
+   "SN62": {
+    "changed": 52,
+    "max": 88,
+    "total": 1878
+   },
+   "SN82": {
+    "changed": 80,
+    "max": 67,
+    "total": 1977
+   }
+  }
+ },
+ "yuma_diff_pinned": {
+  "uids_changed": "171/404",
+  "max_uid_rao": 260,
+  "total_rao": 5183,
+  "note": "dividend budget of SN30 pinned -1 rao so that v501 reproduces the chain's stored Emission byte for byte (budget_pin_rao in yuma-diff.json); v479 pays miners from miner+local+root, so the 1 rao moves its floors"
+ },
+ "yuma_diff_unpinned_SN30": {
+  "uids_changed": 39,
+  "max_uid_rao": 259,
+  "total_rao": 1327,
+  "v501_matches_chain": false,
+  "note": "same budgets as s3's input: reproduces s3's SN30 numbers exactly"
+ }
+}

@@ -1,0 +1,1895 @@
+{
+ "tool": "yuma diff",
+ "version": 1,
+ "generated_at": "2026-12-11T07:37:38Z",
+ "base": {
+  "path": "~/.yuma-diff/runners/5e9fae3aaddeb94f1501307b49ec7f4edede1bfb/replay-runner",
+  "ref": "5e9fae3aaddeb94f1501307b49ec7f4edede1bfb",
+  "commit": "5e9fae3aaddeb94f1501307b49ec7f4edede1bfb",
+  "spec_version": "501",
+  "rustc": "rustc 1.89.0 (29483883e 2025-08-04)",
+  "sha256": "34b21ba1b902460808e59394ad4fd9186d8aa73c82182409c4eb7d9ccbd1c923",
+  "build_seconds": "435",
+  "label": "5e9fae3aad"
+ },
+ "head": {
+  "path": "~/.yuma-diff/runners/5bc718c48d93444b17787504affebda7999fd53a/replay-runner",
+  "ref": "5bc718c48d93444b17787504affebda7999fd53a",
+  "commit": "5bc718c48d93444b17787504affebda7999fd53a",
+  "spec_version": "502",
+  "rustc": "rustc 1.89.0 (29483883e 2025-08-04)",
+  "sha256": "1a021f609be6e1d7fc484d591f0cc9aa837b1821fe84ab795d7f99ea10559190",
+  "build_seconds": "374",
+  "label": "5bc718c48d"
+ },
+ "archive": "wss://archive.chain.opentensor.ai:443",
+ "fetched_from_archive": 1,
+ "replay_seconds": 2.18,
+ "summary": {
+  "subnets": 25,
+  "subnets_changed": 0,
+  "epochs": 25,
+  "uids_replayed": 5305,
+  "uid_epochs_changed": 0,
+  "max_uid_change_rao": 0,
+  "total_change_rao": 0,
+  "miners_change_rao": 0,
+  "validators_change_rao": 0,
+  "base_matches_chain": 25,
+  "head_matches_chain": 25,
+  "per_subnet": [
+   {
+    "netuid": 1,
+    "kind": "CR Yuma2",
+    "n": 256,
+    "epochs": [
+     9697274
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 2,
+    "kind": "CR Yuma3 LA",
+    "n": 256,
+    "epochs": [
+     9695625
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 4,
+    "kind": "CR Yuma2",
+    "n": 256,
+    "epochs": [
+     9695623
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 7,
+    "kind": "CR Yuma3 split 25/38/33",
+    "n": 256,
+    "epochs": [
+     9697192
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 8,
+    "kind": "CR Yuma2",
+    "n": 256,
+    "epochs": [
+     9695619
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 9,
+    "kind": "Yuma2",
+    "n": 256,
+    "epochs": [
+     9695618
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 11,
+    "kind": "CR Yuma2",
+    "n": 256,
+    "epochs": [
+     9697416
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 12,
+    "kind": "CR Yuma3 2 mech",
+    "n": 64,
+    "epochs": [
+     9695615
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 15,
+    "kind": "CR Yuma3 LA",
+    "n": 256,
+    "epochs": [
+     9695612
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 16,
+    "kind": "CR Yuma3",
+    "n": 84,
+    "epochs": [
+     9697407
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 19,
+    "kind": "Yuma2",
+    "n": 256,
+    "epochs": [
+     9694529
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 20,
+    "kind": "CR Yuma2 split 33/7/60",
+    "n": 256,
+    "epochs": [
+     9697408
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 30,
+    "kind": "Yuma2",
+    "n": 66,
+    "epochs": [
+     9697397
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 35,
+    "kind": "CR Yuma3",
+    "n": 256,
+    "epochs": [
+     9695726
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 41,
+    "kind": "CR Yuma2 split 15/35/50",
+    "n": 256,
+    "epochs": [
+     9697386
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 44,
+    "kind": "Yuma2 2 mech",
+    "n": 256,
+    "epochs": [
+     9697383
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 47,
+    "kind": "CR Yuma3",
+    "n": 219,
+    "epochs": [
+     9695713
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 50,
+    "kind": "Yuma2",
+    "n": 256,
+    "epochs": [
+     9697377
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 62,
+    "kind": "Yuma2",
+    "n": 256,
+    "epochs": [
+     9697365
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 70,
+    "kind": "CR Yuma3 2 mech",
+    "n": 128,
+    "epochs": [
+     9695793
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 73,
+    "kind": "CR Yuma2 split 33/6/61",
+    "n": 256,
+    "epochs": [
+     9697354
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 82,
+    "kind": "Yuma3",
+    "n": 82,
+    "epochs": [
+     9697338
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 96,
+    "kind": "CR Yuma3 LA split 33/34/33",
+    "n": 256,
+    "epochs": [
+     9697331
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 117,
+    "kind": "CR Yuma3 LA split 33/34/33",
+    "n": 208,
+    "epochs": [
+     9695870
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   },
+   {
+    "netuid": 122,
+    "kind": "CR Yuma3 split 18/18/64",
+    "n": 102,
+    "epochs": [
+     9695865
+    ],
+    "uids_changed": 0,
+    "max_uid_change_rao": 0,
+    "max_uid": null,
+    "total_change_rao": 0,
+    "miners_change_rao": 0,
+    "validators_change_rao": 0,
+    "base_matches_chain": 1,
+    "head_matches_chain": 1
+   }
+  ]
+ },
+ "epochs": [
+  {
+   "netuid": 1,
+   "epoch_block": 9697274,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma2",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 99,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 40590226512,
+    "validator": 35143011596,
+    "root": 5447214880
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 40590226512,
+     "validators": 40590226432
+    },
+    "head": {
+     "miners": 40590226512,
+     "validators": 40590226432
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 6.482,
+    "head": 6.796
+   },
+   "uids": [],
+   "input": "1_9697274.json.gz"
+  },
+  {
+   "netuid": 2,
+   "epoch_block": 9695625,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma3 LA",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": true,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 127345545222,
+    "root": 20255278332
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823409
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823409
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 30.88,
+    "head": 30.913
+   },
+   "uids": [],
+   "input": "2_9695625.json.gz"
+  },
+  {
+   "netuid": 4,
+   "epoch_block": 9695623,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma2",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 128731720031,
+    "root": 18869103517
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": -1,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823404
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823404
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 5.313,
+    "head": 7.725
+   },
+   "uids": [],
+   "input": "4_9695623.json.gz"
+  },
+  {
+   "netuid": 7,
+   "epoch_block": 9697192,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma3 split 25/38/33",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    737869762948382064,
+    0,
+    4611686018427387903,
+    7009762748009629613,
+    6087425544324152035
+   ],
+   "funded_rao": {
+    "miner": 118799999640,
+    "validator": 10581099446,
+    "root": 126218900152
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 118799999640,
+     "validators": 127800000986
+    },
+    "head": {
+     "miners": 118799999640,
+     "validators": 127800000986
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 6.41,
+    "head": 6.117
+   },
+   "uids": [],
+   "input": "7_9697192.json.gz"
+  },
+  {
+   "netuid": 8,
+   "epoch_block": 9695619,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma2",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    0,
+    9223372036854775807,
+    9223372036854775808
+   ],
+   "funded_rao": {
+    "miner": 180000000000,
+    "validator": 160717897068,
+    "root": 19282102481
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 180000000000,
+     "validators": 179999999934
+    },
+    "head": {
+     "miners": 180000000000,
+     "validators": 179999999934
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 6.461,
+    "head": 6.759
+   },
+   "uids": [],
+   "input": "8_9695619.json.gz"
+  },
+  {
+   "netuid": 9,
+   "epoch_block": 9695618,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "Yuma2",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": false,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 128391322514,
+    "root": 19209501030
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823194
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823194
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 5.854,
+    "head": 6.106
+   },
+   "uids": [],
+   "input": "9_9695618.json.gz"
+  },
+  {
+   "netuid": 11,
+   "epoch_block": 9697416,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma2",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 127857364229,
+    "root": 19743459333
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": -1,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823548
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823548
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 5.833,
+    "head": 6.189
+   },
+   "uids": [],
+   "input": "11_9697416.json.gz"
+  },
+  {
+   "netuid": 12,
+   "epoch_block": 9695615,
+   "spec_at_epoch": 502,
+   "n": 64,
+   "kind": "CR Yuma3 2 mech",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 2,
+    "n": 64,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 128523866023,
+    "root": 19076957533
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823477
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823477
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 4.109,
+    "head": 3.556
+   },
+   "uids": [],
+   "input": "12_9695615.json.gz"
+  },
+  {
+   "netuid": 15,
+   "epoch_block": 9695612,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma3 LA",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": true,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 108531941676,
+    "root": 39068881880
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": -1,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823268
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823268
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 33.853,
+    "head": 34.261
+   },
+   "uids": [],
+   "input": "15_9695612.json.gz"
+  },
+  {
+   "netuid": 16,
+   "epoch_block": 9697407,
+   "spec_at_epoch": 502,
+   "n": 84,
+   "kind": "CR Yuma3",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 84,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 35892751062,
+    "root": 111708072489
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823546
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823546
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 2.422,
+    "head": 2.683
+   },
+   "uids": [],
+   "input": "16_9697407.json.gz"
+  },
+  {
+   "netuid": 19,
+   "epoch_block": 9694529,
+   "spec_at_epoch": 501,
+   "n": 256,
+   "kind": "Yuma2",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": false,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 7200,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 2952016473600,
+    "validator": 2562887021638,
+    "root": 389129449370
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 2952016473600,
+     "validators": 2952016470926
+    },
+    "head": {
+     "miners": 2952016473600,
+     "validators": 2952016470926
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 8.81,
+    "head": 5.971
+   },
+   "uids": [],
+   "input": "19_9694529.json.gz"
+  },
+  {
+   "netuid": 20,
+   "epoch_block": 9697408,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma2 split 33/7/60",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    6087425544324152032,
+    1291272085159668613,
+    11068046444225730970
+   ],
+   "funded_rao": {
+    "miner": 215999999640,
+    "validator": 5378220695,
+    "root": 19821778883
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 215999999640,
+     "validators": 120599999436
+    },
+    "head": {
+     "miners": 215999999640,
+     "validators": 120599999436
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 5.483,
+    "head": 5.407
+   },
+   "uids": [],
+   "input": "20_9697408.json.gz"
+  },
+  {
+   "netuid": 30,
+   "epoch_block": 9697397,
+   "spec_at_epoch": 502,
+   "n": 66,
+   "kind": "Yuma2",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": false,
+    "mech_count": 1,
+    "n": 66,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 127815355838,
+    "root": 19785467714
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823404
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823404
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 2.301,
+    "head": 3.358
+   },
+   "uids": [],
+   "input": "30_9697397.json.gz"
+  },
+  {
+   "netuid": 35,
+   "epoch_block": 9695726,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma3",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 30847604051,
+    "root": 116753219505
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823478
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823478
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 5.41,
+    "head": 5.827
+   },
+   "uids": [],
+   "input": "35_9695726.json.gz"
+  },
+  {
+   "netuid": 41,
+   "epoch_block": 9697386,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma2 split 15/35/50",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    2767011611056432742,
+    6456360425798343065,
+    9223372036854775808
+   ],
+   "funded_rao": {
+    "miner": 180000000000,
+    "validator": 105909464974,
+    "root": 20090534636
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 180000000000,
+     "validators": 153000000940
+    },
+    "head": {
+     "miners": 180000000000,
+     "validators": 153000000940
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 6.062,
+    "head": 6.395
+   },
+   "uids": [],
+   "input": "41_9697386.json.gz"
+  },
+  {
+   "netuid": 44,
+   "epoch_block": 9697383,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "Yuma2 2 mech",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": false,
+    "mech_count": 2,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    2213609288845146193,
+    8116567392432202710,
+    8116567392432202712
+   ],
+   "funded_rao": {
+    "miner": 158399999640,
+    "validator": 138898899340,
+    "root": 19501100290
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 158399999640,
+     "validators": 158399999409
+    },
+    "head": {
+     "miners": 158399999640,
+     "validators": 158399999409
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 10.609,
+    "head": 11.72
+   },
+   "uids": [],
+   "input": "44_9697383.json.gz"
+  },
+  {
+   "netuid": 47,
+   "epoch_block": 9695713,
+   "spec_at_epoch": 502,
+   "n": 219,
+   "kind": "CR Yuma3",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 219,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 26018849179,
+    "root": 121581974365
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823542
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823542
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 4.619,
+    "head": 4.88
+   },
+   "uids": [],
+   "input": "47_9695713.json.gz"
+  },
+  {
+   "netuid": 50,
+   "epoch_block": 9697377,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "Yuma2",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": false,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    0,
+    9223372036854775807,
+    9223372036854775808
+   ],
+   "funded_rao": {
+    "miner": 180000000000,
+    "validator": 159623022582,
+    "root": 20376976974
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 180000000000,
+     "validators": 180000000781
+    },
+    "head": {
+     "miners": 180000000000,
+     "validators": 180000000781
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 6.2,
+    "head": 6.087
+   },
+   "uids": [],
+   "input": "50_9697377.json.gz"
+  },
+  {
+   "netuid": 62,
+   "epoch_block": 9697365,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "Yuma2",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": false,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 126864223909,
+    "root": 20736599641
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823539
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823539
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 9.16,
+    "head": 6.066
+   },
+   "uids": [],
+   "input": "62_9697365.json.gz"
+  },
+  {
+   "netuid": 70,
+   "epoch_block": 9695793,
+   "spec_at_epoch": 502,
+   "n": 128,
+   "kind": "CR Yuma3 2 mech",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 2,
+    "n": 128,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 37581966772,
+    "root": 110018856782
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": -1,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600823476
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823476
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 5.888,
+    "head": 6.014
+   },
+   "uids": [],
+   "input": "70_9695793.json.gz"
+  },
+  {
+   "netuid": 73,
+   "epoch_block": 9697354,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma2 split 33/6/61",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    6087425544324152032,
+    1106804644422573096,
+    11252513884962826487
+   ],
+   "funded_rao": {
+    "miner": 219599999640,
+    "validator": 1143734275,
+    "root": 20456265303
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 219599999640,
+     "validators": 120599999438
+    },
+    "head": {
+     "miners": 219599999640,
+     "validators": 120599999438
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 5.293,
+    "head": 4.888
+   },
+   "uids": [],
+   "input": "73_9697354.json.gz"
+  },
+  {
+   "netuid": 82,
+   "epoch_block": 9697338,
+   "spec_at_epoch": 502,
+   "n": 82,
+   "kind": "Yuma3",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": false,
+    "mech_count": 1,
+    "n": 82,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 53683124423,
+    "root": 93917699121
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823680,
+     "validators": 147600824092
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600824092
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 2.082,
+    "head": 2.124
+   },
+   "uids": [],
+   "input": "82_9697338.json.gz"
+  },
+  {
+   "netuid": 96,
+   "epoch_block": 9697331,
+   "spec_at_epoch": 502,
+   "n": 256,
+   "kind": "CR Yuma3 LA split 33/34/33",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": true,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    6087425544324152032,
+    6271892985061247551,
+    6087425544324152032
+   ],
+   "funded_rao": {
+    "miner": 118799999640,
+    "validator": 72117845321,
+    "root": 50282154270
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 118799999640,
+     "validators": 120599999499
+    },
+    "head": {
+     "miners": 118799999640,
+     "validators": 120599999499
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 28.438,
+    "head": 28.544
+   },
+   "uids": [],
+   "input": "96_9697331.json.gz"
+  },
+  {
+   "netuid": 117,
+   "epoch_block": 9695870,
+   "spec_at_epoch": 502,
+   "n": 208,
+   "kind": "CR Yuma3 LA split 33/34/33",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": true,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 208,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    6087425544324152032,
+    6271892985061247549,
+    6087425544324152034
+   ],
+   "funded_rao": {
+    "miner": 118799999640,
+    "validator": 89069475554,
+    "root": 33330524035
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 118799999640,
+     "validators": 120599999668
+    },
+    "head": {
+     "miners": 118799999640,
+     "validators": 120599999668
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 19.683,
+    "head": 20.445
+   },
+   "uids": [],
+   "input": "117_9695870.json.gz"
+  },
+  {
+   "netuid": 122,
+   "epoch_block": 9695865,
+   "spec_at_epoch": 502,
+   "n": 102,
+   "kind": "CR Yuma3 split 18/18/64",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 102,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320413933267719291,
+    3320413933267719291,
+    11805916207174113033
+   ],
+   "funded_rao": {
+    "miner": 230399999640,
+    "validator": 9382897678,
+    "root": 55417101941
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": true,
+   "budget_pin_rao": 0,
+   "uids_changed": 0,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 0,
+   "max_uid_change_rao": 0,
+   "max_uid": null,
+   "total_change_rao": 0,
+   "miners_change_rao": 0,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 230399999640,
+     "validators": 147599999422
+    },
+    "head": {
+     "miners": 230399999640,
+     "validators": 147599999422
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 2.319,
+    "head": 2.521
+   },
+   "uids": [],
+   "input": "122_9695865.json.gz"
+  }
+ ]
+}

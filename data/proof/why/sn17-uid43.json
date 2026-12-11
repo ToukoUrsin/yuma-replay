@@ -1,0 +1,862 @@
+{
+ "schema": "yuma-why/1",
+ "netuid": 17,
+ "query": {
+  "who": "43",
+  "from": 9654500,
+  "to": 9655000,
+  "engine": "auto",
+  "from_resolved": 9654500,
+  "to_resolved": 9655000,
+  "from_effective": 9654500
+ },
+ "checks": [
+  {
+   "code": "a",
+   "status": "pass",
+   "text": "UID 43 has had hotkey 5H4SRD\u2026C8X2 from block 9,654,500 to 9,655,000."
+  },
+  {
+   "code": "b",
+   "status": "pass",
+   "text": "Registered at block 9,401,168 (253,832 blocks before 9,655,000; immunity 5,000).",
+   "in_immunity": false
+  },
+  {
+   "code": "c",
+   "status": "fail",
+   "text": "Weighted by 2 validator(s) holding 6.1% of active stake, below kappa (50.0%): consensus for UID 43 is 0 (run_epoch.rs:1008) and every weight on it is clipped to 0 (run_epoch.rs:1012).",
+   "epoch": 9654930,
+   "active_validators": 10,
+   "stake_weighting_uid": 0.0606849946,
+   "validators_weighting_uid": [
+    137,
+    81
+   ],
+   "masked": [],
+   "consensus_uid": 0.0,
+   "kappa": 0.49999237048905165,
+   "top_validators": [
+    {
+     "uid": 251,
+     "hotkey": "5EhrAFV5Jv5BBNX8fuybxeUiUu9NaRN2U84xb88yZxhGgsWL",
+     "stake_share": 0.331062003,
+     "n_weighted": 1,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9654800,
+     "active": true
+    },
+    {
+     "uid": 42,
+     "hotkey": "5CcEPLdbL63VMaoj5kKeWuKU8Gi7ThziPDENa4HYeGoZRt5N",
+     "stake_share": 0.1796844508,
+     "n_weighted": 1,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9654719,
+     "active": true
+    },
+    {
+     "uid": 199,
+     "hotkey": "5E7eSeRr2aHzCV7SkY4a2Pi5NXHrU4anZz3phEQgn4HCen2B",
+     "stake_share": 0.147575236,
+     "n_weighted": 1,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9654800,
+     "active": true
+    },
+    {
+     "uid": 2,
+     "hotkey": "5CAQAgXxoU3NPo1YG5VQKz4Ackh7goNx3TvPD9A6LoqA7FmJ",
+     "stake_share": 0.122107292,
+     "n_weighted": 1,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9654910,
+     "active": true
+    },
+    {
+     "uid": 230,
+     "hotkey": "5Cqoxox8wa5bgpLqPn3caDknFSY8AjtYJDtozQe2nw2oGW4s",
+     "stake_share": 0.1137719743,
+     "n_weighted": 1,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9654919,
+     "active": true
+    },
+    {
+     "uid": 137,
+     "hotkey": "5G8n837ZtqtTKCgwTDQLMpoM1rxEUkkBsLRL5HiKNc2UtWrZ",
+     "stake_share": 0.059039752,
+     "n_weighted": 1,
+     "w_raw_on_uid": 1.0,
+     "w_on_uid": 1.0,
+     "last_update": 9654223,
+     "active": true
+    }
+   ],
+   "src": {
+    "active_stake": "run_epoch.rs:833",
+    "inactive": "run_epoch.rs:730",
+    "permits": "run_epoch.rs:817",
+    "weights_raw": "run_epoch.rs:857",
+    "weights_outdate_mask": "run_epoch.rs:880",
+    "weights_permit_diag": "run_epoch.rs:871",
+    "weights_norm": "run_epoch.rs:934",
+    "consensus": "run_epoch.rs:1008",
+    "clipped": "run_epoch.rs:1012",
+    "incentive": "run_epoch.rs:1027"
+   }
+  },
+  {
+   "code": "e-hyper",
+   "status": "pass",
+   "text": "No hyperparameter change between E1 and E2 (all subnet hyperparameters the epoch reads)."
+  },
+  {
+   "code": "e-runtime",
+   "status": "pass",
+   "text": "Same runtime (spec 498) ran E1 and E2."
+  },
+  {
+   "code": "e-activity",
+   "status": "pass",
+   "text": "No validator holding stake went past the activity cutoff between E1 and E2."
+  },
+  {
+   "code": "e-clipping",
+   "status": "info",
+   "text": "At E2, consensus clipping removed stake-weighted 0.060685 of UID 43's weight (run_epoch.rs:1012); consensus 0.000000, 6.1% of active stake weights it."
+  },
+  {
+   "code": "honesty",
+   "status": "info",
+   "text": "A weight-history reading would name UID 251; undoing it restores 0.0%."
+  }
+ ],
+ "verdict": {
+  "class": "validator_weights_set",
+  "text": "No single input explains the drop at epoch 9,654,930 (65,535 -> 0 u16 (147,600,823,680 -> 0 rao)): the best one alone restores 0.0%. Together 2 inputs restore 100.0% (65,535 u16, 147,600,823,680 rao): Validator UID 251 (33.1% of stake) revealed weights at block 9,654,576 (commit 9654498-10) (alone 0.0%); Validator UID 42 (18.0% of stake) revealed weights at block 9,654,930 (commit 9654719-18) (alone 0.0%). The last input is interchangeable: undoing instead weights of UID 199 (100.0%), weights of UID 2 (100.0%), weights of UID 230 (100.0%) also completes the set.",
+  "single_cause": false,
+  "set_size": 2
+ },
+ "uid": 43,
+ "hotkey": "5H4SRDci6yj8htbWjovMz71Phm7fxYafVYoLjGKdBpuGC8X2",
+ "registered_at": 9401168,
+ "bisect": {
+  "from": 9654500,
+  "to": 9655000,
+  "u16_from": 65535,
+  "u16_to": 0,
+  "probes": [
+   [
+    9654750,
+    65535
+   ],
+   [
+    9654875,
+    65535
+   ],
+   [
+    9654937,
+    0
+   ],
+   [
+    9654906,
+    65535
+   ],
+   [
+    9654921,
+    65535
+   ],
+   [
+    9654929,
+    65535
+   ],
+   [
+    9654933,
+    0
+   ],
+   [
+    9654931,
+    0
+   ],
+   [
+    9654930,
+    0
+   ]
+  ],
+  "n_probes": 9
+ },
+ "epochs": {
+  "E1": 9654570,
+  "E2": 9654930
+ },
+ "engine": {
+  "kind": "native",
+  "label": "subtensor v498 (native Rust epoch)",
+  "spec_E2": 498,
+  "tag_E2": "v498",
+  "native_runner_for_spec": true,
+  "spec_E1": 498,
+  "tag_E1": "v498",
+  "native_runner_for_spec_E1": true
+ },
+ "match": {
+  "E2": {
+   "engine": "native",
+   "tag": "v498",
+   "uids_equal": 256,
+   "uids": 256,
+   "exact": true,
+   "vectors_equal": 9,
+   "vectors_total": 9,
+   "bonds_equal": true,
+   "payout_uids_equal": 256,
+   "payout_uids": 256,
+   "budget_delta_rao": 0,
+   "what": "every stored epoch output vector byte for byte, Bonds rows, miner payouts to the rao"
+  },
+  "E1": {
+   "engine": "native",
+   "tag": "v498",
+   "uids_equal": 256,
+   "uids": 256,
+   "exact": true,
+   "vectors_equal": 9,
+   "vectors_total": 9,
+   "bonds_equal": true,
+   "payout_uids_equal": 256,
+   "payout_uids": 256,
+   "budget_delta_rao": 0,
+   "what": "every stored epoch output vector byte for byte, Bonds rows, miner payouts to the rao"
+  }
+ },
+ "pay": {
+  "E2": {
+   "block": 9654930,
+   "chain_u16": 0,
+   "chain_rao": 0
+  },
+  "E1": {
+   "block": 9654570,
+   "chain_u16": 65535,
+   "chain_rao": 147600823680
+  },
+  "replay": {
+   "E1_u16": 65535,
+   "E2_u16": 0,
+   "E1_rao": 147600823680,
+   "E2_rao": 0
+  }
+ },
+ "who_weights": {
+  "epoch": 9654930,
+  "active_validators": 10,
+  "stake_weighting_uid": 0.0606849946,
+  "validators_weighting_uid": [
+   137,
+   81
+  ],
+  "masked": [],
+  "consensus_uid": 0.0,
+  "kappa": 0.49999237048905165,
+  "top_validators": [
+   {
+    "uid": 251,
+    "hotkey": "5EhrAFV5Jv5BBNX8fuybxeUiUu9NaRN2U84xb88yZxhGgsWL",
+    "stake_share": 0.331062003,
+    "n_weighted": 1,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9654800,
+    "active": true
+   },
+   {
+    "uid": 42,
+    "hotkey": "5CcEPLdbL63VMaoj5kKeWuKU8Gi7ThziPDENa4HYeGoZRt5N",
+    "stake_share": 0.1796844508,
+    "n_weighted": 1,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9654719,
+    "active": true
+   },
+   {
+    "uid": 199,
+    "hotkey": "5E7eSeRr2aHzCV7SkY4a2Pi5NXHrU4anZz3phEQgn4HCen2B",
+    "stake_share": 0.147575236,
+    "n_weighted": 1,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9654800,
+    "active": true
+   },
+   {
+    "uid": 2,
+    "hotkey": "5CAQAgXxoU3NPo1YG5VQKz4Ackh7goNx3TvPD9A6LoqA7FmJ",
+    "stake_share": 0.122107292,
+    "n_weighted": 1,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9654910,
+    "active": true
+   },
+   {
+    "uid": 230,
+    "hotkey": "5Cqoxox8wa5bgpLqPn3caDknFSY8AjtYJDtozQe2nw2oGW4s",
+    "stake_share": 0.1137719743,
+    "n_weighted": 1,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9654919,
+    "active": true
+   },
+   {
+    "uid": 137,
+    "hotkey": "5G8n837ZtqtTKCgwTDQLMpoM1rxEUkkBsLRL5HiKNc2UtWrZ",
+    "stake_share": 0.059039752,
+    "n_weighted": 1,
+    "w_raw_on_uid": 1.0,
+    "w_on_uid": 1.0,
+    "last_update": 9654223,
+    "active": true
+   }
+  ],
+  "src": {
+   "active_stake": "run_epoch.rs:833",
+   "inactive": "run_epoch.rs:730",
+   "permits": "run_epoch.rs:817",
+   "weights_raw": "run_epoch.rs:857",
+   "weights_outdate_mask": "run_epoch.rs:880",
+   "weights_permit_diag": "run_epoch.rs:871",
+   "weights_norm": "run_epoch.rs:934",
+   "consensus": "run_epoch.rs:1008",
+   "clipped": "run_epoch.rs:1012",
+   "incentive": "run_epoch.rs:1027"
+  }
+ },
+ "commit_reveal": true,
+ "singles": [
+  {
+   "input": [
+    "row",
+    2
+   ],
+   "validator": 2,
+   "hotkey": "5CAQAgXxoU3NPo1YG5VQKz4Ackh7goNx3TvPD9A6LoqA7FmJ",
+   "row_changed": true,
+   "lu_E1": 9654456,
+   "lu_E2": 9654910,
+   "w_uid_E1": 1.0,
+   "w_uid_E2": 0.0,
+   "w_uid_u16_E1": 65535,
+   "w_uid_u16_E2": 0,
+   "stake_share_E1": 0.1221145974,
+   "stake_share_E2": 0.122107292,
+   "active_E1": true,
+   "active_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "stake",
+    2
+   ],
+   "validator": 2,
+   "hotkey": "5CAQAgXxoU3NPo1YG5VQKz4Ackh7goNx3TvPD9A6LoqA7FmJ",
+   "stake_share_E1": 0.1221145974,
+   "stake_share_E2": 0.122107292,
+   "permit_E1": true,
+   "permit_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "row",
+    42
+   ],
+   "validator": 42,
+   "hotkey": "5CcEPLdbL63VMaoj5kKeWuKU8Gi7ThziPDENa4HYeGoZRt5N",
+   "row_changed": true,
+   "lu_E1": 9654376,
+   "lu_E2": 9654719,
+   "w_uid_E1": 1.0,
+   "w_uid_E2": 0.0,
+   "w_uid_u16_E1": 65535,
+   "w_uid_u16_E2": 0,
+   "stake_share_E1": 0.1797086964,
+   "stake_share_E2": 0.1796844508,
+   "active_E1": true,
+   "active_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "stake",
+    42
+   ],
+   "validator": 42,
+   "hotkey": "5CcEPLdbL63VMaoj5kKeWuKU8Gi7ThziPDENa4HYeGoZRt5N",
+   "stake_share_E1": 0.1797086964,
+   "stake_share_E2": 0.1796844508,
+   "permit_E1": true,
+   "permit_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "stake",
+    81
+   ],
+   "validator": 81,
+   "hotkey": "5E21RZGt59H5JbDXw61yrxfpbT1zWDE3RfoL72jahWkCXK17",
+   "stake_share_E1": 0.001645381,
+   "stake_share_E2": 0.0016452426,
+   "permit_E1": true,
+   "permit_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "row",
+    106
+   ],
+   "validator": 106,
+   "hotkey": "5CsvRJXuR955WojnGMdok1hbhffZyB4N5ocrv82f3p5A2zVp",
+   "row_changed": true,
+   "lu_E1": 9654558,
+   "lu_E2": 9654919,
+   "w_uid_E1": 1.0,
+   "w_uid_E2": 0.0,
+   "w_uid_u16_E1": 65535,
+   "w_uid_u16_E2": 0,
+   "stake_share_E1": 0.0206685031,
+   "stake_share_E2": 0.020668308,
+   "active_E1": true,
+   "active_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "stake",
+    106
+   ],
+   "validator": 106,
+   "hotkey": "5CsvRJXuR955WojnGMdok1hbhffZyB4N5ocrv82f3p5A2zVp",
+   "stake_share_E1": 0.0206685031,
+   "stake_share_E2": 0.020668308,
+   "permit_E1": true,
+   "permit_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "row",
+    122
+   ],
+   "validator": 122,
+   "hotkey": "5EX79xqdkbqaP5rofirTuq8kq4zYFoAGwMcPtTXn6vwWSL17",
+   "row_changed": true,
+   "lu_E1": 9654560,
+   "lu_E2": 9654862,
+   "w_uid_E1": 1.0,
+   "w_uid_E2": 0.0,
+   "w_uid_u16_E1": 65535,
+   "w_uid_u16_E2": 0,
+   "stake_share_E1": 0.007166901,
+   "stake_share_E2": 0.0071663505,
+   "active_E1": true,
+   "active_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "stake",
+    122
+   ],
+   "validator": 122,
+   "hotkey": "5EX79xqdkbqaP5rofirTuq8kq4zYFoAGwMcPtTXn6vwWSL17",
+   "stake_share_E1": 0.007166901,
+   "stake_share_E2": 0.0071663505,
+   "permit_E1": true,
+   "permit_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "stake",
+    137
+   ],
+   "validator": 137,
+   "hotkey": "5G8n837ZtqtTKCgwTDQLMpoM1rxEUkkBsLRL5HiKNc2UtWrZ",
+   "stake_share_E1": 0.0590437516,
+   "stake_share_E2": 0.059039752,
+   "permit_E1": true,
+   "permit_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "row",
+    167
+   ],
+   "validator": 167,
+   "hotkey": "5CAXtLZwVj4aav8uk1GsPvdDmF9E5gV9rTEvfdSzNCsmZs17",
+   "row_changed": true,
+   "lu_E1": 9654529,
+   "lu_E2": 9654831,
+   "w_uid_E1": 1.0,
+   "w_uid_E2": 0.0,
+   "w_uid_u16_E1": 65535,
+   "w_uid_u16_E2": 0,
+   "stake_share_E1": 0.017280266,
+   "stake_share_E2": 0.017279389,
+   "active_E1": true,
+   "active_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "stake",
+    167
+   ],
+   "validator": 167,
+   "hotkey": "5CAXtLZwVj4aav8uk1GsPvdDmF9E5gV9rTEvfdSzNCsmZs17",
+   "stake_share_E1": 0.017280266,
+   "stake_share_E2": 0.017279389,
+   "permit_E1": true,
+   "permit_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "row",
+    199
+   ],
+   "validator": 199,
+   "hotkey": "5E7eSeRr2aHzCV7SkY4a2Pi5NXHrU4anZz3phEQgn4HCen2B",
+   "row_changed": true,
+   "lu_E1": 9654498,
+   "lu_E2": 9654800,
+   "w_uid_E1": 1.0,
+   "w_uid_E2": 0.0,
+   "w_uid_u16_E1": 65535,
+   "w_uid_u16_E2": 0,
+   "stake_share_E1": 0.1475730042,
+   "stake_share_E2": 0.147575236,
+   "active_E1": true,
+   "active_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "stake",
+    199
+   ],
+   "validator": 199,
+   "hotkey": "5E7eSeRr2aHzCV7SkY4a2Pi5NXHrU4anZz3phEQgn4HCen2B",
+   "stake_share_E1": 0.1475730042,
+   "stake_share_E2": 0.147575236,
+   "permit_E1": true,
+   "permit_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "row",
+    230
+   ],
+   "validator": 230,
+   "hotkey": "5Cqoxox8wa5bgpLqPn3caDknFSY8AjtYJDtozQe2nw2oGW4s",
+   "row_changed": true,
+   "lu_E1": 9654466,
+   "lu_E2": 9654919,
+   "w_uid_E1": 1.0,
+   "w_uid_E2": 0.0,
+   "w_uid_u16_E1": 65535,
+   "w_uid_u16_E2": 0,
+   "stake_share_E1": 0.1137789905,
+   "stake_share_E2": 0.1137719743,
+   "active_E1": true,
+   "active_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "stake",
+    230
+   ],
+   "validator": 230,
+   "hotkey": "5Cqoxox8wa5bgpLqPn3caDknFSY8AjtYJDtozQe2nw2oGW4s",
+   "stake_share_E1": 0.1137789905,
+   "stake_share_E2": 0.1137719743,
+   "permit_E1": true,
+   "permit_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "row",
+    251
+   ],
+   "validator": 251,
+   "hotkey": "5EhrAFV5Jv5BBNX8fuybxeUiUu9NaRN2U84xb88yZxhGgsWL",
+   "row_changed": true,
+   "lu_E1": 9654498,
+   "lu_E2": 9654800,
+   "w_uid_E1": 1.0,
+   "w_uid_E2": 0.0,
+   "w_uid_u16_E1": 65535,
+   "w_uid_u16_E2": 0,
+   "stake_share_E1": 0.3310199077,
+   "stake_share_E2": 0.331062003,
+   "active_E1": true,
+   "active_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  {
+   "input": [
+    "stake",
+    251
+   ],
+   "validator": 251,
+   "hotkey": "5EhrAFV5Jv5BBNX8fuybxeUiUu9NaRN2U84xb88yZxhGgsWL",
+   "stake_share_E1": 0.3310199077,
+   "stake_share_E2": 0.331062003,
+   "permit_E1": true,
+   "permit_E2": true,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  }
+ ],
+ "groups": {
+  "all_weight_rows": {
+   "n_inputs": 8,
+   "u16": 65535,
+   "rao": 147600823680,
+   "restored": 1.0
+  },
+  "all_stake": {
+   "n_inputs": 10,
+   "u16": 0,
+   "rao": 0,
+   "restored": 0.0
+  },
+  "everything_tested": {
+   "n_inputs": 18,
+   "u16": 65535,
+   "rao": 147600823680,
+   "restored": 1.0
+  }
+ },
+ "minimal_set": {
+  "steps": [
+   {
+    "input": [
+     "row",
+     251
+    ],
+    "u16": 0,
+    "rao": 0,
+    "restored": 0.0
+   },
+   {
+    "input": [
+     "row",
+     42
+    ],
+    "u16": 65535,
+    "rao": 147600823680,
+    "restored": 1.0
+   }
+  ],
+  "reached": true,
+  "restored": 1.0,
+  "target": 0.9,
+  "size": 2,
+  "pool": 8,
+  "last_step_alternatives": [
+   {
+    "input": [
+     "row",
+     199
+    ],
+    "u16": 65535,
+    "rao": 147600823680,
+    "restored": 1.0
+   },
+   {
+    "input": [
+     "row",
+     2
+    ],
+    "u16": 65535,
+    "rao": 147600823680,
+    "restored": 1.0
+   },
+   {
+    "input": [
+     "row",
+     230
+    ],
+    "u16": 65535,
+    "rao": 147600823680,
+    "restored": 1.0
+   }
+  ]
+ },
+ "attribution": [
+  {
+   "validator": 251,
+   "hotkey": "5EhrAFV5Jv5BBNX8fuybxeUiUu9NaRN2U84xb88yZxhGgsWL",
+   "row_change_block": 9654576,
+   "storage_probes": 10,
+   "w_on_uid_u16_before_after": [
+    65535,
+    0
+   ],
+   "row_sum_before_after": [
+    65535,
+    65535
+   ],
+   "events": [
+    {
+     "block": 9654576,
+     "phase": "Initialization",
+     "xt": null,
+     "event": "WeightsSet",
+     "attrs": "(17, 251)",
+     "count": 1
+    },
+    {
+     "block": 9654576,
+     "phase": "Initialization",
+     "xt": null,
+     "event": "TimelockedWeightsRevealed",
+     "attrs": "(17, '5EhrAFV5Jv5BBNX8fuybxeUiUu9NaRN2U84xb88yZxhGgsWL')",
+     "count": 1
+    }
+   ],
+   "kind": "reveal",
+   "commits_consumed": [
+    {
+     "commit_block": 9654498,
+     "reveal_round": 34551901,
+     "extrinsics": [
+      "9654498-10"
+     ]
+    }
+   ],
+   "ghost_check": {
+    "is_ghost": false,
+    "text": "checked: one reveal changed the row in this window"
+   }
+  },
+  {
+   "validator": 42,
+   "hotkey": "5CcEPLdbL63VMaoj5kKeWuKU8Gi7ThziPDENa4HYeGoZRt5N",
+   "row_change_block": 9654930,
+   "storage_probes": 11,
+   "w_on_uid_u16_before_after": [
+    65535,
+    0
+   ],
+   "row_sum_before_after": [
+    65535,
+    65535
+   ],
+   "events": [
+    {
+     "block": 9654930,
+     "phase": "Initialization",
+     "xt": null,
+     "event": "WeightsSet",
+     "attrs": "(17, 42)",
+     "count": 1
+    },
+    {
+     "block": 9654930,
+     "phase": "Initialization",
+     "xt": null,
+     "event": "TimelockedWeightsRevealed",
+     "attrs": "(17, '5CcEPLdbL63VMaoj5kKeWuKU8Gi7ThziPDENa4HYeGoZRt5N')",
+     "count": 1
+    }
+   ],
+   "kind": "reveal",
+   "commits_consumed": [
+    {
+     "commit_block": 9654719,
+     "reveal_round": 34553271,
+     "extrinsics": [
+      "9654719-18"
+     ]
+    }
+   ],
+   "ghost_check": {
+    "is_ghost": false,
+    "text": "checked: one reveal changed the row in this window"
+   }
+  }
+ ],
+ "weight_history_reading": {
+  "validator": 251,
+  "restored": 0.0,
+  "same_as_replay_top": false
+ },
+ "timings": {
+  "identity_s": 0.51,
+  "bisect_s": 0.0,
+  "fetch_s": 0.01,
+  "replay_s": 0.0,
+  "counterfactual_s": 0.11,
+  "total_s": 0.63
+ },
+ "archive_reads": {
+  "live": 0,
+  "cached": 102,
+  "refusals": 0,
+  "retries": 0
+ },
+ "reproduce": "yuma why 43 --netuid 17 --from 9654500 --to 9655000",
+ "link": "{base_url}/why/17/43?e=9654930"
+}

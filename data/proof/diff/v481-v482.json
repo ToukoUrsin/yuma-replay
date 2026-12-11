@@ -1,0 +1,8347 @@
+{
+ "tool": "yuma diff",
+ "version": 1,
+ "generated_at": "2026-12-11T06:51:42Z",
+ "base": {
+  "path": "runners/v481/replay-runner",
+  "ref": "v481",
+  "commit": "6a972693ae9580541225bd37696ac2fee26b8ae9",
+  "spec_version": "481",
+  "rustc": "rustc 1.89.0 (29483883e 2025-08-04)",
+  "sha256": "4908078891307ac92cef9ce0be49e7b50871d2dcc827d3eb32274bee0a7dacb5",
+  "build_seconds": "429",
+  "label": "v481"
+ },
+ "head": {
+  "path": "runners/v482/replay-runner",
+  "ref": "v482",
+  "commit": "8cf229f8ef969389d054a4c161b53ffd164a041f",
+  "spec_version": "482",
+  "rustc": "rustc 1.89.0 (29483883e 2025-08-04)",
+  "sha256": "38fcae6732b8d8caa8283dba377a32332d16129ad4ef74c6149d892313f4581a",
+  "build_seconds": "194",
+  "label": "v482"
+ },
+ "archive": "wss://archive.chain.opentensor.ai:443",
+ "fetched_from_archive": 0,
+ "replay_seconds": 0.95,
+ "summary": {
+  "subnets": 8,
+  "subnets_changed": 8,
+  "epochs": 16,
+  "uids_replayed": 1728,
+  "uid_epochs_changed": 314,
+  "max_uid_change_rao": 102240000013,
+  "total_change_rao": 602863511249,
+  "miners_change_rao": 602863511249,
+  "validators_change_rao": 0,
+  "base_matches_chain": 16,
+  "head_matches_chain": 0,
+  "per_subnet": [
+   {
+    "netuid": 16,
+    "kind": "CR Yuma3 split 18/20.5/61.5",
+    "n": 18,
+    "epochs": [
+     9333811,
+     9334171
+    ],
+    "uids_changed": 1,
+    "max_uid_change_rao": 73800000034,
+    "max_uid": 10,
+    "total_change_rao": 147600000057,
+    "miners_change_rao": 147600000057,
+    "validators_change_rao": 0,
+    "base_matches_chain": 2,
+    "head_matches_chain": 0
+   },
+   {
+    "netuid": 35,
+    "kind": "CR Yuma3 split 33/30/37",
+    "n": 5,
+    "epochs": [
+     9333936,
+     9334296
+    ],
+    "uids_changed": 1,
+    "max_uid_change_rao": 12600000033,
+    "max_uid": 2,
+    "total_change_rao": 25200000060,
+    "miners_change_rao": 25200000060,
+    "validators_change_rao": 0,
+    "base_matches_chain": 2,
+    "head_matches_chain": 0
+   },
+   {
+    "netuid": 36,
+    "kind": "CR Yuma3 split 33/30/37",
+    "n": 29,
+    "epochs": [
+     9333963,
+     9334323
+    ],
+    "uids_changed": 1,
+    "max_uid_change_rao": 12600000035,
+    "max_uid": 23,
+    "total_change_rao": 25200000062,
+    "miners_change_rao": 25200000062,
+    "validators_change_rao": 0,
+    "base_matches_chain": 2,
+    "head_matches_chain": 0
+   },
+   {
+    "netuid": 41,
+    "kind": "CR Yuma2 split 10/40/50",
+    "n": 256,
+    "epochs": [
+     9333786,
+     9334146
+    ],
+    "uids_changed": 149,
+    "max_uid_change_rao": 1100526600,
+    "max_uid": 46,
+    "total_change_rao": 36000010804,
+    "miners_change_rao": 36000010804,
+    "validators_change_rao": 0,
+    "base_matches_chain": 2,
+    "head_matches_chain": 0
+   },
+   {
+    "netuid": 47,
+    "kind": "CR Yuma2 split 18/12.6/69.4",
+    "n": 159,
+    "epochs": [
+     9333780,
+     9334140
+    ],
+    "uids_changed": 1,
+    "max_uid_change_rao": 102240000013,
+    "max_uid": 149,
+    "total_change_rao": 204480000023,
+    "miners_change_rao": 204480000023,
+    "validators_change_rao": 0,
+    "base_matches_chain": 2,
+    "head_matches_chain": 0
+   },
+   {
+    "netuid": 59,
+    "kind": "CR Yuma3",
+    "n": 256,
+    "epochs": [
+     9333992,
+     9334352
+    ],
+    "uids_changed": 1,
+    "max_uid_change_rao": -4816499976,
+    "max_uid": 0,
+    "total_change_rao": -4816499915,
+    "miners_change_rao": -4816499915,
+    "validators_change_rao": 0,
+    "base_matches_chain": 2,
+    "head_matches_chain": 0
+   },
+   {
+    "netuid": 70,
+    "kind": "CR Yuma3 split 33/33/34",
+    "n": 54,
+    "epochs": [
+     9333822,
+     9334182
+    ],
+    "uids_changed": 1,
+    "max_uid_change_rao": 1800000032,
+    "max_uid": 12,
+    "total_change_rao": 3600000062,
+    "miners_change_rao": 3600000062,
+    "validators_change_rao": 0,
+    "base_matches_chain": 2,
+    "head_matches_chain": 0
+   },
+   {
+    "netuid": 122,
+    "kind": "CR Yuma3 split 18/18/64",
+    "n": 87,
+    "epochs": [
+     9333705,
+     9334065
+    ],
+    "uids_changed": 2,
+    "max_uid_change_rao": 57960265408,
+    "max_uid": 0,
+    "total_change_rao": 165600000096,
+    "miners_change_rao": 165600000096,
+    "validators_change_rao": 0,
+    "base_matches_chain": 2,
+    "head_matches_chain": 0
+   }
+  ]
+ },
+ "epochs": [
+  {
+   "netuid": 16,
+   "epoch_block": 9333811,
+   "spec_at_epoch": 481,
+   "n": 18,
+   "kind": "CR Yuma3 split 18/20.5/61.5",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 18,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320413933267719290,
+    3781582535110458081,
+    11344747605331374244
+   ],
+   "funded_rao": {
+    "miner": 221399999640,
+    "validator": 1048917893,
+    "root": 72751081701
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 73800000023,
+   "max_uid": 10,
+   "total_change_rao": 73800000023,
+   "miners_change_rao": 73800000023,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147599999617,
+     "validators": 147599999478
+    },
+    "head": {
+     "miners": 221399999640,
+     "validators": 147599999478
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 1.281,
+    "head": 1.026
+   },
+   "uids": [
+    {
+     "uid": 10,
+     "hotkey": "78cabbeb57e431ad39dba4e945585bcbbf582c9c587067d11f9e8e27a8b5870d",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      147599999617,
+      221399999640
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 73800000023
+    }
+   ],
+   "input": "16_9333811.json.gz"
+  },
+  {
+   "netuid": 16,
+   "epoch_block": 9334171,
+   "spec_at_epoch": 481,
+   "n": 18,
+   "kind": "CR Yuma3 split 18/20.5/61.5",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 18,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320413933267719290,
+    3781582535110458081,
+    11344747605331374244
+   ],
+   "funded_rao": {
+    "miner": 221399999640,
+    "validator": 1060856098,
+    "root": 72739143474
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 73800000034,
+   "max_uid": 10,
+   "total_change_rao": 73800000034,
+   "miners_change_rao": 73800000034,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147599999606,
+     "validators": 147599999467
+    },
+    "head": {
+     "miners": 221399999640,
+     "validators": 147599999467
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 1.159,
+    "head": 1.406
+   },
+   "uids": [
+    {
+     "uid": 10,
+     "hotkey": "78cabbeb57e431ad39dba4e945585bcbbf582c9c587067d11f9e8e27a8b5870d",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      147599999606,
+      221399999640
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 73800000034
+    }
+   ],
+   "input": "16_9334171.json.gz"
+  },
+  {
+   "netuid": 35,
+   "epoch_block": 9333936,
+   "spec_at_epoch": 481,
+   "n": 5,
+   "kind": "CR Yuma3 split 33/30/37",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 5,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    6087425544324152032,
+    5534023222112865484,
+    6825295307272534099
+   ],
+   "funded_rao": {
+    "miner": 133199999640,
+    "validator": 3766639859,
+    "root": 104233359727
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 12600000027,
+   "max_uid": 2,
+   "total_change_rao": 12600000027,
+   "miners_change_rao": 12600000027,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 120599999613,
+     "validators": 120599999555
+    },
+    "head": {
+     "miners": 133199999640,
+     "validators": 120599999555
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 1.007,
+    "head": 0.813
+   },
+   "uids": [
+    {
+     "uid": 2,
+     "hotkey": "f838fadb16fa8eeaf2f22caecf5723a47fca5229ebfa8b1b0f3e2a0f1e348a13",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      120599999613,
+      133199999640
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 12600000027
+    }
+   ],
+   "input": "35_9333936.json.gz"
+  },
+  {
+   "netuid": 35,
+   "epoch_block": 9334296,
+   "spec_at_epoch": 481,
+   "n": 5,
+   "kind": "CR Yuma3 split 33/30/37",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 5,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    6087425544324152032,
+    5534023222112865484,
+    6825295307272534099
+   ],
+   "funded_rao": {
+    "miner": 133199999640,
+    "validator": 3791590934,
+    "root": 104208408641
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 12600000033,
+   "max_uid": 2,
+   "total_change_rao": 12600000033,
+   "miners_change_rao": 12600000033,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 120599999607,
+     "validators": 120599999549
+    },
+    "head": {
+     "miners": 133199999640,
+     "validators": 120599999549
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 1.024,
+    "head": 0.73
+   },
+   "uids": [
+    {
+     "uid": 2,
+     "hotkey": "f838fadb16fa8eeaf2f22caecf5723a47fca5229ebfa8b1b0f3e2a0f1e348a13",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      120599999607,
+      133199999640
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 12600000033
+    }
+   ],
+   "input": "35_9334296.json.gz"
+  },
+  {
+   "netuid": 36,
+   "epoch_block": 9333963,
+   "spec_at_epoch": 481,
+   "n": 29,
+   "kind": "CR Yuma3 split 33/30/37",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 29,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    6087425544324152032,
+    5534023222112865484,
+    6825295307272534099
+   ],
+   "funded_rao": {
+    "miner": 133199999640,
+    "validator": 2858966521,
+    "root": 105141033065
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 12600000027,
+   "max_uid": 23,
+   "total_change_rao": 12600000027,
+   "miners_change_rao": 12600000027,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 120599999613,
+     "validators": 120599999555
+    },
+    "head": {
+     "miners": 133199999640,
+     "validators": 120599999555
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 1.488,
+    "head": 1.555
+   },
+   "uids": [
+    {
+     "uid": 23,
+     "hotkey": "cebd87e1f4748c36cd729933e344c0452dcad7046e89b81fc4415f96d5390616",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      120599999613,
+      133199999640
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 12600000027
+    }
+   ],
+   "input": "36_9333963.json.gz"
+  },
+  {
+   "netuid": 36,
+   "epoch_block": 9334323,
+   "spec_at_epoch": 481,
+   "n": 29,
+   "kind": "CR Yuma3 split 33/30/37",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 29,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    6087425544324152032,
+    5534023222112865484,
+    6825295307272534099
+   ],
+   "funded_rao": {
+    "miner": 133199999640,
+    "validator": 2884205514,
+    "root": 105115794056
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 12600000035,
+   "max_uid": 23,
+   "total_change_rao": 12600000035,
+   "miners_change_rao": 12600000035,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 120599999605,
+     "validators": 120599999548
+    },
+    "head": {
+     "miners": 133199999640,
+     "validators": 120599999548
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 1.629,
+    "head": 1.125
+   },
+   "uids": [
+    {
+     "uid": 23,
+     "hotkey": "cebd87e1f4748c36cd729933e344c0452dcad7046e89b81fc4415f96d5390616",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      120599999605,
+      133199999640
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 12600000035
+    }
+   ],
+   "input": "36_9334323.json.gz"
+  },
+  {
+   "netuid": 41,
+   "epoch_block": 9333786,
+   "spec_at_epoch": 481,
+   "n": 256,
+   "kind": "CR Yuma2 split 10/40/50",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    1844674407370955161,
+    7378697629483820646,
+    9223372036854775808
+   ],
+   "funded_rao": {
+    "miner": 180000000000,
+    "validator": 123313175759,
+    "root": 20686823841
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": -1,
+   "uids_changed": 149,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 149,
+   "max_uid_change_rao": 899043382,
+   "max_uid": 46,
+   "total_change_rao": 18000005632,
+   "miners_change_rao": 18000005632,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 161999994368,
+     "validators": 162000000774
+    },
+    "head": {
+     "miners": 180000000000,
+     "validators": 162000000774
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 7.701,
+    "head": 6.399
+   },
+   "uids": [
+    {
+     "uid": 46,
+     "hotkey": "22d5b1c1751017d281de068e2af8a852b8cef442f7775bfaa4a3c64ce3b1717a",
+     "incentive": [
+      [
+       3273,
+       3273
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      8091389415,
+      8990432797
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 899043382
+    },
+    {
+     "uid": 104,
+     "hotkey": "ae1c853c807f82f8409d046a90f2503cd57f8923a8c476a4f02e164eb77b5479",
+     "incentive": [
+      [
+       1961,
+       1961
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4849922918,
+      5388803335
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 538880417
+    },
+    {
+     "uid": 191,
+     "hotkey": "f868ba73513376d70525c9ae711d1a6f7113ad9a8380400ce862da54b7ffab73",
+     "incentive": [
+      [
+       1951,
+       1951
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4824955039,
+      5361061247
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 536106208
+    },
+    {
+     "uid": 111,
+     "hotkey": "808f93b22ecc9451b703d49f1b737d9bf0a2563e04dc37caa6124f1b0ca12720",
+     "incentive": [
+      [
+       1946,
+       1946
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4812532807,
+      5347258726
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 534725919
+    },
+    {
+     "uid": 98,
+     "hotkey": "be67e03165d58248678b179435a4230013ebf3043a1d911787648177bdc9647d",
+     "incentive": [
+      [
+       1946,
+       1946
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4810669585,
+      5345188479
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 534518894
+    },
+    {
+     "uid": 171,
+     "hotkey": "168e7e10a8caecc0817e1e9faf9c03cef0f1176085e8e819beeed72d30a3651c",
+     "incentive": [
+      [
+       1280,
+       1280
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      3166370268,
+      3518189290
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 351819022
+    },
+    {
+     "uid": 94,
+     "hotkey": "d2559dbacd6e379129830042e0931147673d78004c9c1e125761d7877b2aa60a",
+     "incentive": [
+      [
+       1124,
+       1124
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2780168984,
+      3089076745
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 308907761
+    },
+    {
+     "uid": 174,
+     "hotkey": "56b82d65937ec8b607747e07ff27dbda727907d520b605248256b19a2d6b5234",
+     "incentive": [
+      [
+       1121,
+       1121
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2772591475,
+      3080657249
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 308065774
+    },
+    {
+     "uid": 185,
+     "hotkey": "1492cefa0d610889a1ffa9e0ad3a3c5bc1bfe9fa071d883a103c224a3cb7f86f",
+     "incentive": [
+      [
+       1102,
+       1102
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2724890919,
+      3027656630
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 302765711
+    },
+    {
+     "uid": 182,
+     "hotkey": "ccbcc37b75e66d993b12fb4fbf8e4dd7b82b2c6e56e252226db25ef73b981a3c",
+     "incentive": [
+      [
+       1098,
+       1098
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2714704568,
+      3016338504
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 301633936
+    },
+    {
+     "uid": 248,
+     "hotkey": "c22b98c56d5559083d922ef900e2bdbbe4022e4f5d08e26101aa0c60bcbd2677",
+     "incentive": [
+      [
+       1084,
+       1084
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2681910766,
+      2979900945
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 297990179
+    },
+    {
+     "uid": 10,
+     "hotkey": "1c9f446c5b9ea3bc95d45924a9cfb6393c2083c70da44180036cb3b1e02a2700",
+     "incentive": [
+      [
+       1083,
+       1083
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2679425641,
+      2977139695
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 297714054
+    },
+    {
+     "uid": 61,
+     "hotkey": "1e0180101f6ecdf97d18ae42fa5f642f98425008d3791e950adc925bf3f9fc6e",
+     "incentive": [
+      [
+       1083,
+       1083
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2678680850,
+      2976312150
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 297631300
+    },
+    {
+     "uid": 142,
+     "hotkey": "3c8d175d0f34447f04b0aaeef9a510c25af7b29549068873a2f73f44bcaca779",
+     "incentive": [
+      [
+       1082,
+       1082
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2675326991,
+      2972585598
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 297258607
+    },
+    {
+     "uid": 9,
+     "hotkey": "606b7a17e2537f48d4aa48b3b63429a72684ab84ad23df8bf1af2c0f75a01b72",
+     "incentive": [
+      [
+       1082,
+       1082
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2675078501,
+      2972309539
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 297231038
+    },
+    {
+     "uid": 200,
+     "hotkey": "82a656b324823bef1f737977d65acc897316ea93dc83e87413354bccad0fb06b",
+     "incentive": [
+      [
+       1081,
+       1081
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2674457352,
+      2971619332
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 297161980
+    },
+    {
+     "uid": 207,
+     "hotkey": "102c40498d3ff73ea3f70c93e9c4734c626f422fc1d925d872873bd2c2783538",
+     "incentive": [
+      [
+       1081,
+       1081
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2674457352,
+      2971619332
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 297161980
+    },
+    {
+     "uid": 91,
+     "hotkey": "1c612554abe328b1b60da496bfc1b094f5a261617801032c688625fe5a7ac336",
+     "incentive": [
+      [
+       1074,
+       1074
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2656694322,
+      2951882674
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 295188352
+    },
+    {
+     "uid": 26,
+     "hotkey": "c8cfd1bbf4d76e18eda8d11dd1f5439b64170f2676caac47b9f912dc61ec2061",
+     "incentive": [
+      [
+       1072,
+       1072
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2651975201,
+      2946639164
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 294663963
+    },
+    {
+     "uid": 110,
+     "hotkey": "a29d57fcf9e5e42a86152ccf43314801284ba6f73abe4757623f64454772af1b",
+     "incentive": [
+      [
+       1069,
+       1069
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2642656604,
+      2936285208
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 293628604
+    },
+    {
+     "uid": 186,
+     "hotkey": "c68ef5dee957f8e03475e04c1438312efbc7abca85810ae0e687a795729a0121",
+     "incentive": [
+      [
+       1067,
+       1067
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2638184691,
+      2931316416
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 293131725
+    },
+    {
+     "uid": 96,
+     "hotkey": "f0b011abc0e0b81f981e5aeca5021d60b643f20bbccd2e186cb7a1cd6f628540",
+     "incentive": [
+      [
+       1066,
+       1066
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2636694657,
+      2929660781
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 292966124
+    },
+    {
+     "uid": 197,
+     "hotkey": "be9a048fb65a97cdbad22244cb066fb89782886678f146948850d012ed04bf16",
+     "incentive": [
+      [
+       1065,
+       1065
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2633713230,
+      2926348127
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 292634897
+    },
+    {
+     "uid": 154,
+     "hotkey": "16fdfb893154f789bd7a82232978acf984e9976c044faae4dc712d55f36c4564",
+     "incentive": [
+      [
+       1064,
+       1064
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2630732031,
+      2923035641
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 292303610
+    },
+    {
+     "uid": 165,
+     "hotkey": "de001228d254438667aaf03cdef59af4ce1427b3112e5ec28a0900146de2a74d",
+     "incentive": [
+      [
+       1062,
+       1062
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2627005361,
+      2918894939
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 291889578
+    },
+    {
+     "uid": 195,
+     "hotkey": "6e21812d8f3e40c5af38f4f80acee08759b75f070ae8084386c7475e9b50b000",
+     "incentive": [
+      [
+       1062,
+       1062
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2626384287,
+      2918204814
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 291820527
+    },
+    {
+     "uid": 167,
+     "hotkey": "7ee2766efee40c71559cbf9df2c7b87a892f3fbbb3e0b854a93b60b747981414",
+     "incentive": [
+      [
+       1025,
+       1025
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2534088771,
+      2815654281
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 281565510
+    },
+    {
+     "uid": 85,
+     "hotkey": "f00cf6941ef8cc8f0cb80e299905bdbce3673b6f1ae7cdd182584fbfb62aa853",
+     "incentive": [
+      [
+       1008,
+       1008
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2493096311,
+      2770107060
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 277010749
+    },
+    {
+     "uid": 50,
+     "hotkey": "6221892668678eb3045e67dce5a37f97ef0240031da2fe2ded02cf1914ab614d",
+     "incentive": [
+      [
+       975,
+       975
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2411359579,
+      2679288510
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 267928931
+    },
+    {
+     "uid": 59,
+     "hotkey": "4490ef42c726d7b3a1bff80d906e96f588b7001590e31292f24a7a2b4f2f3214",
+     "incentive": [
+      [
+       974,
+       974
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2408874529,
+      2676527343
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 267652814
+    },
+    {
+     "uid": 90,
+     "hotkey": "1e34776c7df288cbe2dd575d5e74a099f5a83379e683d1fd6cb8a715724ffe3c",
+     "incentive": [
+      [
+       969,
+       969
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2395956147,
+      2662173543
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 266217396
+    },
+    {
+     "uid": 42,
+     "hotkey": "98ed58da83e27027d8cd36e2fffb2478d7dcfea0de15b135e582b081e19e1b60",
+     "incentive": [
+      [
+       954,
+       954
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2360677823,
+      2622975404
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 262297581
+    },
+    {
+     "uid": 238,
+     "hotkey": "d81140267acccef565a58dfd56768bccbc2e5d87b7ff87ba9461e141218ab328",
+     "incentive": [
+      [
+       954,
+       954
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2359684542,
+      2621871801
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 262187259
+    },
+    {
+     "uid": 5,
+     "hotkey": "b66931e366a75e4230404b980ff880ab601c199a5f87dc5b664891eca54a7c2c",
+     "incentive": [
+      [
+       949,
+       949
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2348007176,
+      2608896909
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 260889733
+    },
+    {
+     "uid": 229,
+     "hotkey": "744e8485b1a5c5dc84c7d4799a714c5ee1ab552d51c1ddb587d454f8cc440767",
+     "incentive": [
+      [
+       948,
+       948
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2345771371,
+      2606412721
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 260641350
+    },
+    {
+     "uid": 234,
+     "hotkey": "a85fc8ab0e7ea0e30ccc9b4f132c69d854749740094785dfd1eab62688bc6029",
+     "incentive": [
+      [
+       945,
+       945
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2336951488,
+      2596612810
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 259661322
+    },
+    {
+     "uid": 71,
+     "hotkey": "00796cf9c69cb6c7c67fbdb97514f2c72b3d46f2f1f615c9cb4bc7c7a254184a",
+     "incentive": [
+      [
+       934,
+       934
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2310989121,
+      2567765778
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 256776657
+    },
+    {
+     "uid": 153,
+     "hotkey": "545c78b6b1468c4f082648276b85146224abd8f191366b5aa1d9eec64496127a",
+     "incentive": [
+      [
+       926,
+       926
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2290493155,
+      2544992481
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 254499326
+    },
+    {
+     "uid": 149,
+     "hotkey": "e60806bd9a3fb5c18f03fa5d4444f07d8b5bad5506dde581b498d55fdb96503b",
+     "incentive": [
+      [
+       925,
+       925
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2287511805,
+      2541679870
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 254168065
+    },
+    {
+     "uid": 163,
+     "hotkey": "a49681cc465afc9c2413da940d8ddbf3925021268e3da4e8537c728159dac104",
+     "incentive": [
+      [
+       923,
+       923
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2283288306,
+      2536987093
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 253698787
+    },
+    {
+     "uid": 119,
+     "hotkey": "5a343a71d6dfb7282d7752689295f2a652a071dd6b182b01087ad08201fd1830",
+     "incentive": [
+      [
+       916,
+       916
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2264903976,
+      2516560018
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 251656042
+    },
+    {
+     "uid": 12,
+     "hotkey": "24251cdbbd8dd85594bdf671d090db1ee7145ff39139934369700ca9b04d6721",
+     "incentive": [
+      [
+       902,
+       902
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2230494763,
+      2478327600
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 247832837
+    },
+    {
+     "uid": 145,
+     "hotkey": "b22c96ce0dd82e0e1de3ec442ffc6e87961b22c3d68f5fa2938b9f3ef8c79a2c",
+     "incentive": [
+      [
+       888,
+       888
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2197079812,
+      2441199834
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 244120022
+    },
+    {
+     "uid": 250,
+     "hotkey": "2cd1ae0aeceafecfd97a354d107cb1cff497e42b9b235cba419abf347895e73d",
+     "incentive": [
+      [
+       887,
+       887
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2194595818,
+      2438439840
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 243844022
+    },
+    {
+     "uid": 159,
+     "hotkey": "c2d33e4f8eeb7a1850d8a18fbcc1fff2fff0902efa22886953f9157150d29537",
+     "incentive": [
+      [
+       887,
+       887
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2192856238,
+      2436506974
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 243650736
+    },
+    {
+     "uid": 29,
+     "hotkey": "320a982361f73e73f4d455d440b6a2e65f9043c32afc194d0662cdb344a85634",
+     "incentive": [
+      [
+       886,
+       886
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2192110919,
+      2435678884
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 243567965
+    },
+    {
+     "uid": 72,
+     "hotkey": "a0a06f62df91519cc411b816e900a4b8432c8d068e57f5cf4fa8430e30727943",
+     "incentive": [
+      [
+       886,
+       886
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2191738184,
+      2435264691
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 243526507
+    },
+    {
+     "uid": 66,
+     "hotkey": "fca45d6573573291c53cd504038b54d80e1a2a146629d61bab05ca925a0d4f09",
+     "incentive": [
+      [
+       886,
+       886
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2190869224,
+      2434299222
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 243429998
+    },
+    {
+     "uid": 82,
+     "hotkey": "0a58a84116a568f748abec7a95ce6b0c1b7bb7a065dfe72d38788a2166ef3960",
+     "incentive": [
+      [
+       882,
+       882
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2180310214,
+      2422566988
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 242256774
+    },
+    {
+     "uid": 133,
+     "hotkey": "e642b44f72d5672e724429b9fb3e69b716342801700a6dbe59db667dc9440409",
+     "incentive": [
+      [
+       873,
+       873
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2159067948,
+      2398964471
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 239896523
+    },
+    {
+     "uid": 97,
+     "hotkey": "0cae2e08fe84ba5c4a002ed1563cbc1e0ac1cecec861248ae3cbcd83c590f028",
+     "incentive": [
+      [
+       864,
+       864
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2136584440,
+      2373982752
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 237398312
+    },
+    {
+     "uid": 180,
+     "hotkey": "5ab923528b0251b3f415759e932ee6f34de34b26629cfe67cda59141d5b17243",
+     "incentive": [
+      [
+       862,
+       862
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2130870228,
+      2367633628
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 236763400
+    },
+    {
+     "uid": 246,
+     "hotkey": "fc11c8522eb657f388f1978b91e8dae49322c0e9a8f7309430014f6627b8140b",
+     "incentive": [
+      [
+       852,
+       852
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2108510890,
+      2342789960
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 234279070
+    },
+    {
+     "uid": 218,
+     "hotkey": "481027f7393193ccf1b95e1b0bd72287202cf7804b86a07cf3a45d57bace724e",
+     "incentive": [
+      [
+       838,
+       838
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2071617759,
+      2301797550
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 230179791
+    },
+    {
+     "uid": 49,
+     "hotkey": "fa547ed275a65e3c37278c332f67415240435029d490a944f927ec33f76b0d25",
+     "incentive": [
+      [
+       826,
+       826
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2043668453,
+      2270742765
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 227074312
+    },
+    {
+     "uid": 227,
+     "hotkey": "f8d8f40745243bcd8d473b8046bcfe64fa8c8431fbbeae9113831fa8a72dd337",
+     "incentive": [
+      [
+       796,
+       796
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      1970005757,
+      2188895324
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 218889567
+    },
+    {
+     "uid": 150,
+     "hotkey": "e03fb690d68d55a84c6d3f6dfd2cc76b7f614ae35277c65f00448e0f4b2f7144",
+     "incentive": [
+      [
+       784,
+       784
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      1940193004,
+      2155770084
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 215577080
+    },
+    {
+     "uid": 253,
+     "hotkey": "a40525127f796d5b2d9fb9008e92fe33954bc1353ecf53ced6044e856b1d1a7c",
+     "incentive": [
+      [
+       766,
+       766
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      1894976970,
+      2105530046
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 210553076
+    },
+    {
+     "uid": 53,
+     "hotkey": "d8f5ce08b41de5d7e38da89ef712ef105b49111ddf3dc5c9eaba917b9f72205b",
+     "incentive": [
+      [
+       487,
+       487
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      1204561735,
+      1338401952
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 133840217
+    },
+    {
+     "uid": 216,
+     "hotkey": "784a4dc9ec2371eeb73974322dad436d0bb0a19a614e9597d4cca66fdab79b5c",
+     "incentive": [
+      [
+       365,
+       365
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      903452099,
+      1003835725
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 100383626
+    },
+    {
+     "uid": 254,
+     "hotkey": "3adfb04bc43bebdce4dc3a4fbdde53197ae1f338394d4427cc0a923e8cf2ed7e",
+     "incentive": [
+      [
+       243,
+       243
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      602218971,
+      669132244
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 66913273
+    },
+    {
+     "uid": 205,
+     "hotkey": "ccd1f7327f3246f466353bba60c1c54f07168d135bd676ac9e590d3703da2b76",
+     "incentive": [
+      [
+       219,
+       219
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      542011015,
+      602234514
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 60223499
+    },
+    {
+     "uid": 81,
+     "hotkey": "68fb8ab19b2251a1d36c5104f8cd87df00b5d9a0fdcda01fa3377e384a203c16",
+     "incentive": [
+      [
+       166,
+       166
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      412660102,
+      458511234
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 45851132
+    },
+    {
+     "uid": 135,
+     "hotkey": "96c420f2bdbd1dfbb7abe8af291e63893a29e76d95d794e1c3a14b4f9218630b",
+     "incentive": [
+      [
+       121,
+       121
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      301109410,
+      334566059
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 33456649
+    },
+    {
+     "uid": 220,
+     "hotkey": "cc9081599fbf2bf9e78025dfc08d6bbdd889747581b73c8ced0c9d45522ae42e",
+     "incentive": [
+      [
+       58,
+       58
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      145753282,
+      161948137
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 16194855
+    },
+    {
+     "uid": 231,
+     "hotkey": "9c52a786584981ef81fcc519e28135cda37a434432a9d4254ffc1c65fc37c060",
+     "incentive": [
+      [
+       55,
+       55
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      136167260,
+      151296959
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 15129699
+    },
+    {
+     "uid": 35,
+     "hotkey": "48dc4573c54ee2b7c1847aa438d367c1958f5b80eee2f34eef928c74e053e11d",
+     "incentive": [
+      [
+       50,
+       50
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      123639341,
+      137377091
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 13737750
+    },
+    {
+     "uid": 155,
+     "hotkey": "58058fffc3285164b25ff7d9fba9d1a3c51cd56b0e58f672bd4094419a56be59",
+     "incentive": [
+      [
+       47,
+       47
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      117984649,
+      131094099
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 13109450
+    },
+    {
+     "uid": 166,
+     "hotkey": "8cf766e2d71eb2ee33132f867edec944c6e2810e3b31cd03880985592c2e5e17",
+     "incentive": [
+      [
+       31,
+       31
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      76891933,
+      85435525
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 8543592
+    },
+    {
+     "uid": 108,
+     "hotkey": "2444c70acd85532b572f6cf96a71f744eb52dcc9d7227ec66fc47e8a07777c35",
+     "incentive": [
+      [
+       26,
+       26
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      65414249,
+      72682501
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 7268252
+    },
+    {
+     "uid": 80,
+     "hotkey": "866223c1cb09940bf0b5aaf2d305cf45e9bfbff4be5e528f1041299825aae97d",
+     "incentive": [
+      [
+       23,
+       23
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      58010623,
+      64456291
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 6445668
+    },
+    {
+     "uid": 18,
+     "hotkey": "926ba6ca0b56d2abc34ea5d9f22284179443dd54b9b0bb8e90dd5c1d798eee5e",
+     "incentive": [
+      [
+       19,
+       19
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      48072913,
+      53414391
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 5341478
+    },
+    {
+     "uid": 3,
+     "hotkey": "bcb1e0591679d37261fc6933fb0870df7dce0c388690c946a5713953c1a66d71",
+     "incentive": [
+      [
+       18,
+       18
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      44564860,
+      49516512
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4951652
+    },
+    {
+     "uid": 160,
+     "hotkey": "247f69a4fbfd794460ea84a97bf3b338985bd75059fa46d486f76a98f4c18964",
+     "incentive": [
+      [
+       17,
+       17
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      43092026,
+      47880072
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4788046
+    },
+    {
+     "uid": 242,
+     "hotkey": "2e717eb53a5cb33eae1f96e86253ae4e3d74cc4410813a6aba174dd4f3752012",
+     "incentive": [
+      [
+       16,
+       16
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      42005505,
+      46672827
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4667322
+    },
+    {
+     "uid": 68,
+     "hotkey": "746316ca57a811453ea0804e559a00ed324c1e774be65b37e8f2041ef4621102",
+     "incentive": [
+      [
+       16,
+       16
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      40362635,
+      44847374
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4484739
+    },
+    {
+     "uid": 222,
+     "hotkey": "e2ca321421f8891a899fe9b20a39984269273066c88840a901373eb72b45991e",
+     "incentive": [
+      [
+       16,
+       16
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      40086686,
+      44540805
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4454119
+    },
+    {
+     "uid": 109,
+     "hotkey": "bc63b57fe64e1bb0026e2d165de391f6b55a67db777033e976f9b31701012436",
+     "incentive": [
+      [
+       16,
+       16
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      39994351,
+      44438211
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4443860
+    },
+    {
+     "uid": 127,
+     "hotkey": "9aa6a1f72eb5789e2e3cd894100155e71c32c4b6ff408ec3c94e20a12ddbcd30",
+     "incentive": [
+      [
+       15,
+       15
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      38491794,
+      42768661
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4276867
+    },
+    {
+     "uid": 255,
+     "hotkey": "e0824164b74f81612399f67da1adb3ab55cdc3c2b5d2b87e8d85413eeeb30523",
+     "incentive": [
+      [
+       15,
+       15
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      38368832,
+      42632037
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4263205
+    },
+    {
+     "uid": 249,
+     "hotkey": "2c4b15a004e6a6e0053713ae6a429e234c3d25b0c09b942a6d9676ccc5703c5a",
+     "incentive": [
+      [
+       15,
+       15
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      37755528,
+      41950630
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4195102
+    },
+    {
+     "uid": 131,
+     "hotkey": "448f48b23442a0036702429f14e82ae9b85204598e45e28e1d0b151618d0054d",
+     "incentive": [
+      [
+       15,
+       15
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      37141696,
+      41268594
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4126898
+    },
+    {
+     "uid": 44,
+     "hotkey": "4a364b5318380ff66fed536788aee498f29cc3a5286c6cdc58810ad158478a79",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      36644792,
+      40716437
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4071645
+    },
+    {
+     "uid": 158,
+     "hotkey": "3a02f330e64f255549b3c5feb0c05efba42b585aa2fc02b36935c23c593c4531",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      36555399,
+      40617111
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4061712
+    },
+    {
+     "uid": 79,
+     "hotkey": "fe123189a0077bc08119880b80705ab9efdd689d772a33f9d1811d0da46dbc43",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      36520622,
+      40578471
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4057849
+    },
+    {
+     "uid": 211,
+     "hotkey": "12c94813c53ee6921c0a86425483036e19886bdfc840f88657b3bd23d1470c30",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      36252896,
+      40281038
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4028142
+    },
+    {
+     "uid": 245,
+     "hotkey": "2aeb7cefe301cdb6b13e7be660b61f29c854b8a1286734e8edbdbe6510575758",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      36252896,
+      40281038
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4028142
+    },
+    {
+     "uid": 4,
+     "hotkey": "20b974158aef30f6f8c169d42901554988f89c43525769272cc0d5365dfec25a",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      35884159,
+      39871289
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3987130
+    },
+    {
+     "uid": 139,
+     "hotkey": "260304e43cf3e81488ebe30584518862660bcf20e94de80c30ee768c271f1c19",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      35271383,
+      39190427
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3919044
+    },
+    {
+     "uid": 212,
+     "hotkey": "44b22201e5ae4e27ebd8113fa928169d490b95919009c9fdf81d9415aafea842",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      35271232,
+      39190260
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3919028
+    },
+    {
+     "uid": 102,
+     "hotkey": "4e58c2a1aec9b77818106ccc8be37d3e2d55442b19eca7cea5bcd6f730a2461c",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      35148496,
+      39053886
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3905390
+    },
+    {
+     "uid": 148,
+     "hotkey": "a85f3d4f096e2d7d38d7f1ccb1daafe545d45f34bd175acede4c43a91440d860",
+     "incentive": [
+      [
+       13,
+       13
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      34302846,
+      38114316
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3811470
+    },
+    {
+     "uid": 179,
+     "hotkey": "d0b7a6f56b3742e6557d8919b13d1c83f84e7275c3ee04c8970a87d25d5cde1d",
+     "incentive": [
+      [
+       13,
+       13
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      33400241,
+      37111422
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3711181
+    },
+    {
+     "uid": 203,
+     "hotkey": "a05a302176f7d4d6ddd33dfd8078a1e05ed54748abab7042eff9925238ab2c02",
+     "incentive": [
+      [
+       13,
+       13
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      33337930,
+      37042145
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3704215
+    },
+    {
+     "uid": 237,
+     "hotkey": "4e9b41f6df258a6d62a1ea6eca09135501fd40e27b0143458b1d53055383007f",
+     "incentive": [
+      [
+       13,
+       13
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      32172728,
+      35747519
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3574791
+    },
+    {
+     "uid": 202,
+     "hotkey": "14946d159b1e276d26ba84601cd000c6b59d394d6707472d39b472ad63795d75",
+     "incentive": [
+      [
+       12,
+       12
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      31962485,
+      35513915
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3551430
+    },
+    {
+     "uid": 169,
+     "hotkey": "42e7e6d4e3fc4b1f79656f89c44643b22710c9c85b3220449c3af78bc3d2763a",
+     "incentive": [
+      [
+       12,
+       12
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      31038908,
+      34487718
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3448810
+    },
+    {
+     "uid": 232,
+     "hotkey": "00dab12c9ecbd072ca7e7c5c8dce882a7825c25b1294b32b6b06c59c627b3679",
+     "incentive": [
+      [
+       12,
+       12
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      30916473,
+      34351638
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3435165
+    },
+    {
+     "uid": 114,
+     "hotkey": "e8b423d650bd19f95fd8ad297606531010ebcafdbf0a567161e171c1f5051101",
+     "incentive": [
+      [
+       12,
+       12
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      30558071,
+      33953414
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3395343
+    },
+    {
+     "uid": 247,
+     "hotkey": "2ad125336da9e65256d84f74bee7dafda76a39952e0999935612b66f9b074e59",
+     "incentive": [
+      [
+       12,
+       12
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      29933905,
+      33259938
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3326033
+    },
+    {
+     "uid": 70,
+     "hotkey": "0ea7c87ab319f1b1381d242cbe746462f9864387426ddd7db633bbfed1ddc921",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      29563961,
+      32848888
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3284927
+    },
+    {
+     "uid": 173,
+     "hotkey": "de068ba89f45a25debb905941b784ca49085d7df5db2f692bc2e93eae231cd2b",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      29563508,
+      32848344
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3284836
+    },
+    {
+     "uid": 176,
+     "hotkey": "c067136a13bc4cc6c8fd4a85b364e617b011749cd0ac6d6885de351f77f0eb71",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      28186253,
+      31318059
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3131806
+    },
+    {
+     "uid": 181,
+     "hotkey": "70316065c12a45c845f0658ec46ed6b6b7ce033d113ebe7ae99df70f93183c79",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      27879827,
+      30977629
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3097802
+    },
+    {
+     "uid": 15,
+     "hotkey": "d44d1ffa55c09e4c289c5d6d6ad355eaf3bc9ea494c16d391fd1e13ba6b6a71a",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      27576268,
+      30640299
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3064031
+    },
+    {
+     "uid": 45,
+     "hotkey": "8e84206ae496458fad9614339b8a516966b898edc268873b878e1b75608e5f74",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      27573175,
+      30636862
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3063687
+    },
+    {
+     "uid": 22,
+     "hotkey": "ee3e6bdeba107beb7e98cb95e37d0def581003535a2ec2fc69e6fe403b5d1e27",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      27327476,
+      30363906
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3036430
+    },
+    {
+     "uid": 219,
+     "hotkey": "5eacfdf6ed6c2652487dc6bfaac94c66e960f95b421294a9088cfd891027e143",
+     "incentive": [
+      [
+       10,
+       10
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      27089095,
+      30099038
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3009943
+    },
+    {
+     "uid": 226,
+     "hotkey": "4cb51ed8ed0c7f16afac671f3e557fe39c0853fcb03a0fdc50923fbbbaf72562",
+     "incentive": [
+      [
+       10,
+       10
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      26192223,
+      29102472
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2910249
+    },
+    {
+     "uid": 143,
+     "hotkey": "d2f71f17081dba7d85f686224b6441e6af07d5a4d2a157a8867f2d2ec1798b7e",
+     "incentive": [
+      [
+       10,
+       10
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      25701354,
+      28557102
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2855748
+    },
+    {
+     "uid": 224,
+     "hotkey": "30db13d45f119b46115e4931c71a90e28299b6a379b736adee642da770fa631c",
+     "incentive": [
+      [
+       10,
+       10
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      25286676,
+      28096307
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2809631
+    },
+    {
+     "uid": 193,
+     "hotkey": "88856a2644fe219fccf6c5aad2840e2ff712a7ceea1c3ba6ac0405f950642817",
+     "incentive": [
+      [
+       9,
+       9
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      23716301,
+      26351447
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2635146
+    },
+    {
+     "uid": 123,
+     "hotkey": "1e4f50838fd16170a1b315583db1343ffc126917cd658de58b6f4faafa48ec10",
+     "incentive": [
+      [
+       9,
+       9
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      23216379,
+      25796019
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2579640
+    },
+    {
+     "uid": 25,
+     "hotkey": "f68bf73509ba2759834001cebf0b39cb1d1dccd09352fcb11734ac3b4264e556",
+     "incentive": [
+      [
+       9,
+       9
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      22970982,
+      25523357
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2552375
+    },
+    {
+     "uid": 201,
+     "hotkey": "24ea5940195490626c02306581888dd927ad43fcb6944f03aa352de37a832b31",
+     "incentive": [
+      [
+       8,
+       8
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      20456059,
+      22728997
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2272938
+    },
+    {
+     "uid": 62,
+     "hotkey": "a23275849d78c533948520d124acfe83e4ea94fa1e77bfe1da34175ad3ae930b",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      18838310,
+      20931457
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2093147
+    },
+    {
+     "uid": 69,
+     "hotkey": "600caa33d03ecceb7acef39103513f26c188b44fe1de333452e93d9fee0a2c59",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      18471308,
+      20523677
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2052369
+    },
+    {
+     "uid": 67,
+     "hotkey": "008fb7993946ce4b283967e61592b352138dc5bdb6be93279a1a1a430e83f531",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      18135236,
+      20150263
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2015027
+    },
+    {
+     "uid": 124,
+     "hotkey": "4ebafdd8e2f4a57769e76a5025db1463a53a2800775c52e46d641d369dde4953",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      18036187,
+      20040251
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2004064
+    },
+    {
+     "uid": 103,
+     "hotkey": "3234763f74b53c141a08846aa03e09bf896298e07f31789b745d6d7ad2e86c61",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      17634786,
+      19594250
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1959464
+    },
+    {
+     "uid": 132,
+     "hotkey": "5811bdb95454f6421fee2c03b1cf0ee2d99d809f32334669782e6a03eba72d31",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      17532795,
+      19480926
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1948131
+    },
+    {
+     "uid": 189,
+     "hotkey": "107b0a74479d43ac85116ae8b9dcb7c533d86a7883e5610925650aa6ff522745",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      17389540,
+      19321754
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1932214
+    },
+    {
+     "uid": 30,
+     "hotkey": "9081e26e30e2ea8784a4e2cf6e2a323f68057c8d888b8a1788fcdd5a843ef71f",
+     "incentive": [
+      [
+       6,
+       6
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      17297658,
+      19219620
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1921962
+    },
+    {
+     "uid": 78,
+     "hotkey": "9e90d97e31af4f62dcb73c1f24f9c2b15935233a0568f396d4e2cc4c530cc340",
+     "incentive": [
+      [
+       6,
+       6
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      17266200,
+      19184709
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1918509
+    },
+    {
+     "uid": 34,
+     "hotkey": "062c6e3e4cd9ff832f97b80e2031ea470245d4598ae6706c2aca7f246eeb174a",
+     "incentive": [
+      [
+       5,
+       5
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      13936556,
+      15485063
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1548507
+    },
+    {
+     "uid": 99,
+     "hotkey": "f4996fa7b22731edd1243c11235279faada403834bca7648a31af01dd53e357c",
+     "incentive": [
+      [
+       5,
+       5
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      12430228,
+      13811407
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1381179
+    },
+    {
+     "uid": 93,
+     "hotkey": "d0a96cda05d7c11b3f96fe4b88b4c178978eff6b6339d213a95fed20c106b847",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      12050704,
+      13389671
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1338967
+    },
+    {
+     "uid": 129,
+     "hotkey": "e691e95131de646d9779c3148132494df708bc4c2a3febf219c11d174028a43f",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      12019850,
+      13355432
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1335582
+    },
+    {
+     "uid": 126,
+     "hotkey": "06172ad90fcb8e30cd5dc946d55feee50aca6d648c39a3c0adcd1c992c852316",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      11928420,
+      13253801
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1325381
+    },
+    {
+     "uid": 60,
+     "hotkey": "202661bc4070aa1fd9005a0d6011bd867b32882b33151ae52ca00efa583e926a",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      11663183,
+      12959093
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1295910
+    },
+    {
+     "uid": 11,
+     "hotkey": "de6d62a612062e660b5a510fbb468eb042d811ec072f80288c5a50c414038743",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      10553126,
+      11725738
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1172612
+    },
+    {
+     "uid": 112,
+     "hotkey": "e2966391f9d55023e1a514a2aa3713e7c52fc528885929ab075e9f8013f3c85d",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      9934768,
+      11038631
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1103863
+    },
+    {
+     "uid": 23,
+     "hotkey": "fec67ba0d10cf930eaec80e7ff29fd47d1af4dbae76ce50ef44ac2f80072891d",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      9654292,
+      10726992
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1072700
+    },
+    {
+     "uid": 73,
+     "hotkey": "266feebafdef7b0949a4db89b6b4169040fe78fd6951f90363af9057436f5e4e",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      9443747,
+      10493054
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1049307
+    },
+    {
+     "uid": 198,
+     "hotkey": "8e3462e0e23fc19656c4bc0ff9e8cc09243f2c261426622b86776c9060304149",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      9165007,
+      10183384
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1018377
+    },
+    {
+     "uid": 48,
+     "hotkey": "f425f9ac1cff0542c2a5db3ae4b0bf23a309ede3c2edc694d469c9edf5129c1c",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      8721210,
+      9690235
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 969025
+    },
+    {
+     "uid": 101,
+     "hotkey": "06216af242aed72a2b8581492d4c9eb9511e860348c266c8089b5decb88c9d1d",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      8686057,
+      9651217
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 965160
+    },
+    {
+     "uid": 137,
+     "hotkey": "46f5941baab59cf81d59ac57b19bd592389bff5c01a50dc25caddff90a0f223a",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      8314529,
+      9238366
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 923837
+    },
+    {
+     "uid": 125,
+     "hotkey": "fcbdda590402fcf3e0b6fcd6479f02f302dc4c5763f2ebfb438453ce4bfd8140",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      8127143,
+      9030160
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 903017
+    },
+    {
+     "uid": 223,
+     "hotkey": "ae11bbba43876677f6f9a38c6af410c81a1191ab5b5bf5bcabab62c6f33e2a3b",
+     "incentive": [
+      [
+       2,
+       2
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      7300880,
+      8112090
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 811210
+    },
+    {
+     "uid": 164,
+     "hotkey": "8eaf333cad1cffbe0ea27c023960362b2b996da6e32975edb635ec0c585db55b",
+     "incentive": [
+      [
+       2,
+       2
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      7070118,
+      7855729
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 785611
+    },
+    {
+     "uid": 57,
+     "hotkey": "be881f652494ea4d13fb3722acb69ce3df3d1a1449406ba3c0d43f43764e9f71",
+     "incentive": [
+      [
+       2,
+       2
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      6746945,
+      7496648
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 749703
+    },
+    {
+     "uid": 117,
+     "hotkey": "a0b85d7e8bc44e40a34ea215289b4c5708c4f36fbcac281af3cce4d94cdd1528",
+     "incentive": [
+      [
+       2,
+       2
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      6703418,
+      7448285
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 744867
+    },
+    {
+     "uid": 105,
+     "hotkey": "da6318e4b89e7fc057a1159147281e98332f8cd1e224de9a064623975640a911",
+     "incentive": [
+      [
+       2,
+       2
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      5336497,
+      5929443
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 592946
+    },
+    {
+     "uid": 187,
+     "hotkey": "0eeaf2e1f4451a2f0af7835505a6689ed9cb84f2c976bac43a3f58b6e8373010",
+     "incentive": [
+      [
+       1,
+       1
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4736923,
+      5263291
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 526368
+    },
+    {
+     "uid": 140,
+     "hotkey": "9a93c4ddaf39d2c592859883bfd1428ecb38283efa7ff9b00ff2e2d7ff600154",
+     "incentive": [
+      [
+       1,
+       1
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4078206,
+      4531341
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 453135
+    },
+    {
+     "uid": 168,
+     "hotkey": "6e1dad0e1853b68d47908232be2fa7eda2db46499849d5f6228734b14a0e3660",
+     "incentive": [
+      [
+       1,
+       1
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      3219882,
+      3577648
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 357766
+    },
+    {
+     "uid": 213,
+     "hotkey": "6fabf123be3a26b106782373e0fefcb2ecdcd0fd926ba2d20669cf761a29e562",
+     "incentive": [
+      [
+       1,
+       1
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2895654,
+      3217393
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 321739
+    },
+    {
+     "uid": 157,
+     "hotkey": "22b2cbaea4a9db31921e0933484391c58905952fef8c425ff221c6b2891dc179",
+     "incentive": [
+      [
+       0,
+       0
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2359975,
+      2622236
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 262261
+    }
+   ],
+   "input": "41_9333786.json.gz"
+  },
+  {
+   "netuid": 41,
+   "epoch_block": 9334146,
+   "spec_at_epoch": 481,
+   "n": 256,
+   "kind": "CR Yuma2 split 10/40/50",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    1844674407370955161,
+    7378697629483820646,
+    9223372036854775808
+   ],
+   "funded_rao": {
+    "miner": 180000000000,
+    "validator": 123313864688,
+    "root": 20686134918
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 149,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 149,
+   "max_uid_change_rao": 1100526600,
+   "max_uid": 46,
+   "total_change_rao": 18000005172,
+   "miners_change_rao": 18000005172,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 161999994828,
+     "validators": 162000000779
+    },
+    "head": {
+     "miners": 180000000000,
+     "validators": 162000000779
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 7.262,
+    "head": 6.713
+   },
+   "uids": [
+    {
+     "uid": 46,
+     "hotkey": "22d5b1c1751017d281de068e2af8a852b8cef442f7775bfaa4a3c64ce3b1717a",
+     "incentive": [
+      [
+       4006,
+       4006
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      9904738056,
+      11005264656
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1100526600
+    },
+    {
+     "uid": 104,
+     "hotkey": "ae1c853c807f82f8409d046a90f2503cd57f8923a8c476a4f02e164eb77b5479",
+     "incentive": [
+      [
+       1938,
+       1938
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4790834826,
+      5323149857
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 532315031
+    },
+    {
+     "uid": 191,
+     "hotkey": "f868ba73513376d70525c9ae711d1a6f7113ad9a8380400ce862da54b7ffab73",
+     "incentive": [
+      [
+       1928,
+       1928
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4766177898,
+      5295753270
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 529575372
+    },
+    {
+     "uid": 111,
+     "hotkey": "808f93b22ecc9451b703d49f1b737d9bf0a2563e04dc37caa6124f1b0ca12720",
+     "incentive": [
+      [
+       1923,
+       1923
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4753926004,
+      5282140054
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 528214050
+    },
+    {
+     "uid": 98,
+     "hotkey": "be67e03165d58248678b179435a4230013ebf3043a1d911787648177bdc9647d",
+     "incentive": [
+      [
+       1922,
+       1922
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4752088053,
+      5280097887
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 528009834
+    },
+    {
+     "uid": 171,
+     "hotkey": "168e7e10a8caecc0817e1e9faf9c03cef0f1176085e8e819beeed72d30a3651c",
+     "incentive": [
+      [
+       1265,
+       1265
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      3128393181,
+      3475992525
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 347599344
+    },
+    {
+     "uid": 94,
+     "hotkey": "d2559dbacd6e379129830042e0931147673d78004c9c1e125761d7877b2aa60a",
+     "incentive": [
+      [
+       1110,
+       1110
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2745518071,
+      3050575687
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 305057616
+    },
+    {
+     "uid": 174,
+     "hotkey": "56b82d65937ec8b607747e07ff27dbda727907d520b605248256b19a2d6b5234",
+     "incentive": [
+      [
+       1101,
+       1101
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2724077405,
+      3026752767
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 302675362
+    },
+    {
+     "uid": 185,
+     "hotkey": "1492cefa0d610889a1ffa9e0ad3a3c5bc1bfe9fa071d883a103c224a3cb7f86f",
+     "incentive": [
+      [
+       1089,
+       1089
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2692068904,
+      2991187723
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 299118819
+    },
+    {
+     "uid": 182,
+     "hotkey": "ccbcc37b75e66d993b12fb4fbf8e4dd7b82b2c6e56e252226db25ef73b981a3c",
+     "incentive": [
+      [
+       1085,
+       1085
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2682114371,
+      2980127173
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 298012802
+    },
+    {
+     "uid": 248,
+     "hotkey": "c22b98c56d5559083d922ef900e2bdbbe4022e4f5d08e26101aa0c60bcbd2677",
+     "incentive": [
+      [
+       1071,
+       1071
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2649339956,
+      2943711156
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 294371200
+    },
+    {
+     "uid": 10,
+     "hotkey": "1c9f446c5b9ea3bc95d45924a9cfb6393c2083c70da44180036cb3b1e02a2700",
+     "incentive": [
+      [
+       1070,
+       1070
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2646889457,
+      2940988378
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 294098921
+    },
+    {
+     "uid": 61,
+     "hotkey": "1e0180101f6ecdf97d18ae42fa5f642f98425008d3791e950adc925bf3f9fc6e",
+     "incentive": [
+      [
+       1070,
+       1070
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2646583182,
+      2940648031
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 294064849
+    },
+    {
+     "uid": 142,
+     "hotkey": "3c8d175d0f34447f04b0aaeef9a510c25af7b29549068873a2f73f44bcaca779",
+     "incentive": [
+      [
+       1069,
+       1069
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2642754974,
+      2936394467
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 293639493
+    },
+    {
+     "uid": 9,
+     "hotkey": "606b7a17e2537f48d4aa48b3b63429a72684ab84ad23df8bf1af2c0f75a01b72",
+     "incentive": [
+      [
+       1069,
+       1069
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2642601082,
+      2936223518
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 293622436
+    },
+    {
+     "uid": 207,
+     "hotkey": "102c40498d3ff73ea3f70c93e9c4734c626f422fc1d925d872873bd2c2783538",
+     "incentive": [
+      [
+       1068,
+       1068
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2641988382,
+      2935542740
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 293554358
+    },
+    {
+     "uid": 200,
+     "hotkey": "82a656b324823bef1f737977d65acc897316ea93dc83e87413354bccad0fb06b",
+     "incentive": [
+      [
+       1068,
+       1068
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2641988382,
+      2935542739
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 293554357
+    },
+    {
+     "uid": 91,
+     "hotkey": "1c612554abe328b1b60da496bfc1b094f5a261617801032c688625fe5a7ac336",
+     "incentive": [
+      [
+       1061,
+       1061
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2624529213,
+      2916143621
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 291614408
+    },
+    {
+     "uid": 26,
+     "hotkey": "c8cfd1bbf4d76e18eda8d11dd1f5439b64170f2676caac47b9f912dc61ec2061",
+     "incentive": [
+      [
+       1059,
+       1059
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2620241442,
+      2911379472
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 291138030
+    },
+    {
+     "uid": 110,
+     "hotkey": "a29d57fcf9e5e42a86152ccf43314801284ba6f73abe4757623f64454772af1b",
+     "incentive": [
+      [
+       1056,
+       1056
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2610440122,
+      2900489075
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 290048953
+    },
+    {
+     "uid": 186,
+     "hotkey": "c68ef5dee957f8e03475e04c1438312efbc7abca85810ae0e687a795729a0121",
+     "incentive": [
+      [
+       1054,
+       1054
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2606151597,
+      2895724089
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 289572492
+    },
+    {
+     "uid": 96,
+     "hotkey": "f0b011abc0e0b81f981e5aeca5021d60b643f20bbccd2e186cb7a1cd6f628540",
+     "incentive": [
+      [
+       1053,
+       1053
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2604620826,
+      2894023191
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 289402365
+    },
+    {
+     "uid": 197,
+     "hotkey": "be9a048fb65a97cdbad22244cb066fb89782886678f146948850d012ed04bf16",
+     "incentive": [
+      [
+       1052,
+       1052
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2602169572,
+      2891299618
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 289130046
+    },
+    {
+     "uid": 154,
+     "hotkey": "16fdfb893154f789bd7a82232978acf984e9976c044faae4dc712d55f36c4564",
+     "incentive": [
+      [
+       1051,
+       1051
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2598800022,
+      2887555672
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 288755650
+    },
+    {
+     "uid": 165,
+     "hotkey": "de001228d254438667aaf03cdef59af4ce1427b3112e5ec28a0900146de2a74d",
+     "incentive": [
+      [
+       1049,
+       1049
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2595124197,
+      2883471422
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 288347225
+    },
+    {
+     "uid": 195,
+     "hotkey": "6e21812d8f3e40c5af38f4f80acee08759b75f070ae8084386c7475e9b50b000",
+     "incentive": [
+      [
+       1049,
+       1049
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2594512402,
+      2882791608
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 288279206
+    },
+    {
+     "uid": 167,
+     "hotkey": "7ee2766efee40c71559cbf9df2c7b87a892f3fbbb3e0b854a93b60b747981414",
+     "incentive": [
+      [
+       1012,
+       1012
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2503847309,
+      2782052656
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 278205347
+    },
+    {
+     "uid": 85,
+     "hotkey": "f00cf6941ef8cc8f0cb80e299905bdbce3673b6f1ae7cdd182584fbfb62aa853",
+     "incentive": [
+      [
+       996,
+       996
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2463262662,
+      2736958561
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 273695899
+    },
+    {
+     "uid": 50,
+     "hotkey": "6221892668678eb3045e67dce5a37f97ef0240031da2fe2ded02cf1914ab614d",
+     "incentive": [
+      [
+       963,
+       963
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2382399567,
+      2647110718
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 264711151
+    },
+    {
+     "uid": 59,
+     "hotkey": "4490ef42c726d7b3a1bff80d906e96f588b7001590e31292f24a7a2b4f2f3214",
+     "incentive": [
+      [
+       962,
+       962
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2379336367,
+      2643707162
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 264370795
+    },
+    {
+     "uid": 90,
+     "hotkey": "1e34776c7df288cbe2dd575d5e74a099f5a83379e683d1fd6cb8a715724ffe3c",
+     "incentive": [
+      [
+       957,
+       957
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2367237609,
+      2630264098
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 263026489
+    },
+    {
+     "uid": 42,
+     "hotkey": "98ed58da83e27027d8cd36e2fffb2478d7dcfea0de15b135e582b081e19e1b60",
+     "incentive": [
+      [
+       943,
+       943
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2332473012,
+      2591636767
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 259163755
+    },
+    {
+     "uid": 238,
+     "hotkey": "d81140267acccef565a58dfd56768bccbc2e5d87b7ff87ba9461e141218ab328",
+     "incentive": [
+      [
+       942,
+       942
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2330328863,
+      2589254337
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 258925474
+    },
+    {
+     "uid": 5,
+     "hotkey": "b66931e366a75e4230404b980ff880ab601c199a5f87dc5b664891eca54a7c2c",
+     "incentive": [
+      [
+       938,
+       938
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2319914088,
+      2577682365
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 257768277
+    },
+    {
+     "uid": 229,
+     "hotkey": "744e8485b1a5c5dc84c7d4799a714c5ee1ab552d51c1ddb587d454f8cc440767",
+     "incentive": [
+      [
+       937,
+       937
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2316544538,
+      2573938462
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 257393924
+    },
+    {
+     "uid": 234,
+     "hotkey": "a85fc8ab0e7ea0e30ccc9b4f132c69d854749740094785dfd1eab62688bc6029",
+     "incentive": [
+      [
+       934,
+       934
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2308888122,
+      2565431334
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 256543212
+    },
+    {
+     "uid": 71,
+     "hotkey": "00796cf9c69cb6c7c67fbdb97514f2c72b3d46f2f1f615c9cb4bc7c7a254184a",
+     "incentive": [
+      [
+       923,
+       923
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2283158403,
+      2536842757
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 253684354
+    },
+    {
+     "uid": 153,
+     "hotkey": "545c78b6b1468c4f082648276b85146224abd8f191366b5aa1d9eec64496127a",
+     "incentive": [
+      [
+       915,
+       915
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2262177226,
+      2513530295
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 251353069
+    },
+    {
+     "uid": 149,
+     "hotkey": "e60806bd9a3fb5c18f03fa5d4444f07d8b5bad5506dde581b498d55fdb96503b",
+     "incentive": [
+      [
+       914,
+       914
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2260033076,
+      2511147906
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 251114830
+    },
+    {
+     "uid": 163,
+     "hotkey": "a49681cc465afc9c2413da940d8ddbf3925021268e3da4e8537c728159dac104",
+     "incentive": [
+      [
+       912,
+       912
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2255897764,
+      2506553115
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 250655351
+    },
+    {
+     "uid": 119,
+     "hotkey": "5a343a71d6dfb7282d7752689295f2a652a071dd6b182b01087ad08201fd1830",
+     "incentive": [
+      [
+       905,
+       905
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2237978956,
+      2486643370
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 248664414
+    },
+    {
+     "uid": 12,
+     "hotkey": "24251cdbbd8dd85594bdf671d090db1ee7145ff39139934369700ca9b04d6721",
+     "incentive": [
+      [
+       891,
+       891
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2203673847,
+      2448526539
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 244852692
+    },
+    {
+     "uid": 145,
+     "hotkey": "b22c96ce0dd82e0e1de3ec442ffc6e87961b22c3d68f5fa2938b9f3ef8c79a2c",
+     "incentive": [
+      [
+       878,
+       878
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2170747049,
+      2411941250
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 241194201
+    },
+    {
+     "uid": 250,
+     "hotkey": "2cd1ae0aeceafecfd97a354d107cb1cff497e42b9b235cba419abf347895e73d",
+     "incentive": [
+      [
+       876,
+       876
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2167223682,
+      2408026356
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 240802674
+    },
+    {
+     "uid": 159,
+     "hotkey": "c2d33e4f8eeb7a1850d8a18fbcc1fff2fff0902efa22886953f9157150d29537",
+     "incentive": [
+      [
+       876,
+       876
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2166611057,
+      2407345662
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 240734605
+    },
+    {
+     "uid": 29,
+     "hotkey": "320a982361f73e73f4d455d440b6a2e65f9043c32afc194d0662cdb344a85634",
+     "incentive": [
+      [
+       876,
+       876
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2165846049,
+      2406495653
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 240649604
+    },
+    {
+     "uid": 72,
+     "hotkey": "a0a06f62df91519cc411b816e900a4b8432c8d068e57f5cf4fa8430e30727943",
+     "incentive": [
+      [
+       876,
+       876
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2165538945,
+      2406154425
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 240615480
+    },
+    {
+     "uid": 66,
+     "hotkey": "fca45d6573573291c53cd504038b54d80e1a2a146629d61bab05ca925a0d4f09",
+     "incentive": [
+      [
+       875,
+       875
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2164620724,
+      2405134222
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 240513498
+    },
+    {
+     "uid": 82,
+     "hotkey": "0a58a84116a568f748abec7a95ce6b0c1b7bb7a065dfe72d38788a2166ef3960",
+     "incentive": [
+      [
+       870,
+       870
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2152061800,
+      2391179820
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 239118020
+    },
+    {
+     "uid": 133,
+     "hotkey": "e642b44f72d5672e724429b9fb3e69b716342801700a6dbe59db667dc9440409",
+     "incentive": [
+      [
+       862,
+       862
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2133224847,
+      2370249913
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 237025066
+    },
+    {
+     "uid": 97,
+     "hotkey": "0cae2e08fe84ba5c4a002ed1563cbc1e0ac1cecec861248ae3cbcd83c590f028",
+     "incentive": [
+      [
+       853,
+       853
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2111017590,
+      2345575142
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 234557552
+    },
+    {
+     "uid": 180,
+     "hotkey": "5ab923528b0251b3f415759e932ee6f34de34b26629cfe67cda59141d5b17243",
+     "incentive": [
+      [
+       851,
+       851
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2105351507,
+      2339279536
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 233928029
+    },
+    {
+     "uid": 246,
+     "hotkey": "fc11c8522eb657f388f1978b91e8dae49322c0e9a8f7309430014f6627b8140b",
+     "incentive": [
+      [
+       842,
+       842
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2083297538,
+      2314775083
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 231477545
+    },
+    {
+     "uid": 218,
+     "hotkey": "481027f7393193ccf1b95e1b0bd72287202cf7804b86a07cf3a45d57bace724e",
+     "incentive": [
+      [
+       828,
+       828
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2046848204,
+      2274275822
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 227427618
+    },
+    {
+     "uid": 49,
+     "hotkey": "fa547ed275a65e3c37278c332f67415240435029d490a944f927ec33f76b0d25",
+     "incentive": [
+      [
+       816,
+       816
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2019281139,
+      2243645749
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 224364610
+    },
+    {
+     "uid": 227,
+     "hotkey": "f8d8f40745243bcd8d473b8046bcfe64fa8c8431fbbeae9113831fa8a72dd337",
+     "incentive": [
+      [
+       783,
+       783
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      1937958707,
+      2153287490
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 215328783
+    },
+    {
+     "uid": 150,
+     "hotkey": "e03fb690d68d55a84c6d3f6dfd2cc76b7f614ae35277c65f00448e0f4b2f7144",
+     "incentive": [
+      [
+       775,
+       775
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      1916977529,
+      2129975112
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 212997583
+    },
+    {
+     "uid": 253,
+     "hotkey": "a40525127f796d5b2d9fb9008e92fe33954bc1353ecf53ced6044e856b1d1a7c",
+     "incentive": [
+      [
+       757,
+       757
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      1872410783,
+      2080456461
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 208045678
+    },
+    {
+     "uid": 53,
+     "hotkey": "d8f5ce08b41de5d7e38da89ef712ef105b49111ddf3dc5c9eaba917b9f72205b",
+     "incentive": [
+      [
+       481,
+       481
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      1189820943,
+      1322023293
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 132202350
+    },
+    {
+     "uid": 216,
+     "hotkey": "784a4dc9ec2371eeb73974322dad436d0bb0a19a614e9597d4cca66fdab79b5c",
+     "incentive": [
+      [
+       360,
+       360
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      892251043,
+      991390107
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 99139064
+    },
+    {
+     "uid": 254,
+     "hotkey": "3adfb04bc43bebdce4dc3a4fbdde53197ae1f338394d4427cc0a923e8cf2ed7e",
+     "incentive": [
+      [
+       240,
+       240
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      594834506,
+      660927283
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 66092777
+    },
+    {
+     "uid": 205,
+     "hotkey": "ccd1f7327f3246f466353bba60c1c54f07168d135bd676ac9e590d3703da2b76",
+     "incentive": [
+      [
+       219,
+       219
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      542459866,
+      602733237
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 60273371
+    },
+    {
+     "uid": 81,
+     "hotkey": "68fb8ab19b2251a1d36c5104f8cd87df00b5d9a0fdcda01fa3377e384a203c16",
+     "incentive": [
+      [
+       166,
+       166
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      412740141,
+      458600207
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 45860066
+    },
+    {
+     "uid": 135,
+     "hotkey": "96c420f2bdbd1dfbb7abe8af291e63893a29e76d95d794e1c3a14b4f9218630b",
+     "incentive": [
+      [
+       120,
+       120
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      297414047,
+      330460101
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 33046054
+    },
+    {
+     "uid": 220,
+     "hotkey": "cc9081599fbf2bf9e78025dfc08d6bbdd889747581b73c8ced0c9d45522ae42e",
+     "incentive": [
+      [
+       62,
+       62
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      153888875,
+      170987685
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 17098810
+    },
+    {
+     "uid": 231,
+     "hotkey": "9c52a786584981ef81fcc519e28135cda37a434432a9d4254ffc1c65fc37c060",
+     "incentive": [
+      [
+       56,
+       56
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      138513657,
+      153904108
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 15390451
+    },
+    {
+     "uid": 35,
+     "hotkey": "48dc4573c54ee2b7c1847aa438d367c1958f5b80eee2f34eef928c74e053e11d",
+     "incentive": [
+      [
+       51,
+       51
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      127884716,
+      142094132
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 14209416
+    },
+    {
+     "uid": 155,
+     "hotkey": "58058fffc3285164b25ff7d9fba9d1a3c51cd56b0e58f672bd4094419a56be59",
+     "incentive": [
+      [
+       51,
+       51
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      126506329,
+      140562591
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 14056262
+    },
+    {
+     "uid": 166,
+     "hotkey": "8cf766e2d71eb2ee33132f867edec944c6e2810e3b31cd03880985592c2e5e17",
+     "incentive": [
+      [
+       30,
+       30
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      76574267,
+      85082521
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 8508254
+    },
+    {
+     "uid": 108,
+     "hotkey": "2444c70acd85532b572f6cf96a71f744eb52dcc9d7227ec66fc47e8a07777c35",
+     "incentive": [
+      [
+       27,
+       27
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      68950742,
+      76611937
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 7661195
+    },
+    {
+     "uid": 80,
+     "hotkey": "866223c1cb09940bf0b5aaf2d305cf45e9bfbff4be5e528f1041299825aae97d",
+     "incentive": [
+      [
+       23,
+       23
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      57866765,
+      64296448
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 6429683
+    },
+    {
+     "uid": 18,
+     "hotkey": "926ba6ca0b56d2abc34ea5d9f22284179443dd54b9b0bb8e90dd5c1d798eee5e",
+     "incentive": [
+      [
+       19,
+       19
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      48084530,
+      53427257
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 5342727
+    },
+    {
+     "uid": 3,
+     "hotkey": "bcb1e0591679d37261fc6933fb0870df7dce0c388690c946a5713953c1a66d71",
+     "incentive": [
+      [
+       18,
+       18
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      44566595,
+      49518440
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4951845
+    },
+    {
+     "uid": 160,
+     "hotkey": "247f69a4fbfd794460ea84a97bf3b338985bd75059fa46d486f76a98f4c18964",
+     "incentive": [
+      [
+       17,
+       17
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      43161202,
+      47956934
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4795732
+    },
+    {
+     "uid": 242,
+     "hotkey": "2e717eb53a5cb33eae1f96e86253ae4e3d74cc4410813a6aba174dd4f3752012",
+     "incentive": [
+      [
+       17,
+       17
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      42086072,
+      46762303
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4676231
+    },
+    {
+     "uid": 68,
+     "hotkey": "746316ca57a811453ea0804e559a00ed324c1e774be65b37e8f2041ef4621102",
+     "incentive": [
+      [
+       16,
+       16
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      40420873,
+      44912124
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4491251
+    },
+    {
+     "uid": 222,
+     "hotkey": "e2ca321421f8891a899fe9b20a39984269273066c88840a901373eb72b45991e",
+     "incentive": [
+      [
+       16,
+       16
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      40114900,
+      44572154
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4457254
+    },
+    {
+     "uid": 109,
+     "hotkey": "bc63b57fe64e1bb0026e2d165de391f6b55a67db777033e976f9b31701012436",
+     "incentive": [
+      [
+       16,
+       16
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      39967722,
+      44408623
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4440901
+    },
+    {
+     "uid": 127,
+     "hotkey": "9aa6a1f72eb5789e2e3cd894100155e71c32c4b6ff408ec3c94e20a12ddbcd30",
+     "incentive": [
+      [
+       15,
+       15
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      38574473,
+      42860527
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4286054
+    },
+    {
+     "uid": 255,
+     "hotkey": "e0824164b74f81612399f67da1adb3ab55cdc3c2b5d2b87e8d85413eeeb30523",
+     "incentive": [
+      [
+       15,
+       15
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      38424353,
+      42693770
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4269417
+    },
+    {
+     "uid": 249,
+     "hotkey": "2c4b15a004e6a6e0053713ae6a429e234c3d25b0c09b942a6d9676ccc5703c5a",
+     "incentive": [
+      [
+       15,
+       15
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      37818065,
+      42020116
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4202051
+    },
+    {
+     "uid": 131,
+     "hotkey": "448f48b23442a0036702429f14e82ae9b85204598e45e28e1d0b151618d0054d",
+     "incentive": [
+      [
+       15,
+       15
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      37209363,
+      41343780
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4134417
+    },
+    {
+     "uid": 44,
+     "hotkey": "4a364b5318380ff66fed536788aee498f29cc3a5286c6cdc58810ad158478a79",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      36751988,
+      40835543
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4083555
+    },
+    {
+     "uid": 158,
+     "hotkey": "3a02f330e64f255549b3c5feb0c05efba42b585aa2fc02b36935c23c593c4531",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      36720757,
+      40800884
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4080127
+    },
+    {
+     "uid": 79,
+     "hotkey": "fe123189a0077bc08119880b80705ab9efdd689d772a33f9d1811d0da46dbc43",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      36600510,
+      40667277
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4066767
+    },
+    {
+     "uid": 211,
+     "hotkey": "12c94813c53ee6921c0a86425483036e19886bdfc840f88657b3bd23d1470c30",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      36276206,
+      40306897
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4030691
+    },
+    {
+     "uid": 245,
+     "hotkey": "2aeb7cefe301cdb6b13e7be660b61f29c854b8a1286734e8edbdbe6510575758",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      36276206,
+      40306897
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 4030691
+    },
+    {
+     "uid": 4,
+     "hotkey": "20b974158aef30f6f8c169d42901554988f89c43525769272cc0d5365dfec25a",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      35820415,
+      39800504
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3980089
+    },
+    {
+     "uid": 139,
+     "hotkey": "260304e43cf3e81488ebe30584518862660bcf20e94de80c30ee768c271f1c19",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      35361003,
+      39290004
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3929001
+    },
+    {
+     "uid": 212,
+     "hotkey": "44b22201e5ae4e27ebd8113fa928169d490b95919009c9fdf81d9415aafea842",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      35217672,
+      39130789
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3913117
+    },
+    {
+     "uid": 102,
+     "hotkey": "4e58c2a1aec9b77818106ccc8be37d3e2d55442b19eca7cea5bcd6f730a2461c",
+     "incentive": [
+      [
+       14,
+       14
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      35211788,
+      39124210
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3912422
+    },
+    {
+     "uid": 148,
+     "hotkey": "a85f3d4f096e2d7d38d7f1ccb1daafe545d45f34bd175acede4c43a91440d860",
+     "incentive": [
+      [
+       13,
+       13
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      34426563,
+      38251738
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3825175
+    },
+    {
+     "uid": 179,
+     "hotkey": "d0b7a6f56b3742e6557d8919b13d1c83f84e7275c3ee04c8970a87d25d5cde1d",
+     "incentive": [
+      [
+       13,
+       13
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      33372706,
+      37080785
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3708079
+    },
+    {
+     "uid": 203,
+     "hotkey": "a05a302176f7d4d6ddd33dfd8078a1e05ed54748abab7042eff9925238ab2c02",
+     "incentive": [
+      [
+       13,
+       13
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      33365540,
+      37072823
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3707283
+    },
+    {
+     "uid": 237,
+     "hotkey": "4e9b41f6df258a6d62a1ea6eca09135501fd40e27b0143458b1d53055383007f",
+     "incentive": [
+      [
+       13,
+       13
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      32161412,
+      35734903
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3573491
+    },
+    {
+     "uid": 202,
+     "hotkey": "14946d159b1e276d26ba84601cd000c6b59d394d6707472d39b472ad63795d75",
+     "incentive": [
+      [
+       12,
+       12
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      31980439,
+      35533822
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3553383
+    },
+    {
+     "uid": 169,
+     "hotkey": "42e7e6d4e3fc4b1f79656f89c44643b22710c9c85b3220449c3af78bc3d2763a",
+     "incentive": [
+      [
+       12,
+       12
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      31067046,
+      34518983
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3451937
+    },
+    {
+     "uid": 232,
+     "hotkey": "00dab12c9ecbd072ca7e7c5c8dce882a7825c25b1294b32b6b06c59c627b3679",
+     "incentive": [
+      [
+       12,
+       12
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      30921452,
+      34357170
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3435718
+    },
+    {
+     "uid": 114,
+     "hotkey": "e8b423d650bd19f95fd8ad297606531010ebcafdbf0a567161e171c1f5051101",
+     "incentive": [
+      [
+       12,
+       12
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      30615705,
+      34017494
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3401789
+    },
+    {
+     "uid": 247,
+     "hotkey": "2ad125336da9e65256d84f74bee7dafda76a39952e0999935612b66f9b074e59",
+     "incentive": [
+      [
+       12,
+       12
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      29862315,
+      33180393
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3318078
+    },
+    {
+     "uid": 173,
+     "hotkey": "de068ba89f45a25debb905941b784ca49085d7df5db2f692bc2e93eae231cd2b",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      29556945,
+      32841052
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3284107
+    },
+    {
+     "uid": 70,
+     "hotkey": "0ea7c87ab319f1b1381d242cbe746462f9864387426ddd7db633bbfed1ddc921",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      29556945,
+      32841051
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3284106
+    },
+    {
+     "uid": 176,
+     "hotkey": "c067136a13bc4cc6c8fd4a85b364e617b011749cd0ac6d6885de351f77f0eb71",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      28165583,
+      31295094
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3129511
+    },
+    {
+     "uid": 181,
+     "hotkey": "70316065c12a45c845f0658ec46ed6b6b7ce033d113ebe7ae99df70f93183c79",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      27871303,
+      30968115
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3096812
+    },
+    {
+     "uid": 45,
+     "hotkey": "8e84206ae496458fad9614339b8a516966b898edc268873b878e1b75608e5f74",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      27563746,
+      30626427
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3062681
+    },
+    {
+     "uid": 15,
+     "hotkey": "d44d1ffa55c09e4c289c5d6d6ad355eaf3bc9ea494c16d391fd1e13ba6b6a71a",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      27557258,
+      30619177
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3061919
+    },
+    {
+     "uid": 22,
+     "hotkey": "ee3e6bdeba107beb7e98cb95e37d0def581003535a2ec2fc69e6fe403b5d1e27",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      27404498,
+      30449443
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3044945
+    },
+    {
+     "uid": 219,
+     "hotkey": "5eacfdf6ed6c2652487dc6bfaac94c66e960f95b421294a9088cfd891027e143",
+     "incentive": [
+      [
+       11,
+       11
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      27214170,
+      30238009
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 3023839
+    },
+    {
+     "uid": 226,
+     "hotkey": "4cb51ed8ed0c7f16afac671f3e557fe39c0853fcb03a0fdc50923fbbbaf72562",
+     "incentive": [
+      [
+       10,
+       10
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      26171025,
+      29078918
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2907893
+    },
+    {
+     "uid": 143,
+     "hotkey": "d2f71f17081dba7d85f686224b6441e6af07d5a4d2a157a8867f2d2ec1798b7e",
+     "incentive": [
+      [
+       10,
+       10
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      25717346,
+      28574830
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2857484
+    },
+    {
+     "uid": 224,
+     "hotkey": "30db13d45f119b46115e4931c71a90e28299b6a379b736adee642da770fa631c",
+     "incentive": [
+      [
+       10,
+       10
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      25524982,
+      28361092
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2836110
+    },
+    {
+     "uid": 193,
+     "hotkey": "88856a2644fe219fccf6c5aad2840e2ff712a7ceea1c3ba6ac0405f950642817",
+     "incentive": [
+      [
+       9,
+       9
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      23858953,
+      26509949
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2650996
+    },
+    {
+     "uid": 123,
+     "hotkey": "1e4f50838fd16170a1b315583db1343ffc126917cd658de58b6f4faafa48ec10",
+     "incentive": [
+      [
+       9,
+       9
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      23251382,
+      25834912
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2583530
+    },
+    {
+     "uid": 25,
+     "hotkey": "f68bf73509ba2759834001cebf0b39cb1d1dccd09352fcb11734ac3b4264e556",
+     "incentive": [
+      [
+       9,
+       9
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      22959591,
+      25510700
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2551109
+    },
+    {
+     "uid": 201,
+     "hotkey": "24ea5940195490626c02306581888dd927ad43fcb6944f03aa352de37a832b31",
+     "incentive": [
+      [
+       8,
+       8
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      20481708,
+      22757454
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2275746
+    },
+    {
+     "uid": 62,
+     "hotkey": "a23275849d78c533948520d124acfe83e4ea94fa1e77bfe1da34175ad3ae930b",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      18958104,
+      21064561
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2106457
+    },
+    {
+     "uid": 69,
+     "hotkey": "600caa33d03ecceb7acef39103513f26c188b44fe1de333452e93d9fee0a2c59",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      18515062,
+      20572334
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2057272
+    },
+    {
+     "uid": 124,
+     "hotkey": "4ebafdd8e2f4a57769e76a5025db1463a53a2800775c52e46d641d369dde4953",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      18071416,
+      20079353
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2007937
+    },
+    {
+     "uid": 67,
+     "hotkey": "008fb7993946ce4b283967e61592b352138dc5bdb6be93279a1a1a430e83f531",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      18063344,
+      20070384
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 2007040
+    },
+    {
+     "uid": 103,
+     "hotkey": "3234763f74b53c141a08846aa03e09bf896298e07f31789b745d6d7ad2e86c61",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      17609590,
+      19566254
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1956664
+    },
+    {
+     "uid": 132,
+     "hotkey": "5811bdb95454f6421fee2c03b1cf0ee2d99d809f32334669782e6a03eba72d31",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      17578812,
+      19532056
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1953244
+    },
+    {
+     "uid": 189,
+     "hotkey": "107b0a74479d43ac85116ae8b9dcb7c533d86a7883e5610925650aa6ff522745",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      17446721,
+      19385247
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1938526
+    },
+    {
+     "uid": 30,
+     "hotkey": "9081e26e30e2ea8784a4e2cf6e2a323f68057c8d888b8a1788fcdd5a843ef71f",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      17427032,
+      19363412
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1936380
+    },
+    {
+     "uid": 78,
+     "hotkey": "9e90d97e31af4f62dcb73c1f24f9c2b15935233a0568f396d4e2cc4c530cc340",
+     "incentive": [
+      [
+       7,
+       7
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      17305352,
+      19228170
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1922818
+    },
+    {
+     "uid": 34,
+     "hotkey": "062c6e3e4cd9ff832f97b80e2031ea470245d4598ae6706c2aca7f246eeb174a",
+     "incentive": [
+      [
+       5,
+       5
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      14068119,
+      15631244
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1563125
+    },
+    {
+     "uid": 99,
+     "hotkey": "f4996fa7b22731edd1243c11235279faada403834bca7648a31af01dd53e357c",
+     "incentive": [
+      [
+       5,
+       5
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      12522337,
+      13913750
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1391413
+    },
+    {
+     "uid": 93,
+     "hotkey": "d0a96cda05d7c11b3f96fe4b88b4c178978eff6b6339d213a95fed20c106b847",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      12219532,
+      13577300
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1357768
+    },
+    {
+     "uid": 126,
+     "hotkey": "06172ad90fcb8e30cd5dc946d55feee50aca6d648c39a3c0adcd1c992c852316",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      12069865,
+      13410962
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1341097
+    },
+    {
+     "uid": 129,
+     "hotkey": "e691e95131de646d9779c3148132494df708bc4c2a3febf219c11d174028a43f",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      11920876,
+      13245419
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1324543
+    },
+    {
+     "uid": 60,
+     "hotkey": "202661bc4070aa1fd9005a0d6011bd867b32882b33151ae52ca00efa583e926a",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      11769248,
+      13076985
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1307737
+    },
+    {
+     "uid": 11,
+     "hotkey": "de6d62a612062e660b5a510fbb468eb042d811ec072f80288c5a50c414038743",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      10705961,
+      11895514
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1189553
+    },
+    {
+     "uid": 112,
+     "hotkey": "e2966391f9d55023e1a514a2aa3713e7c52fc528885929ab075e9f8013f3c85d",
+     "incentive": [
+      [
+       4,
+       4
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      10074175,
+      11193571
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1119396
+    },
+    {
+     "uid": 23,
+     "hotkey": "fec67ba0d10cf930eaec80e7ff29fd47d1af4dbae76ce50ef44ac2f80072891d",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      9772955,
+      10858840
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1085885
+    },
+    {
+     "uid": 73,
+     "hotkey": "266feebafdef7b0949a4db89b6b4169040fe78fd6951f90363af9057436f5e4e",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      9609030,
+      10676701
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1067671
+    },
+    {
+     "uid": 198,
+     "hotkey": "8e3462e0e23fc19656c4bc0ff9e8cc09243f2c261426622b86776c9060304149",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      9302982,
+      10336647
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1033665
+    },
+    {
+     "uid": 48,
+     "hotkey": "f425f9ac1cff0542c2a5db3ae4b0bf23a309ede3c2edc694d469c9edf5129c1c",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      8865597,
+      9850664
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 985067
+    },
+    {
+     "uid": 101,
+     "hotkey": "06216af242aed72a2b8581492d4c9eb9511e860348c266c8089b5decb88c9d1d",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      8714497,
+      9682816
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 968319
+    },
+    {
+     "uid": 137,
+     "hotkey": "46f5941baab59cf81d59ac57b19bd592389bff5c01a50dc25caddff90a0f223a",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      8406638,
+      9340751
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 934113
+    },
+    {
+     "uid": 125,
+     "hotkey": "fcbdda590402fcf3e0b6fcd6479f02f302dc4c5763f2ebfb438453ce4bfd8140",
+     "incentive": [
+      [
+       3,
+       3
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      8256820,
+      9174286
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 917466
+    },
+    {
+     "uid": 223,
+     "hotkey": "ae11bbba43876677f6f9a38c6af410c81a1191ab5b5bf5bcabab62c6f33e2a3b",
+     "incentive": [
+      [
+       2,
+       2
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      7322003,
+      8135559
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 813556
+    },
+    {
+     "uid": 164,
+     "hotkey": "8eaf333cad1cffbe0ea27c023960362b2b996da6e32975edb635ec0c585db55b",
+     "incentive": [
+      [
+       2,
+       2
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      7170299,
+      7966999
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 796700
+    },
+    {
+     "uid": 57,
+     "hotkey": "be881f652494ea4d13fb3722acb69ce3df3d1a1449406ba3c0d43f43764e9f71",
+     "incentive": [
+      [
+       2,
+       2
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      6857008,
+      7618899
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 761891
+    },
+    {
+     "uid": 117,
+     "hotkey": "a0b85d7e8bc44e40a34ea215289b4c5708c4f36fbcac281af3cce4d94cdd1528",
+     "incentive": [
+      [
+       2,
+       2
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      6857008,
+      7618898
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 761890
+    },
+    {
+     "uid": 105,
+     "hotkey": "da6318e4b89e7fc057a1159147281e98332f8cd1e224de9a064623975640a911",
+     "incentive": [
+      [
+       2,
+       2
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      5355130,
+      5950146
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 595016
+    },
+    {
+     "uid": 187,
+     "hotkey": "0eeaf2e1f4451a2f0af7835505a6689ed9cb84f2c976bac43a3f58b6e8373010",
+     "incentive": [
+      [
+       1,
+       1
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      4860112,
+      5400167
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 540055
+    },
+    {
+     "uid": 140,
+     "hotkey": "9a93c4ddaf39d2c592859883bfd1428ecb38283efa7ff9b00ff2e2d7ff600154",
+     "incentive": [
+      [
+       1,
+       1
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      3964145,
+      4404606
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 440461
+    },
+    {
+     "uid": 168,
+     "hotkey": "6e1dad0e1853b68d47908232be2fa7eda2db46499849d5f6228734b14a0e3660",
+     "incentive": [
+      [
+       1,
+       1
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      3192876,
+      3547641
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 354765
+    },
+    {
+     "uid": 213,
+     "hotkey": "6fabf123be3a26b106782373e0fefcb2ecdcd0fd926ba2d20669cf761a29e562",
+     "incentive": [
+      [
+       1,
+       1
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      3025783,
+      3362024
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 336241
+    },
+    {
+     "uid": 157,
+     "hotkey": "22b2cbaea4a9db31921e0933484391c58905952fef8c425ff221c6b2891dc179",
+     "incentive": [
+      [
+       0,
+       0
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      2297060,
+      2552289
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 255229
+    }
+   ],
+   "input": "41_9334146.json.gz"
+  },
+  {
+   "netuid": 47,
+   "epoch_block": 9333780,
+   "spec_at_epoch": 481,
+   "n": 159,
+   "kind": "CR Yuma2 split 18/12.6/69.4",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 159,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320413933267719290,
+    2324289753287403503,
+    12802040387154428822
+   ],
+   "funded_rao": {
+    "miner": 249839999640,
+    "validator": 497594680,
+    "root": 44862404935
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 102240000013,
+   "max_uid": 149,
+   "total_change_rao": 102240000013,
+   "miners_change_rao": 102240000013,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147599999627,
+     "validators": 147599999486
+    },
+    "head": {
+     "miners": 249839999640,
+     "validators": 147599999486
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 4.113,
+    "head": 5.32
+   },
+   "uids": [
+    {
+     "uid": 149,
+     "hotkey": "ce480515c60396c582a9f5ac6270dbad68b1bac4468f2cf11605408208d33625",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      147599999627,
+      249839999640
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 102240000013
+    }
+   ],
+   "input": "47_9333780.json.gz"
+  },
+  {
+   "netuid": 47,
+   "epoch_block": 9334140,
+   "spec_at_epoch": 481,
+   "n": 159,
+   "kind": "CR Yuma2 split 18/12.6/69.4",
+   "flags": {
+    "yuma3": false,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 159,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320413933267719290,
+    2324289753287403503,
+    12802040387154428822
+   ],
+   "funded_rao": {
+    "miner": 249839999640,
+    "validator": 501752050,
+    "root": 44858247570
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 102240000010,
+   "max_uid": 149,
+   "total_change_rao": 102240000010,
+   "miners_change_rao": 102240000010,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147599999630,
+     "validators": 147599999489
+    },
+    "head": {
+     "miners": 249839999640,
+     "validators": 147599999489
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 5.066,
+    "head": 5.343
+   },
+   "uids": [
+    {
+     "uid": 149,
+     "hotkey": "ce480515c60396c582a9f5ac6270dbad68b1bac4468f2cf11605408208d33625",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      147599999630,
+      249839999640
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 102240000010
+    }
+   ],
+   "input": "47_9334140.json.gz"
+  },
+  {
+   "netuid": 59,
+   "epoch_block": 9333992,
+   "spec_at_epoch": 481,
+   "n": 256,
+   "kind": "CR Yuma3",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320329489486196244,
+    7563207292111677685,
+    7563207292111677686
+   ],
+   "funded_rao": {
+    "miner": 147600823680,
+    "validator": 14914839819,
+    "root": 132685983739
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 61,
+   "max_uid": 0,
+   "total_change_rao": 61,
+   "miners_change_rao": 61,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147600823619,
+     "validators": 147600823549
+    },
+    "head": {
+     "miners": 147600823680,
+     "validators": 147600823549
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 5.753,
+    "head": 7.039
+   },
+   "uids": [
+    {
+     "uid": 0,
+     "hotkey": "902a71e9073faba5dfab3bddd3d913c2064e68319d9df8f14c097c69cd99b26c",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      147600823619,
+      147600823680
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 61
+    }
+   ],
+   "input": "59_9333992.json.gz"
+  },
+  {
+   "netuid": 59,
+   "epoch_block": 9334352,
+   "spec_at_epoch": 481,
+   "n": 256,
+   "kind": "CR Yuma3 split 30.1/36.9/33",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 256,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    5552469966186575036,
+    6806848563198824545,
+    6087425544324152034
+   ],
+   "funded_rao": {
+    "miner": 127840258297,
+    "validator": 4829897138,
+    "root": 132643361111
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": -4816499976,
+   "max_uid": 0,
+   "total_change_rao": -4816499976,
+   "miners_change_rao": -4816499976,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 132656758273,
+     "validators": 132656758148
+    },
+    "head": {
+     "miners": 127840258297,
+     "validators": 132656758148
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 5.604,
+    "head": 7.458
+   },
+   "uids": [
+    {
+     "uid": 0,
+     "hotkey": "902a71e9073faba5dfab3bddd3d913c2064e68319d9df8f14c097c69cd99b26c",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      132656758273,
+      127840258297
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": -4816499976
+    }
+   ],
+   "input": "59_9334352.json.gz"
+  },
+  {
+   "netuid": 70,
+   "epoch_block": 9333822,
+   "spec_at_epoch": 481,
+   "n": 54,
+   "kind": "CR Yuma3 split 33/33/34",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 54,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    6087425544324152032,
+    6087425544324152032,
+    6271892985061247551
+   ],
+   "funded_rao": {
+    "miner": 122399999640,
+    "validator": 27779225840,
+    "root": 91020773741
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 1800000030,
+   "max_uid": 12,
+   "total_change_rao": 1800000030,
+   "miners_change_rao": 1800000030,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 120599999610,
+     "validators": 120599999496
+    },
+    "head": {
+     "miners": 122399999640,
+     "validators": 120599999496
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 1.843,
+    "head": 1.746
+   },
+   "uids": [
+    {
+     "uid": 12,
+     "hotkey": "1ab67f25289e8a9b8759372cdf853c1b9fcc2af96dac80caed3ac008e8adb00b",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      120599999610,
+      122399999640
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1800000030
+    }
+   ],
+   "input": "70_9333822.json.gz"
+  },
+  {
+   "netuid": 70,
+   "epoch_block": 9334182,
+   "spec_at_epoch": 481,
+   "n": 54,
+   "kind": "CR Yuma3 split 33/33/34",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 54,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    6087425544324152032,
+    6087425544324152032,
+    6271892985061247551
+   ],
+   "funded_rao": {
+    "miner": 122399999640,
+    "validator": 27798607650,
+    "root": 91001391926
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 1,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 1,
+   "max_uid_change_rao": 1800000032,
+   "max_uid": 12,
+   "total_change_rao": 1800000032,
+   "miners_change_rao": 1800000032,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 120599999608,
+     "validators": 120599999551
+    },
+    "head": {
+     "miners": 122399999640,
+     "validators": 120599999551
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 1.817,
+    "head": 1.963
+   },
+   "uids": [
+    {
+     "uid": 12,
+     "hotkey": "1ab67f25289e8a9b8759372cdf853c1b9fcc2af96dac80caed3ac008e8adb00b",
+     "incentive": [
+      [
+       65535,
+       65535
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      120599999608,
+      122399999640
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 1800000032
+    }
+   ],
+   "input": "70_9334182.json.gz"
+  },
+  {
+   "netuid": 122,
+   "epoch_block": 9333705,
+   "spec_at_epoch": 481,
+   "n": 87,
+   "kind": "CR Yuma3 split 18/18/64",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 87,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320413933267719291,
+    3320413933267719291,
+    11805916207174113033
+   ],
+   "funded_rao": {
+    "miner": 230399999640,
+    "validator": 1720411774,
+    "root": 63079587838
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 2,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 2,
+   "max_uid_change_rao": 57960265357,
+   "max_uid": 0,
+   "total_change_rao": 82800000015,
+   "miners_change_rao": 82800000015,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147599999625,
+     "validators": 147599999486
+    },
+    "head": {
+     "miners": 230399999640,
+     "validators": 147599999486
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 2.3,
+    "head": 2.608
+   },
+   "uids": [
+    {
+     "uid": 0,
+     "hotkey": "1a74f003c07a991c356c4f436a78ad4de068469212397bd285b70f7023b0af2d",
+     "incentive": [
+      [
+       45874,
+       45874
+      ]
+     ],
+     "dividends": [
+      21598,
+      21598
+     ],
+     "miner_rao": [
+      103320472776,
+      161280738133
+     ],
+     "validator_rao": [
+      48645392267,
+      48645392267
+     ],
+     "delta_rao": 57960265357
+    },
+    {
+     "uid": 82,
+     "hotkey": "ee3654ad5880c0b7d1d523a678178dfd6c5098a667c5f03af9ff173bebd32a61",
+     "incentive": [
+      [
+       19660,
+       19660
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      44279526849,
+      69119261507
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 24839734658
+    }
+   ],
+   "input": "122_9333705.json.gz"
+  },
+  {
+   "netuid": 122,
+   "epoch_block": 9334065,
+   "spec_at_epoch": 481,
+   "n": 87,
+   "kind": "CR Yuma3 split 18/18/64",
+   "flags": {
+    "yuma3": true,
+    "liquid_alpha": false,
+    "commit_reveal": true,
+    "mech_count": 1,
+    "n": 87,
+    "tempo": 360,
+    "kappa": 32767
+   },
+   "split": [
+    0,
+    0,
+    3320413933267719291,
+    3320413933267719291,
+    11805916207174113033
+   ],
+   "funded_rao": {
+    "miner": 230399999640,
+    "validator": 1729886519,
+    "root": 63070113099
+   },
+   "base_matches_chain": true,
+   "head_matches_chain": false,
+   "budget_pin_rao": 0,
+   "uids_changed": 2,
+   "incentive_changed": 0,
+   "dividends_changed": 0,
+   "payout_changed": 2,
+   "max_uid_change_rao": 57960265408,
+   "max_uid": 0,
+   "total_change_rao": 82800000081,
+   "miners_change_rao": 82800000081,
+   "validators_change_rao": 0,
+   "paid_rao": {
+    "base": {
+     "miners": 147599999559,
+     "validators": 147599999490
+    },
+    "head": {
+     "miners": 230399999640,
+     "validators": 147599999490
+    }
+   },
+   "other_outputs_changed": {},
+   "non_uid_hotkeys_changed": 0,
+   "epoch_ms": {
+    "base": 2.4,
+    "head": 2.528
+   },
+   "uids": [
+    {
+     "uid": 0,
+     "hotkey": "1a74f003c07a991c356c4f436a78ad4de068469212397bd285b70f7023b0af2d",
+     "incentive": [
+      [
+       45874,
+       45874
+      ]
+     ],
+     "dividends": [
+      21601,
+      21601
+     ],
+     "miner_rao": [
+      103320472778,
+      161280738186
+     ],
+     "validator_rao": [
+      48650902894,
+      48650902894
+     ],
+     "delta_rao": 57960265408
+    },
+    {
+     "uid": 82,
+     "hotkey": "ee3654ad5880c0b7d1d523a678178dfd6c5098a667c5f03af9ff173bebd32a61",
+     "incentive": [
+      [
+       19660,
+       19660
+      ]
+     ],
+     "dividends": [
+      0,
+      0
+     ],
+     "miner_rao": [
+      44279526781,
+      69119261454
+     ],
+     "validator_rao": [
+      0,
+      0
+     ],
+     "delta_rao": 24839734673
+    }
+   ],
+   "input": "122_9334065.json.gz"
+  }
+ ]
+}

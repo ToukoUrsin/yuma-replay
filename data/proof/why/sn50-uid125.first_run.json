@@ -1,0 +1,314 @@
+{
+ "schema": "yuma-why/1",
+ "netuid": 50,
+ "query": {
+  "who": "125",
+  "from": null,
+  "to": null,
+  "engine": "auto",
+  "from_resolved": 9645392,
+  "to_resolved": 9695792,
+  "from_effective": 9653360
+ },
+ "checks": [
+  {
+   "code": "a",
+   "status": "info",
+   "text": "UID 125 changed hands at block 9,653,360: 5Fmngv\u2026hbwc -> 5CkeDC\u2026ypUi. Only blocks from 9,653,360 on are this hotkey's pay.",
+   "changed_at": 9653360,
+   "previous_hotkey": "5Fmngv7G6dcHMHn8FP5d6ma2Jrtx1ma9fmCfGNBDEsebhbwc"
+  },
+  {
+   "code": "b",
+   "status": "info",
+   "text": "In immunity period: registered at block 9,653,360, 42,432 blocks before 9,695,792 (immunity 65,535 blocks). Immunity protects from pruning; it does not pay.",
+   "in_immunity": true
+  },
+  {
+   "code": "c",
+   "status": "fail",
+   "text": "Nobody weights you: no active permitted validator has a nonzero weight on UID 125 at epoch 9,695,577. Top validators by stake: UID 1 (64.7%, weights 148 UIDs), UID 209 (26.8%, weights 148 UIDs), UID 210 (5.1%, weights 148 UIDs), UID 8 (2.2%, weights 148 UIDs).",
+   "epoch": 9695577,
+   "active_validators": 6,
+   "stake_weighting_uid": 0,
+   "validators_weighting_uid": [],
+   "masked": [],
+   "consensus_uid": 0.0,
+   "kappa": 0.49999237048905165,
+   "top_validators": [
+    {
+     "uid": 1,
+     "hotkey": "5Gy7xTzDwXYw4JV1TUUUt28PwUTQ95HBCYFJMwkaDmnbQUJ5",
+     "stake_share": 0.6471931287,
+     "n_weighted": 148,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9695556,
+     "active": true
+    },
+    {
+     "uid": 209,
+     "hotkey": "5E2LP6EnZ54m3wS8s1yPvD5c3xo71kQroBw7aUVK32TKeZ5u",
+     "stake_share": 0.2684689825,
+     "n_weighted": 148,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9695565,
+     "active": true
+    },
+    {
+     "uid": 210,
+     "hotkey": "5HaxWC6iEm66ePS9WX9QRjqEJDQHWS2v1YfoXSgRxnHcKsGb",
+     "stake_share": 0.0510299583,
+     "n_weighted": 148,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9695571,
+     "active": true
+    },
+    {
+     "uid": 8,
+     "hotkey": "5G9hfkx9wGB1CLMT9WXkpHSAiYzjZb5o1Boyq4KAdDhjwrc5",
+     "stake_share": 0.0217185481,
+     "n_weighted": 148,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9695575,
+     "active": true
+    },
+    {
+     "uid": 17,
+     "hotkey": "5CsvRJXuR955WojnGMdok1hbhffZyB4N5ocrv82f3p5A2zVp",
+     "stake_share": 0.0087455444,
+     "n_weighted": 146,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9695318,
+     "active": true
+    },
+    {
+     "uid": 130,
+     "hotkey": "5FLoWCDovMPeH3Gv4syQSZ8TuKcMv6N27g8diDU8zJSeRv8m",
+     "stake_share": 0.0028438373,
+     "n_weighted": 148,
+     "w_raw_on_uid": 0.0,
+     "w_on_uid": 0.0,
+     "last_update": 9695570,
+     "active": true
+    }
+   ],
+   "src": {
+    "active_stake": "run_epoch.rs:833",
+    "inactive": "run_epoch.rs:730",
+    "permits": "run_epoch.rs:817",
+    "weights_raw": "run_epoch.rs:857",
+    "weights_outdate_mask": "run_epoch.rs:880",
+    "weights_permit_diag": "run_epoch.rs:871",
+    "weights_norm": "run_epoch.rs:934",
+    "consensus": "run_epoch.rs:1008",
+    "clipped": "run_epoch.rs:1012",
+    "incentive": "run_epoch.rs:1027"
+   }
+  }
+ ],
+ "verdict": {
+  "class": "nobody_weights_you",
+  "text": "Nobody weights you: no active permitted validator has a nonzero weight on UID 125 at epoch 9,695,577. Top validators by stake: UID 1 (64.7%, weights 148 UIDs), UID 209 (26.8%, weights 148 UIDs), UID 210 (5.1%, weights 148 UIDs), UID 8 (2.2%, weights 148 UIDs). None of the top 4 validators (98.8% of stake) weighted UID 125 at any of 6 sampled blocks from 9,653,360 to 9,695,577."
+ },
+ "uid": 125,
+ "hotkey": "5CkeDCefo98fPRjnA91BsLSvxTcMBLiTUyA9eZfXPSSKypUi",
+ "registered_at": 9653360,
+ "bisect": {
+  "from": 9653360,
+  "to": 9695792,
+  "u16_from": 0,
+  "u16_to": 0
+ },
+ "epochs": {
+  "E1": null,
+  "E2": 9695577
+ },
+ "engine": {
+  "kind": "native",
+  "label": "subtensor v502 (native Rust epoch)",
+  "spec_E2": 502,
+  "tag_E2": "v502",
+  "native_runner_for_spec": true,
+  "spec_E1": null,
+  "tag_E1": null,
+  "native_runner_for_spec_E1": false
+ },
+ "match": {
+  "E2": {
+   "engine": "native",
+   "tag": "v502",
+   "uids_equal": 256,
+   "uids": 256,
+   "exact": true,
+   "vectors_equal": 9,
+   "vectors_total": 9,
+   "bonds_equal": true,
+   "payout_uids_equal": 256,
+   "payout_uids": 256,
+   "budget_delta_rao": 0,
+   "what": "every stored epoch output vector byte for byte, Bonds rows, miner payouts to the rao"
+  },
+  "E1": null
+ },
+ "pay": {
+  "E2": {
+   "block": 9695577,
+   "chain_u16": 0,
+   "chain_rao": 0
+  }
+ },
+ "who_weights": {
+  "epoch": 9695577,
+  "active_validators": 6,
+  "stake_weighting_uid": 0,
+  "validators_weighting_uid": [],
+  "masked": [],
+  "consensus_uid": 0.0,
+  "kappa": 0.49999237048905165,
+  "top_validators": [
+   {
+    "uid": 1,
+    "hotkey": "5Gy7xTzDwXYw4JV1TUUUt28PwUTQ95HBCYFJMwkaDmnbQUJ5",
+    "stake_share": 0.6471931287,
+    "n_weighted": 148,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9695556,
+    "active": true
+   },
+   {
+    "uid": 209,
+    "hotkey": "5E2LP6EnZ54m3wS8s1yPvD5c3xo71kQroBw7aUVK32TKeZ5u",
+    "stake_share": 0.2684689825,
+    "n_weighted": 148,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9695565,
+    "active": true
+   },
+   {
+    "uid": 210,
+    "hotkey": "5HaxWC6iEm66ePS9WX9QRjqEJDQHWS2v1YfoXSgRxnHcKsGb",
+    "stake_share": 0.0510299583,
+    "n_weighted": 148,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9695571,
+    "active": true
+   },
+   {
+    "uid": 8,
+    "hotkey": "5G9hfkx9wGB1CLMT9WXkpHSAiYzjZb5o1Boyq4KAdDhjwrc5",
+    "stake_share": 0.0217185481,
+    "n_weighted": 148,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9695575,
+    "active": true
+   },
+   {
+    "uid": 17,
+    "hotkey": "5CsvRJXuR955WojnGMdok1hbhffZyB4N5ocrv82f3p5A2zVp",
+    "stake_share": 0.0087455444,
+    "n_weighted": 146,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9695318,
+    "active": true
+   },
+   {
+    "uid": 130,
+    "hotkey": "5FLoWCDovMPeH3Gv4syQSZ8TuKcMv6N27g8diDU8zJSeRv8m",
+    "stake_share": 0.0028438373,
+    "n_weighted": 148,
+    "w_raw_on_uid": 0.0,
+    "w_on_uid": 0.0,
+    "last_update": 9695570,
+    "active": true
+   }
+  ],
+  "src": {
+   "active_stake": "run_epoch.rs:833",
+   "inactive": "run_epoch.rs:730",
+   "permits": "run_epoch.rs:817",
+   "weights_raw": "run_epoch.rs:857",
+   "weights_outdate_mask": "run_epoch.rs:880",
+   "weights_permit_diag": "run_epoch.rs:871",
+   "weights_norm": "run_epoch.rs:934",
+   "consensus": "run_epoch.rs:1008",
+   "clipped": "run_epoch.rs:1012",
+   "incentive": "run_epoch.rs:1027"
+  },
+  "history": {
+   "1": {
+    "sampled_blocks": [
+     9653360,
+     9661803,
+     9670246,
+     9678690,
+     9687133,
+     9695577
+    ],
+    "weighted_you_at": [],
+    "last_seen": null
+   },
+   "209": {
+    "sampled_blocks": [
+     9653360,
+     9661803,
+     9670246,
+     9678690,
+     9687133,
+     9695577
+    ],
+    "weighted_you_at": [],
+    "last_seen": null
+   },
+   "210": {
+    "sampled_blocks": [
+     9653360,
+     9661803,
+     9670246,
+     9678690,
+     9687133,
+     9695577
+    ],
+    "weighted_you_at": [],
+    "last_seen": null
+   },
+   "8": {
+    "sampled_blocks": [
+     9653360,
+     9661803,
+     9670246,
+     9678690,
+     9687133,
+     9695577
+    ],
+    "weighted_you_at": [],
+    "last_seen": null
+   }
+  }
+ },
+ "timings": {
+  "identity_s": 3.89,
+  "bisect_s": 0.84,
+  "fetch_s": 298.19,
+  "replay_s": 0.43,
+  "history_s": 3.25,
+  "total_s": 306.6
+ },
+ "archive_reads": {
+  "live": 159,
+  "cached": 1,
+  "refusals": 0,
+  "retries": 0
+ },
+ "reproduce": "yuma why 125 --netuid 50 --from 9645392 --to 9695792",
+ "link": "{base_url}/why/50/125?e=9695577"
+}
