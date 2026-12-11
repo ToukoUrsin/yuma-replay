@@ -1,0 +1,199 @@
+"""Render a yuma why result (yumareplay.why) as terminal text (rich), GitHub-issue markdown, or JSON."""
+from __future__ import annotations
+
+import json
+
+FENCE = chr(96) * 3
+
+
+def _fmt(n):
+    return "n/a" if n is None else f"{int(n):,}"
+
+
+def _pct(x):
+    return "n/a" if x is None else f"{100 * x:.1f}%"
+
+
+def _short(hk: str) -> str:
+    return hk[:6] + "…" + hk[-4:] if hk and len(hk) > 12 else (hk or "")
+
+
+def _inp(i) -> str:
+    k, v = i
+    return {"row": f"weights of UID {v}", "stake": f"stake of UID {v}", "hyper": f"hyperparameter {v}",
+            "runtime": f"runtime {v}"}.get(k, f"{k} {v}")
+
+
+def match_line(res: dict) -> str:
+    e, m = res.get("engine") or {}, res.get("match") or {}
+    if not e:
+        return ""
+    parts = []
+    for lab in ("E2", "E1"):
+        c = m.get(lab)
+        if not c:
+            continue
+        blk = (res.get("epochs") or {}).get(lab)
+        s = f"{lab} {blk:,}: {c['uids_equal']}/{c['uids']} UIDs equal" if blk else f"{c['uids_equal']}/{c['uids']} UIDs equal"
+        if c.get("engine") == "native":
+            s += (f", {c['vectors_equal']}/{c['vectors_total']} stored vectors byte-exact, payouts "
+                  f"{c.get('payout_uids_equal')}/{c.get('payout_uids')} to the rao")
+        if not c.get("exact"):
+            s += " (NOT exact: treat the numbers below with care)"
+        parts.append(s)
+    if m.get("E1") is None and (res.get("epochs") or {}).get("E1"):
+        parts.append(f"E1 not replayed natively (no runner for spec {e.get('spec_E1')}); its chain-stored value is used")
+    eng = e["label"]
+    if e["kind"] == "python":
+        eng += f" (no native runner for spec {e['spec_E2']})" if not e.get("native_runner_for_spec") else " (forced)"
+    if res.get("native_mismatch"):
+        eng += " (native replay did not match the chain at E2; fell back)"
+    return f"engine: {eng}; verified against chain: " + "; ".join(parts)
+
+
+def evidence_rows(res: dict, k: int = 8) -> list[dict]:
+    out = []
+    for s in (res.get("singles") or [])[:k]:
+        out.append({"input": _inp(s["input"]), "hotkey": _short(s.get("hotkey", "")),
+                    "stake": _pct(s.get("stake_share_E2")) if s.get("stake_share_E2") is not None else "",
+                    "w_on_you": (f"{s['w_uid_E1']:.4f} -> {s['w_uid_E2']:.4f}" if s.get("w_uid_E1") is not None else
+                                 (f"{s.get('E1')} -> {s.get('E2')}" if "E1" in s else "")),
+                    "restored": _pct(s["restored"]), "u16": _fmt(s["u16"]), "rao": _fmt(s.get("rao")) if s.get("rao") is not None else ""})
+    return out
+
+
+def attrib_lines(res: dict) -> list[str]:
+    out = []
+    for a in res.get("attribution") or []:
+        if "validator" in a:
+            if not a.get("row_change_block"):
+                out.append(f"UID {a['validator']}: {a.get('note', 'row unchanged')}")
+                continue
+            w = a.get("w_on_uid_u16_before_after") or [None, None]
+            s = f"UID {a['validator']} ({_short(a['hotkey'])}): row changed at block {a['row_change_block']:,}"
+            s += f" ({a.get('kind')}); its weight on you {w[0]} -> {w[1]} (u16, row sum {a['row_sum_before_after'][0]:,} -> {a['row_sum_before_after'][1]:,})"
+            if a.get("extrinsics"):
+                s += f"; extrinsic {', '.join(a['extrinsics'])}"
+            ev = sorted({e["event"] for e in a.get("events") or []})
+            if ev:
+                s += f"; events {', '.join(ev)}"
+            cm = a.get("commits_consumed")
+            if cm:
+                s += "; commits consumed: " + ", ".join(
+                    (", ".join(c["extrinsics"]) if c["extrinsics"] else f"block {c['commit_block']:,}") + f" (drand round {c['reveal_round']})" for c in cm)
+            g = a.get("ghost_check")
+            if g:
+                s += f"; {g['text']}"
+            out.append(s)
+        elif "spec_E1" in a:
+            out.append(f"runtime upgrade spec {a['spec_E1']} -> {a['spec_E2']} at block {a['upgrade_block']:,}")
+        else:
+            s = f"{a['name']}: {a.get('E1')} -> {a.get('E2')}"
+            if a.get("change_block"):
+                s += f" at block {a['change_block']:,}"
+            if a.get("events"):
+                s += "; events " + ", ".join(f"{e['module']}.{e['event']} ({e['block']}-{e['xt']})" for e in a["events"])
+            out.append(s)
+    return out
+
+
+def top_validator_rows(res: dict) -> list[dict]:
+    ww = res.get("who_weights") or {}
+    hist = ww.get("history") or {}
+    rows = []
+    for v in ww.get("top_validators") or []:
+        h = hist.get(str(v["uid"]))
+        last = ""
+        if h:
+            last = f"block {h['last_seen']:,}" if h["last_seen"] else f"never ({len(h['sampled_blocks'])} samples)"
+        rows.append({"uid": v["uid"], "hotkey": _short(v["hotkey"]), "stake": _pct(v["stake_share"]), "uids_weighted": v["n_weighted"],
+                     "w_on_you": f"{v['w_on_uid']:.4f}", "last_weight_to_you": last})
+    return rows
+
+
+# ------------------------------------------------------------------------------------------------ markdown
+def to_markdown(res: dict, base_url: str = "{base_url}") -> str:
+    v = res.get("verdict") or {}
+    L = [f"### yuma why: SN{res['netuid']} UID {res.get('uid', res['query']['who'])}", "", f"**Verdict:** {v.get('text', 'no verdict')}", ""]
+    ml = match_line(res)
+    if ml:
+        L += [f"*{ml}*", ""]
+    pay = res.get("pay") or {}
+    if pay.get("E1"):
+        r = pay.get("replay", {})
+        L += [f"Pay: epoch {pay['E1']['block']:,} -> {pay['E2']['block']:,}: chain {_fmt(pay['E1']['chain_u16'])} -> {_fmt(pay['E2']['chain_u16'])} u16"
+              + (f", replay {_fmt(r.get('E1_u16'))} -> {_fmt(r.get('E2_u16'))} u16" if r else "")
+              + (f" ({_fmt(r.get('E1_rao'))} -> {_fmt(r.get('E2_rao'))} rao)" if r.get("E1_rao") is not None else ""), ""]
+    rows = evidence_rows(res)
+    if rows:
+        L += ["Each row: epoch E2 replayed with only that input set back to its E1 value.", "",
+              "| Input undone | Hotkey | Stake (E2) | Weight on you E1 -> E2 | Restored | u16 | rao |", "|---|---|---|---|---|---|---|"]
+        L += [f"| {r['input']} | {r['hotkey']} | {r['stake']} | {r['w_on_you']} | **{r['restored']}** | {r['u16']} | {r['rao']} |" for r in rows]
+        L.append("")
+    ms = res.get("minimal_set")
+    if ms and ms.get("steps") and len(ms["steps"]) > 1:
+        L += ["Greedy set (best first): " + " + ".join(f"{_inp(s['input'])} -> {_pct(s['restored'])}" for s in ms["steps"]), ""]
+    al = attrib_lines(res)
+    if al:
+        L += ["On chain:", ""] + [f"- {a}" for a in al] + [""]
+    tv = top_validator_rows(res)
+    if tv and not rows:
+        L += ["| Validator UID | Hotkey | Active stake | UIDs weighted | Weight on you | Last weight to you |", "|---|---|---|---|---|---|"]
+        L += [f"| {r['uid']} | {r['hotkey']} | {r['stake']} | {r['uids_weighted']} | {r['w_on_you']} | {r['last_weight_to_you']} |" for r in tv]
+        L.append("")
+    L += ["Checks:", ""] + [f"- ({c['code']}) {c['status']}: {c['text']}" for c in res.get("checks") or []] + [""]
+    L += ["Reproduce:", "", FENCE, 'pip install "git+https://github.com/ToukoUrsin/yuma-replay"', res.get("reproduce", ""), FENCE, ""]
+    link = (res.get("link") or "").replace("{base_url}", base_url)
+    L += [f"Full trace: {link}", ""]
+    return "\n".join(L)
+
+
+# ------------------------------------------------------------------------------------------------ terminal
+def to_terminal(res: dict, console=None) -> None:
+    from rich.console import Console
+    from rich.markup import escape
+    from rich.panel import Panel
+    from rich.table import Table
+    con = console or Console()
+    v = res.get("verdict") or {}
+    con.print(Panel(escape(v.get("text", "no verdict")), title=f"yuma why: SN{res['netuid']} UID {res.get('uid', res['query']['who'])}",
+                    subtitle=v.get("class", ""), border_style="bold"))
+    ml = match_line(res)
+    if ml:
+        con.print(f"[dim]{escape(ml)}[/dim]")
+    pay = res.get("pay") or {}
+    if pay.get("E1"):
+        r = pay.get("replay", {})
+        con.print(f"pay: epoch {pay['E1']['block']:,} -> {pay['E2']['block']:,}: chain {_fmt(pay['E1']['chain_u16'])} -> "
+                  f"{_fmt(pay['E2']['chain_u16'])} u16" + (f" ({_fmt(r.get('E1_rao'))} -> {_fmt(r.get('E2_rao'))} rao)" if r.get("E1_rao") is not None else ""))
+    rows = evidence_rows(res)
+    if rows:
+        t = Table(title="E2 replayed with one input set back to E1", title_justify="left")
+        for c in ("input undone", "hotkey", "stake E2", "weight on you", "restored", "u16", "rao"):
+            t.add_column(c, justify="right" if c in ("restored", "u16", "rao", "stake E2") else "left")
+        for r in rows:
+            t.add_row(r["input"], r["hotkey"], r["stake"], r["w_on_you"], r["restored"], r["u16"], r["rao"])
+        con.print(t)
+    ms = res.get("minimal_set")
+    if ms and ms.get("steps") and len(ms["steps"]) > 1:
+        con.print("greedy set: " + " + ".join(f"{_inp(s['input'])} -> {_pct(s['restored'])}" for s in ms["steps"]))
+    for a in attrib_lines(res):
+        con.print(f"on chain: {escape(a)}")
+    tv = top_validator_rows(res)
+    if tv and not rows:
+        t = Table(title="Top validators by active stake", title_justify="left")
+        for c in ("UID", "hotkey", "stake", "UIDs weighted", "weight on you", "last weight to you"):
+            t.add_column(c)
+        for r in tv:
+            t.add_row(str(r["uid"]), r["hotkey"], r["stake"], str(r["uids_weighted"]), r["w_on_you"], r["last_weight_to_you"])
+        con.print(t)
+    for c in res.get("checks") or []:
+        mark = {"pass": "[green]ok[/green]", "fail": "[red]!![/red]", "info": "[yellow]--[/yellow]"}.get(c["status"], c["status"])
+        con.print(f"{mark} ({c['code']}) {escape(c['text'])}")
+    tm = res.get("timings") or {}
+    rd = res.get("archive_reads") or {}
+    con.print(f"[dim]reproduce: {escape(res.get('reproduce', ''))} | {tm.get('total_s')} s, archive reads live {rd.get('live', 0)}, cached {rd.get('cached', 0)}[/dim]")
+
+
+def to_json(res: dict) -> str:
+    return json.dumps(res, indent=1, default=str)

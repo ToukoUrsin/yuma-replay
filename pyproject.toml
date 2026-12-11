@@ -14,6 +14,7 @@ test = ["pytest>=8", "httpx>=0.27", "fastapi>=0.110"]
 
 [project.scripts]
 yumareplay = "yumareplay.cli:main"
+yuma = "yumareplay.whycli:main"
 
 [build-system]
 requires = ["setuptools>=68"]
