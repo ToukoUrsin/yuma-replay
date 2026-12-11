@@ -193,8 +193,9 @@ def _key(n, u, e) -> str:
 def find_result(n: int, u: int, e: int | None) -> dict | None:
     if e is None:
         ds = INDEX.drops_for(n, u)
-        if not ds:
-            return None
+        if not ds:  # no indexed drop: the newest verdict on file for this UID, if any (e.g. a UID nobody weights)
+            have = sorted((int(p.stem.rsplit("_", 1)[1]), p) for d in _results_dirs() for p in d.glob(f"{n}_{u}_*.json"))
+            return json.loads(have[-1][1].read_text()) if have else None
         e = max(d["E2"] for d in ds)
     for d in _results_dirs():
         p = d / f"{_key(n, u, e)}.json"
@@ -422,6 +423,9 @@ def api_why(netuid: int, uid: int, e: int | None = Query(None, ge=1)):
 @router.post("/api/why/{netuid}/{uid}")
 def api_why_run(netuid: int, uid: int, e: int | None = Query(None, ge=1)):
     """Start (or join) a server-side `yuma why` job for this UID; poll /api/job/{id}."""
+    r = find_result(netuid, uid, e)
+    if r is not None:  # answered already (bundled or earlier on this machine): no new archive reads
+        return {"id": None, "netuid": netuid, "uid": uid, "e": e, "status": "done", "steps": [], "elapsed_s": 0.0, "result": r}
     _check_uid(netuid, uid)
     if e is None:
         ds = INDEX.drops_for(netuid, uid)

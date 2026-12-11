@@ -73,6 +73,11 @@ def test_bundled_verdict(env):
     assert r["series"]["u16"] == [55704, 0]
     # without ?e the newest indexed drop of this UID is used
     assert env["client"].get("/api/why/34/86").json()["status"] == "done"
+    # a UID with no indexed drop (SN50 is not in the test index) still finds its verdict on file
+    assert env["client"].get("/api/why/50/125").json()["result"]["verdict"]["class"] == "nobody_weights_you"
+    # POST on an answered question returns the answer, no new job
+    p = env["client"].post("/api/why/34/86", params={"e": 9686953}).json()
+    assert p["status"] == "done" and p["id"] is None and p["result"]["uid"] == 86
 
 
 def test_issue_markdown_links_back(env):
