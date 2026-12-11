@@ -50,7 +50,13 @@ def main():
         flags = flags or {n: {} for n in from_dumps}
         flags = {n: f for n, f in flags.items() if n in from_dumps}
     else:
-        head, flags = asyncio.run(subnet_flags())
+        for attempt in range(6):  # DNS / connect hiccups on fresh worker machines
+            try:
+                head, flags = asyncio.run(subnet_flags()); break
+            except Exception as ex:
+                print(f"subnet_flags failed ({ex}), retry", flush=True); time.sleep(20 * (attempt + 1))
+        else:
+            raise SystemExit("cannot reach the archive")
     order = sorted(flags, key=lambda n: (not flags[n].get("CommitRevealWeightsEnabled"), not flags[n].get("Yuma3On"),
                                          (flags[n].get("MechanismCountCurrent") or 1) <= 1, n))
     if only: order = [n for n in order if n in only]

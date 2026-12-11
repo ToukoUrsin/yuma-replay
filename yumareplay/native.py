@@ -177,7 +177,14 @@ async def _dump(netuid: int, E: int | None, url: str, log) -> dict:
             raise RuntimeError(f"rpc {method} failed 8 times")
 
         if E is None:
-            head = await rq("chain_getFinalizedHead", [])
+            # The public archive routes calls over backends whose heads differ by hundreds of blocks; take the latest
+            # epoch as of the lowest head seen, so every backend can serve E-2..E+1.
+            nums = []
+            for _ in range(10):
+                hdr = await rq("chain_getHeader", [])
+                nums.append(int(hdr["number"], 16))
+            safe = min(nums) - 100
+            head = await rq("chain_getBlockHash", [safe])
             codec0 = await c._runtimes.codec_at(head)
             e0 = codec0.storage_entry(P, "LastMechansimStepBlock")
             k0 = "0x" + codec0.storage_key(e0, [netuid]).hex()
@@ -480,18 +487,27 @@ def run(d: dict, tag: str | None = None, overrides: list[str] | None = None, tra
     return o
 
 
+# With several mechanisms the netuid-level u16 vectors are emission-weighted averages over mechanisms, and each
+# mechanism's weight is its share of the total budget, so a rao of budget can move them by one u16 unit as well.
+BUDGET_SENSITIVE_MULTI = {"Emission", "Dividends", "Consensus", "StakeWeight", "ValidatorTrust"}
+
+
 def run_pinned(d: dict, tag: str | None = None, overrides: list[str] | None = None, max_delta: int = 3, **kw) -> dict:
     """run(), and if the stored Emission vector differs, retry with the dividend budget moved by +-1..max_delta rao.
 
     Why: the miner budget is pinned exactly (Pending(E-1) + one block's increment, and it equals the chain's miner event
     sum), but the per-block validator and root increments are floored separately, so their sum at block E can differ by a
     rao or two from the neighbouring blocks' increments, and the chain stores no record of it. Emission (= combined
-    emission x total budget) reveals the total. Returns the run with o["budget_delta_rao"] (0 = budgets as dumped) and
+    emission x total budget) reveals the total. On a multi-mechanism subnet the same rao also moves the netuid-level
+    aggregates (BUDGET_SENSITIVE_MULTI). Retries only when payouts and Bonds already match. Returns the run with o["budget_delta_rao"] (0 = budgets as dumped) and
     o["first_compare"] (the comparison with unadjusted budgets)."""
     o = run(d, tag, overrides, **kw)
     c0 = compare(d, o)
     o["budget_delta_rao"], o["first_compare"] = 0, c0
-    if c0["byte_exact"] or any(not v["bytes_equal"] for k, v in c0["vectors"].items() if k != "Emission"):
+    multi = int(d.get("flags", {}).get("mech_count") or 1) > 1
+    sensitive = BUDGET_SENSITIVE_MULTI if multi else {"Emission"}
+    if c0["byte_exact"] or not (c0["payouts_equal"] and c0["bonds_equal"]) or \
+            any(not v["bytes_equal"] for k, v in c0["vectors"].items() if k not in sensitive):
         return o
     b = d["budgets"]
     for delta in [x for k in range(1, max_delta + 1) for x in (-k, k)]:
