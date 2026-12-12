@@ -43,6 +43,26 @@ DESCRIPTION = """Why did a Bittensor miner's or validator's pay drop? Read-only:
 earned: `/api/subnets`, `/api/explain`, `/api/history`, `/api/summary`, `/api/whatif`, and `/api/preflight` (what a
 validator's new weights will do at the next epoch, before it sends them)."""
 
+def _honesty() -> str:
+    """The baseline in the API description, every number from numbers.json (as the README says it)."""
+    try:
+        n = json.loads((ROOT / "numbers.json").read_text())
+        b, c = n["baseline"], n["whys"]["classes"]
+        ci = b["topk_ci95_diff_pp"]
+        return (f"\n\n**Against reading weight history** (`GET /api/numbers`, section `baseline`): on {b['n']} real drops, the "
+                f"{b['multi_reached_90']} where a set of several changes brings back 90% or more get {b['multi_mean_set_restored_pct']}% "
+                f"back on average from the replay's sets and {b['topk_heuristic_restored_pct']}% from a plain top-k weight-history "
+                f"heuristic undoing as many validators (difference "
+                f"{b['topk_diff_pp']} points, 95% CI {ci[0]} to {ci[1]}: it includes 0). The replay adds the check against the "
+                f"chain and the cases stored Weights rows get wrong: commit-reveal masks ({c.get('commit_reveal_mask', 0)} of "
+                f"{n['whys']['n']} stored verdicts), consensus clipping ({c.get('consensus_clipped', 0)}), ghost commits "
+                f"({c.get('ghost_commit_validator', 0) + c.get('ghost_commit', 0)}) and interchangeable sets at kappa.")
+    except (OSError, KeyError, ValueError, TypeError):
+        return ""
+
+
+DESCRIPTION += _honesty()
+
 app = FastAPI(title="Yuma Debugger", description=DESCRIPTION, docs_url="/api/docs", openapi_url="/api/openapi.json", version=_version())
 # read-only JSON: any site, notebook or bot may call it from a browser
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])

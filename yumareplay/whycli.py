@@ -2,10 +2,36 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 
 DROP_RULE = "a fall of more than 30% from one epoch to the next, from at least 1,000 u16"   # = yumareplay.why.DROP_RULE
+
+
+@contextlib.contextmanager
+def stdout_to_stderr():
+    """Point stdout (sys.stdout and file descriptor 1) at stderr for the block, then back."""
+    sys.stdout.flush()
+    saved = None
+    try:
+        saved = os.dup(1)
+        os.dup2(2, 1)
+    except OSError:  # no real descriptors (an embedding host): the Python-level switch below still holds
+        saved = None
+    old = sys.stdout
+    sys.stdout = sys.stderr
+    try:
+        yield
+    finally:
+        sys.stdout = old
+        try:
+            sys.stderr.flush()
+        except Exception:  # noqa: BLE001
+            pass
+        if saved is not None:
+            os.dup2(saved, 1)
+            os.close(saved)
 
 
 def main(argv=None):
@@ -56,7 +82,13 @@ def main(argv=None):
             if not a.first:
                 sys.stdout.write("Proof running: replaying the epoch in subtensor's own code...\n\n")
                 sys.stdout.flush()
-    res = why(a.netuid, a.who, a.frm, a.to, a.engine, arch, on_first=on_first, first_only=a.first, pin=a.epoch)
+    if a.json or a.md:
+        # stdout carries only the markdown / JSON: anything else written while the run goes on (progress, a library's
+        # own print or log line, a subprocess) goes to stderr, at the file descriptor level
+        with stdout_to_stderr():
+            res = why(a.netuid, a.who, a.frm, a.to, a.engine, arch, on_first=on_first, first_only=a.first, pin=a.epoch)
+    else:
+        res = why(a.netuid, a.who, a.frm, a.to, a.engine, arch, on_first=on_first, first_only=a.first, pin=a.epoch)
     if a.first:
         if a.json:
             f = res.get("first_read")

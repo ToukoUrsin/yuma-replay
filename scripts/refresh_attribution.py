@@ -64,12 +64,49 @@ def refresh(r: dict, A: Archive) -> bool:
     return changed
 
 
+def facts(r: dict, A: Archive) -> bool:
+    """--facts: chain facts a stored verdict lacks, read without touching the replay numbers: where each reveal in the
+    epoch's own block sits against that epoch (why.epoch_order, from the block's events) and, for a "no validator
+    weights you" verdict, the hotkey's axon as chain storage holds it (why.axon_info)."""
+    E2, n = (r.get("epochs") or {}).get("E2"), r.get("netuid")
+    if not E2 or n is None:
+        return False
+    changed = False
+    for a in r.get("attribution") or []:
+        hk = a.get("hotkey")
+        if a.get("validator") is None or not hk:
+            continue
+        ch = (a.get("history") or {}).get("changes") or []
+        todo = [c for c in ch if c.get("block") == E2 and c.get("kind") == "reveal" and "epoch_order" not in c]
+        if a.get("kind") == "reveal" and a.get("row_change_block") == E2 and "epoch_order" not in a:
+            todo.append(a.setdefault("_probe", {"block": E2, "kind": "reveal"}))
+        if not todo:
+            a.pop("_probe", None)
+            continue
+        W.mark_same_block(A, n, hk, E2, todo)
+        o = next((c.get("epoch_order") for c in todo if c.get("epoch_order")), None)
+        a.pop("_probe", None)
+        if o:
+            if a.get("kind") == "reveal" and a.get("row_change_block") == E2:
+                a["epoch_order"] = o
+            m = a.get("moved_at")
+            if m and m.get("block") == E2 and m.get("kind") == "reveal":
+                m["epoch_order"] = o
+            changed = True
+    if (r.get("verdict") or {}).get("class") == "nobody_weights_you" and "axon" not in r and r.get("hotkey"):
+        r["axon"] = ax = W.axon_info(A, n, r["hotkey"], E2)
+        r.setdefault("checks", []).append({"code": "axon", "status": "info", "text": W.axon_words(ax)})
+        changed = True
+    return changed
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dir")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--cache")
     ap.add_argument("--reverse", action="store_true", help="newest file names first (a second process meeting the first)")
+    ap.add_argument("--facts", action="store_true", help="only add the chain facts (refresh.facts): same-block reveal order, axon")
     a = ap.parse_args()
     A = Archive(root=a.cache) if a.cache else Archive()
     fs = sorted(Path(a.dir).glob("*.json"))
@@ -82,7 +119,7 @@ def main():
         r = json.loads(f.read_text())
         for k in range(3):
             try:
-                ch = refresh(r, A)
+                ch = facts(r, A) if a.facts else refresh(r, A)
                 break
             except Exception as e:  # noqa: BLE001 - a refused read: reconnect and retry, then skip
                 print(json.dumps({"case": f.stem, "error": str(e)[:200]}), flush=True)

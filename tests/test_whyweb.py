@@ -614,8 +614,9 @@ def test_list_lines_say_when_a_restore_overshoots():
          "minimal_set": {"steps": [{"input": ["row", 3], "restored": 0.3}, {"input": ["row", 18], "restored": 2.016}],
                          "restored": 2.016}}
     line = WW.short_line(r)
-    assert "201.6%: more than the drop" in line
-    assert WW.restored_words(0.936) == "93.6%"
+    assert "brings it all back (and more: 201.6%)" in line
+    assert "more than the drop" not in line
+    assert WW.brings_back(0.936) == "brings back 93.6%"
 
 
 def test_cause_label_is_not_tabs_and_headers_do_not_break_words():
@@ -689,3 +690,133 @@ def test_validator_hotkey_without_drops_is_labelled(env, monkeypatch):
     m = {x["uid"]: x for x in r["matches"]}
     assert m[87]["role"] == "validator" and m[87]["no_drop_text"] == "no incentive drop (dividends not indexed: open the subnet to check)"
     assert m[86]["drops"] and "no_drop_text" not in m[86]
+
+
+
+# ---- build 16: the final judges' findings
+ROOT16 = Path(__file__).resolve().parents[1]
+
+
+def test_readme_and_api_state_the_weight_history_baseline_openly():
+    """Fix 1: the README and the API description say a plain top-k weight-history heuristic restores 94.1% against the
+    replay's 94.5% (CI of the difference includes 0), and where the replay adds what weight history cannot, every
+    number from numbers.json."""
+    from yumareplay import web
+    n = json.loads((ROOT16 / "numbers.json").read_text())
+    b, c = n["baseline"], n["whys"]["classes"]
+    readme = (ROOT16 / "README.md").read_text()
+    para = next(p for p in readme.split("\n") if p.startswith("**Honest baseline**"))
+    lo, hi = b["topk_ci95_diff_pp"]
+    assert lo < 0 < hi
+    for s in (f"{b['not_single_cause']} of {b['n']}", f"{b['not_single_cause_mean_single_pct']}%", f"{b['multi_mean_set_restored_pct']}%",
+              f"{b['topk_heuristic_restored_pct']}%", f"95% CI of {lo} to {hi}, which includes 0", f"{b['multi_reached_90']} of those",
+              f"{c['commit_reveal_mask']} commit-reveal mask", f"{c['consensus_clipped']} consensus clipping",
+              f"{c['ghost_commit_validator']} ghost commits", "checked against the chain", "interchangeable sets at kappa"):
+        assert s in para, s
+    d = web.DESCRIPTION
+    assert f"{b['topk_heuristic_restored_pct']}% from a plain top-k weight-history heuristic" in d
+    assert f"95% CI {lo} to {hi}: it includes 0" in d
+    assert f"commit-reveal masks ({c['commit_reveal_mask']} of {n['whys']['n']} stored verdicts)" in d
+
+
+def test_list_rows_say_overshoot_and_nothing_in_plain_words():
+    """Fix 2: a list row says "brings it all back (and more: 201.6%)", never "201.6%: more than the drop"; nothing
+    brought back is said so."""
+    from yumareplay import whyweb as WW
+    assert WW.brings_back(2.016) == "brings it all back (and more: 201.6%)"
+    assert WW.brings_back(1.0) == "brings back 100%"
+    assert WW.brings_back(0.0) == "brings none of it back"
+    r = {"verdict": {"class": "validator_weights"}, "uid": 9,
+         "singles": [{"input": ["row", 4], "restored": 1.386, "stake_share_E2": 0.5}]}
+    assert WW.short_line(r).endswith("undoing that alone brings it all back (and more: 138.6%).")
+    import glob
+    for f in glob.glob(str(ROOT16 / "data" / "whys" / "*.json")):
+        line = WW.short_line(WW.present(json.loads(Path(f).read_text())))
+        assert "more than the drop" not in line and "brings back 0%" not in line, (f, line)
+
+
+def test_no_single_change_is_said_in_words_not_zero_percent():
+    """Fix 3: "undoing any one change brings back at most 0%" and "more than their shares alone add up to (0.0%)"
+    become "no single change brings any of it back; together they bring back X%"."""
+    from yumareplay import why as W, whyweb as WW
+    res = {"uid": 7, "role": "miner", "epochs": {"E1": 1, "E2": 2},
+           "singles": [{"input": ["row", 1], "restored": 0.0}, {"input": ["row", 2], "restored": 0.0}],
+           "minimal_set": {"reached": True, "restored": 0.97, "steps": [{"input": ["row", 1]}, {"input": ["row", 2]}]}}
+    t = W.together_text(res)
+    assert t == ("Why it takes 2: no single change brings any of it back; together they bring back 97.0%: they act "
+                 "together, not one by one.")
+    res["singles"][0]["restored"] = 0.3
+    t = W.together_text(res)
+    assert "UID 1 alone 30.0%; UID 2 alone nothing" in t and "more than the 30.0% their shares add up to alone" in t
+    assert "(0.0%)" not in t
+    assert W.best_alone_words(0.0) == "no single change brings any of it back"
+    stored = ("No single input explains the drop at epoch 2 (1 -> 0 u16): the best one alone restores 0.0%. Together 2 inputs "
+              "restore 97.0%: Validator UID 1 revealed weights (alone 0.0%); Validator UID 2 revealed weights (alone 0.0%).")
+    p = WW.plain_text(stored, {})
+    assert "restores 0.0%" not in p and "(alone 0.0%)" not in p and "no single change brings any of it back" in p
+    js = (ROOT16 / "static" / "why" / "why.js").read_text()
+    assert "brings back at most" not in js and "No single change brings any of it back" in js
+
+
+def test_progress_steps_follow_the_route_and_the_pin():
+    """Fixes 4 and 5: no step claims the dividends route before the route is known; a pinned epoch is not read "at
+    every epoch of blocks"."""
+    src = (ROOT16 / "yumareplay" / "whyweb.py").read_text()
+    assert "asking about its dividends, not miner incentive" not in src
+    assert "Its dividends did not drop and its incentive did: explaining the incentive drop" in src
+    assert 'Epoch pinned: reading the stored {what} at epoch {E:,} and the one before' in src
+
+
+def test_same_block_reveal_is_placed_by_the_block_event_order():
+    """Fix 6: a reveal in the epoch's own block is said to come before the epoch only when the block's events say so
+    (SN1 block 9,672,421: the reveal event is #4, the epoch's emission event for SN1 #159)."""
+    from yumareplay import why as W, whyweb as WW
+    o = {"block": 9672421, "reveal_event": 4, "epoch_event": 159, "before_epoch": True}
+    assert W.same_block_words(o) == "in the epoch's own block, before the epoch ran"
+    assert W.same_block_words({**o, "before_epoch": False}).endswith("after the epoch ran")
+    assert W.same_block_words(None) == ""
+    r = {"attribution": [{"validator": 252, "moved_at": {"block": 9672421, "kind": "reveal", "epoch_order": o}}]}
+    t = WW.plain_text("Validator UID 252 revealed weights at block 9,672,421 (update 2 of 2 between the epochs) that dropped you", r)
+    assert "revealed weights at block 9,672,421 (in the epoch's own block, before the epoch ran; update 2 of 2" in t
+    # every bundled same-block reveal was checked against its block's events
+    import glob
+    marks = [c["epoch_order"] for f in glob.glob(str(ROOT16 / "data" / "whys" / "*.json"))
+             for a in json.loads(Path(f).read_text()).get("attribution") or []
+             for c in (a.get("history") or {}).get("changes") or [] if c.get("epoch_order")]
+    assert marks and all(m["reveal_event"] < m["epoch_event"] for m in marks if m["before_epoch"])
+
+
+def test_a_100_percent_restore_names_its_rao_gap():
+    """Fix 7: SN34 UID 86 restores 100% (55,704 u16) but 125,460,700,275 rao against the chain's 125,460,700,338:
+    the page and text say 63 rao under; the miner budget is the same at both epochs."""
+    from yumareplay import why as W, whyweb as WW
+    assert W.rao_gap(125460700275, 125460700338, 1.0, 9686593) == ": 63 rao under epoch 9,686,593's pay, within the same u16"
+    assert W.rao_gap(125460700338, 125460700338, 1.0, 9686593) == ""
+    assert W.rao_gap(100, 200, 0.5, 1) == ""
+    r = WW.present(json.loads((ROOT16 / "data" / "whys" / "34_86_9686953.json").read_text()))
+    assert "125,460,700,275 rao: 63 rao under epoch 9,686,593's pay, within the same u16" in r["verdict"]["text"]
+    mb = r["pay"]["miner_budget_rao"]
+    assert mb["E1"] == mb["E2"] == 147600823680
+    js = (ROOT16 / "static" / "why" / "why.js").read_text()
+    assert "rounding" in js and "The miner budget is the same at both epochs" in js
+
+
+def test_replay_page_shares_the_site_header_and_is_marked_secondary():
+    """Fix 8: /replay has the same mark and nav as the other pages and says it is secondary."""
+    html = (ROOT16 / "static" / "index.html").read_text()
+    front = (ROOT16 / "static" / "why" / "front.html").read_text()
+    nav = lambda h: h.split('aria-label="Pages">')[1].split("</nav>")[0].split()
+    assert nav(html) == nav(front)
+    assert "Secondary page" in html and "Epoch math (Python port" in html
+
+
+def test_nobody_weights_you_names_the_axon_from_chain_storage():
+    """Fix 10: SN50 UID 125's verdict reads its axon from chain storage (Axons) and says what it shows."""
+    from yumareplay import why as W, whyweb as WW
+    r = WW.present(json.loads((ROOT16 / "data" / "whys" / "50_125_9695577.json").read_text()))
+    ax = r["axon"]
+    assert ax["served"] and ax["block"] == 9683508 and ax["port"] == 8091 and ax["read_at"] == 9695577
+    assert r["verdict"]["what_you_can_do"].startswith("Your axon was last served at block 9,683,508:")
+    assert any(c["code"] == "axon" for c in r["checks"])
+    assert W.axon_words({"read_at": 5, "served": False}).startswith("No axon is served for this hotkey")
+    assert "validators cannot query you" in W.axon_words({"read_at": 5, "served": False})

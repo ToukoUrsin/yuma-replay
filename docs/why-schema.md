@@ -20,7 +20,8 @@ incentive is the chain's u16 (0..65535), payouts are rao (integers), shares are 
 | `engine` | object | `{kind: "native"|"python", label, spec_E2, tag_E2, native_runner_for_spec, spec_E1, tag_E1, native_runner_for_spec_E1}` |
 | `match` | object | replay vs chain, per epoch: see below. Always present when a replay ran |
 | `native_mismatch` | object | only when the native replay of E2 was not byte-exact and `--engine auto` fell back to python; same shape as `match.E2` |
-| `pay` | object | `{E1: {block, chain_u16, chain_rao}, E2: {...}, replay: {E1_u16, E2_u16, E1_rao, E2_rao}}` |
+| `pay` | object | `{E1: {block, chain_u16, chain_rao}, E2: {...}, replay: {E1_u16, E2_u16, E1_rao, E2_rao}, miner_budget_rao?: {E1, E2}}` (native: each epoch's miner budget, so a rao gap between an undo and E1 can be told from a budget change) |
+| `axon` | object | only for `nobody_weights_you`: the hotkey's `Axons` entry in chain storage at E2, `{read_at, served, block, ip, port, ip_type, protocol, version}` |
 | `who_weights` | object | check (c) facts at E2; see below |
 | `commit_reveal` | bool | commit-reveal weights on at E2 |
 | `singles` | array | one counterfactual per input, sorted by restored pay; see below |
@@ -47,6 +48,7 @@ incentive is the chain's u16 (0..65535), payouts are rao (integers), shares are 
 | `e-activity` | validators that crossed the activity cutoff between E1 and E2 |
 | `e-clipping` | stake-weighted weight on the UID removed by consensus clipping at E2, with `run_epoch.rs:LINE` |
 | `honesty` | whether a weight-history reading gives the same answer |
+| `axon` | the hotkey's axon from chain storage (served or not, last served block), for `nobody_weights_you` |
 
 ## `verdict.class`
 
@@ -94,6 +96,9 @@ events: [{block, phase, xt, event, attrs, count}], kind: "set_weights"|"reveal",
 commits_consumed?: [{commit_block, reveal_round, extrinsics}], ghost_check: {is_ghost, text}}`.
 `row_change_block` is the first block whose `Weights` row equals the E2 row (storage bisection). For commit-reveal the reveal
 happens in block Initialization (no extrinsic); the commits it consumed are found by diffing `TimelockedWeightCommits`.
+A reveal in the epoch's own block (in `history.changes[]`, `moved_at`, or at `row_change_block` = E2) carries `epoch_order:
+{block, reveal_event, reveal_phase, reveal_extrinsic, epoch_event, epoch_phase, before_epoch}`: the index of the reveal event
+and of the subnet's `IncentiveAlphaEmittedToMiners` event in that block's events, so "before the epoch ran" is read, not assumed.
 Hyperparameter inputs get `{name, E1, E2, change_block, storage_probes, events}`; runtime inputs get `{spec_E1, spec_E2, upgrade_block}`.
 
 ## Example

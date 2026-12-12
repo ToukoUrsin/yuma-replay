@@ -4,6 +4,26 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "
 const fmt = n => n == null ? "?" : Number(n).toLocaleString("en-US");
 const pct = x => x == null ? "?" : (100 * x).toFixed(1).replace(/\.0$/, "") + "%";
 const short = hk => hk ? hk.slice(0, 6) + "…" + hk.slice(-4) : "";
+const NOTHING = 0.0005;   // a share under this rounds to 0%: said in words, never "at most 0%"
+// a reveal in the epoch's own block, placed by the block's event order (why.epoch_order); nothing when not read
+const sameBlock = o => !o ? "" : o.before_epoch ? "in the epoch's own block, before the epoch ran" : "in the epoch's own block, after the epoch ran";
+// a share that rounds to 100% while the undo's rao is not the chain's pay before the drop: the exact rao gap
+function raoGap(res, s) {
+  const c = (((res.pay || {}).E1) || {}).chain_rao;
+  if (!s || s.rao == null || c == null || s.rao === c || pct(s.restored) !== "100%") return null;
+  const d = s.rao - c;
+  return {d, short: `${fmt(Math.abs(d))} rao ${d > 0 ? "over" : "under"}`};
+}
+// why the rao differs, from the facts the verdict holds (the miner budget of both epochs when the run kept it)
+function raoGapWhy(res, s, g) {
+  const E = res.epochs || {}, p = res.pay || {}, mb = p.miner_budget_rao || {};
+  const base = `Restored shares are measured in u16, the unit the chain stores: undoing this gives ${fmt(s.u16)} u16, the same as epoch ${fmt(E.E1)}, and ${fmt(s.rao)} rao against the ${fmt(p.E1.chain_rao)} rao the chain paid then (${g.short}).`;
+  if (mb.E1 != null && mb.E2 != null && mb.E1 === mb.E2)
+    return base + ` The miner budget is the same at both epochs (${fmt(mb.E1)} rao), so the gap comes from the inputs left as they were at epoch ${fmt(E.E2)}: they move UID ${res.uid}'s exact share by less than one u16 unit (one u16 is about ${fmt(Math.round(mb.E1 / 65535))} rao here).`;
+  if (mb.E1 != null && mb.E2 != null)
+    return base + ` The miner budget differs between the epochs (${fmt(mb.E1)} → ${fmt(mb.E2)} rao), and the inputs left as they were at epoch ${fmt(E.E2)} can move the exact share by less than one u16 unit.`;
+  return base + ` The inputs left as they were at epoch ${fmt(E.E2)} move the exact share by less than one u16 unit.`;
+}
 const TAO = "https://taostats.io";
 const blk = b => `<a href="${TAO}/block/${b}" rel="noopener">${fmt(b)}</a>`;
 const xt = id => { const [b, i] = String(id).split("-"); return `<a href="${TAO}/extrinsic/${b}-${String(i).padStart(4, "0")}" rel="noopener">${esc(id)}</a>`; };
@@ -95,7 +115,7 @@ const SIDE = {
 };
 const CHECK = {role: "Which pay", d: "Drop search", a: "Registration", b: "Immunity", c: "Who weights you", g: "Your reveals", "e-hyper": "Hyperparameters", "e-runtime": "Runtime",
   "e-activity": "Activity cutoff", "e-clipping": "Consensus clipping", honesty: "Weight history",
-  "v-active": "Permit and activity", "v-trust": "Validator trust", "v-stake": "Stake", "v-self": "Self-weight"};
+  axon: "Your axon", "v-active": "Permit and activity", "v-trust": "Validator trust", "v-stake": "Stake", "v-self": "Self-weight"};
 const isVal = res => res.role === "validator";
 // a validator verdict names its side itself (your own row vs another validator's)
 const sideOf = res => { const v = res.verdict || {}; return v.side && v.side !== "mixed" ? v.side : (SIDE[v.class] || [])[0]; };
@@ -153,7 +173,7 @@ function evidence(res) {
       ? pct(s.stake_share_E1) + " → " + pct(s.stake_share_E2) : s.stake_share_E2 != null ? pct(s.stake_share_E2) : "";
     h += `<tr><td>${esc(inputName(s.input, me))}${s.hotkey ? `<br><span class="hk">${esc(short(s.hotkey))}</span>` : ""}${stk ? `<span class="show-s muted">${stk} of active stake</span>` : ""}</td>
       <td class="r hide-s">${stk}</td>${val ? "" : `<td class="r">${w}</td>`}
-      <td class="r"><span class="big">${pct(s.restored)}</span><br><span class="muted">${fmt(s.u16)} u16</span></td></tr>`;
+      <td class="r"><span class="big">${pct(s.restored)}</span><br><span class="muted">${fmt(s.u16)} u16</span>${raoGap(res, s) ? `<br><span class="muted rao-gap">${raoGap(res, s).short}, rounding</span>` : ""}</td></tr>`;
   }
   const span = val ? 2 : 3;
   if (ms.size > 1) {
@@ -168,7 +188,10 @@ function evidence(res) {
   const restTxt = [restBig ? `${restBig} more changed input${restBig === 1 ? "" : "s"}, not listed, bring${restBig === 1 ? "s" : ""} back 1% or more alone (the JSON has every one)` : "",
     restSmall ? `${restSmall} other changed input${restSmall === 1 ? "" : "s"}, not listed, each bring${restSmall === 1 ? "s" : ""} back less than 1% alone` : ""].filter(Boolean).join("; ");
   if (restTxt) h += `<tr><td colspan="${span + 1}" class="muted tog">${restTxt}.</td></tr>`;
-  return h + "</tbody></table></div>";
+  h += "</tbody></table></div>";
+  const gs = rows.find(s => raoGap(res, s));
+  if (gs) h += `<p class="muted rao-why" style="max-width:42em">${esc(raoGapWhy(res, gs, raoGap(res, gs)))}</p>`;
+  return h;
 }
 
 function whoWeights(res) {
@@ -229,7 +252,8 @@ function chain(res) {
         const id = (c.extrinsics || []).map(xt).join(" ");
         const move = val ? `row sum ${fmt(c.row_sum_before)} → ${fmt(c.row_sum_after)}`
           : `on you ${fmt(c.w_u16_before)} → ${fmt(c.w_u16_after)}${c.w_u16_before === c.w_u16_after ? " (unchanged)" : ""}, row sum ${fmt(c.row_sum_after)}`;
-        return `<li><span>Block ${blk(c.block)}</span><span>${what}${id ? " " + id : ""}</span><span>${move}</span></li>`;
+        const sb = sameBlock(c.epoch_order);
+        return `<li><span>Block ${blk(c.block)}</span><span>${what}${id ? " " + id : ""}${sb ? ` <span class="muted">(${sb})</span>` : ""}</span><span>${move}</span></li>`;
       }).join("") + "</ol>";
       if (!val) h += `<p class="muted">In force at epoch ${fmt(E.E2)}: ${fmt(hs.e2_w_u16)} of ${fmt(hs.e2_row_sum)}${share(hs.e2_w_u16, hs.e2_row_sum)}.</p>`;
       const links = [];
@@ -392,8 +416,10 @@ function headline(res) {
   const act = (vu, s) => {
     const a = at.find(x => x.validator === vu) || {};
     const m = a.moved_at, k = ((a.history || {}).changes || []).length;
-    if (m) return `${m.kind === "reveal" ? "revealed" : "set"} new weights at block ${fmt(m.block)}${k > 1 ? ` (one of ${k} updates between the epochs)` : ""}`;
-    if (a.kind === "reveal" && a.row_change_block) return `revealed new weights at block ${fmt(a.row_change_block)}`;
+    const sb = sameBlock((m && m.epoch_order) || a.epoch_order);
+    const paren = [sb, k > 1 ? `one of ${k} updates between the epochs` : ""].filter(Boolean).join("; ");
+    if (m) return `${m.kind === "reveal" ? "revealed" : "set"} new weights at block ${fmt(m.block)}${paren ? ` (${paren})` : ""}`;
+    if (a.kind === "reveal" && a.row_change_block) return `revealed new weights at block ${fmt(a.row_change_block)}${sb ? ` (${sb})` : ""}`;
     if (a.row_change_block) return `set new weights at block ${fmt(a.row_change_block)}`;
     if (s && s.active_E1 && s.active_E2 === false) return "stopped setting weights";
     return "changed its weights";
@@ -401,7 +427,7 @@ function headline(res) {
   const at2 = ` at epoch ${fmt(E2)}`;
   if (["validator_weights", "activity_cutoff", "ghost_commit"].includes(c) && s0) {
     return [`Validator UID ${s0.input[1]} ${act(s0.input[1], s0)}, and your pay ${fell}.`,
-      `That validator holds ${pct(s0.stake_share_E2 ?? s0.stake_share_E1)} of active stake. Undoing that one change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
+      `That validator holds ${pct(s0.stake_share_E2 ?? s0.stake_share_E1)} of active stake. Undoing that one change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay${raoGap(res, s0) ? ` (${raoGap(res, s0).short}, rounding: the same u16)` : ""}.`];
   }
   if (c === "self_weight") return [`UID ${uid}'s stored incentive ${fell}${at2}: it was self-weight, not miner pay.`, text];
   if (c === "validator_stake" && s0) return [`Validator UID ${s0.input[1]}'s stake changed, and your pay ${fell}.`,
@@ -411,8 +437,9 @@ function headline(res) {
     const list = ids.length > 1 ? ids.slice(0, -1).join(", ") + " and " + ids[ids.length - 1] : ids[0];
     const sm = v.set_members, alts = (ms.last_step_alternatives || []).filter(a => a.restored >= 0.9).length;
     const undo = alts && sm ? `Undoing ${sm} brings back ${pct(ms.restored)}: the set is not unique.` : `Validators ${list} changed their weights at or before epoch ${fmt(E2)}; undoing those ${ids.length} changes brings back ${pct(ms.restored)}${ms.restored > 1.0005 ? " (more than the drop)" : ""}.`;
-    return [`${ids.length} validators changed their weights together, and your pay ${fell}.`,
-      `No single validator explains it: undoing any one change brings back at most ${pct(s0 ? s0.restored : 0)}. ${undo}`];
+    const one = s0 ? s0.restored || 0 : 0;
+    const single = one < NOTHING ? "No single change brings any of it back on its own." : `No single validator explains it: the most one change brings back alone is ${pct(one)}.`;
+    return [`${ids.length} validators changed their weights together, and your pay ${fell}.`, `${single} ${undo}`];
   }
   if (c === "hyperparameter" && s0) return [`The subnet changed ${s0.name}, and your pay ${fell}.`,
     `${s0.name} went ${s0.E1} → ${s0.E2}. Undoing that change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
@@ -420,8 +447,9 @@ function headline(res) {
     `Replaying epoch ${fmt(E2)} with the previous runtime brings back ${pct(s0.restored)} of it.`];
   if (c === "unexplained") {
     const best = Math.max(0, ms.restored || 0), one = Math.max(0, s0 ? s0.restored || 0 : 0);
-    return [`Your pay ${fell}${at2}, and no input we tested explains it.`,
-      `Undoing any one changed input brings back at most ${pct(one)}; the best set of up to 8 brings back ${pct(best)}.`];
+    const oneTxt = one < NOTHING ? "No single changed input brings any of it back" : `The most one changed input brings back alone is ${pct(one)}`;
+    const bestTxt = best < NOTHING ? "no set of up to 8 brings any back either" : `together, the best set of up to 8 brings back ${pct(best)}`;
+    return [`Your pay ${fell}${at2}, and no input we tested explains it.`, `${oneTxt}; ${bestTxt}.`];
   }
   if (c === "nobody_weights_you") {
     const top = (ww.top_validators || []).slice(0, 4), share = top.reduce((a, t) => a + t.stake_share, 0);

@@ -336,3 +336,29 @@ def test_role_rule_permit_and_material_stake_make_a_validator():
     assert W.role_rule(False, 0.0, 120, 40) == "validator"         # more dividends than incentive
     assert W.role_rule(True, 0.004, 0, 5000) == "miner"            # a permit on a sliver of stake: still a miner
     assert W.role_rule(False, 0.0, 0, 5000) == "miner"
+
+
+
+# ---- build 16
+def test_cli_md_and_json_print_only_their_payload(arch, monkeypatch, capfd):
+    """Fix 9: `yuma why ... --md` prints only the markdown on stdout and --json only the JSON; anything else written
+    during the run (progress lines, a library's print, a write to file descriptor 1) goes to stderr."""
+    need_runner("v498")
+    import json
+    from yumareplay import whycli
+    monkeypatch.setenv("YUMA_WHY_CACHE", str(arch.root))
+    orig = W.Why.identity
+
+    def noisy(self):
+        print('{"progress": "print"}')
+        os.write(1, b'{"progress": "fd"}\n')
+        return orig(self)
+    monkeypatch.setattr(W.Why, "identity", noisy)
+    base = ["why", "43", "--netuid", "17", "--epoch", "9654930", "--offline"]
+    assert whycli.main(base + ["--md"]) == 0
+    out, err = capfd.readouterr()
+    assert out.startswith("### yuma why: SN17 UID 43") and "progress" not in out
+    assert '{"progress": "print"}' in err and '{"progress": "fd"}' in err
+    assert whycli.main(base + ["--json"]) == 0
+    out, err = capfd.readouterr()
+    assert json.loads(out)["uid"] == 43 and '{"progress": "fd"}' in err

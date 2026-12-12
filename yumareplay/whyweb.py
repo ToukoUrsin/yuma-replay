@@ -729,7 +729,7 @@ def present(r: dict | None, search: dict | None = None) -> dict | None:
     if isinstance(v, dict):
         v = dict(v)
         if isinstance(v.get("text"), str):
-            v["text"] = _STAKE.sub(r"\1 of active stake\2", v["text"])
+            v["text"] = plain_text(_STAKE.sub(r"\1 of active stake\2", v["text"]), r)
         if str(v.get("class", "")).endswith("_set") or v.get("class") == "mixed":  # always in today's words
             wt = W.together_text(r)
             if wt:
@@ -755,6 +755,28 @@ def present(r: dict | None, search: dict | None = None) -> dict | None:
 
 
 BLOCKS_PER_DAY = 7200   # 12 s blocks
+
+
+def plain_text(t: str, r: dict) -> str:
+    """A stored verdict text in today's words: a best single input or one input alone that restores nothing is said so
+    (never "restores 0.0%"), and a single-cause share that rounds to 100% names its rao gap to the pay before the drop."""
+    from . import why as W
+    t = t.replace("the best one alone restores 0.0%", "no single change brings any of it back").replace("(alone 0.0%)", "(alone nothing)")
+    s0 = (r.get("singles") or [None])[0] or {}
+    p1 = ((r.get("pay") or {}).get("E1") or {})
+    E1 = (r.get("epochs") or {}).get("E1")
+    for a in r.get("attribution") or []:   # a reveal in the epoch's own block, placed by the block's event order
+        for o in (a.get("epoch_order"), (a.get("moved_at") or {}).get("epoch_order")):
+            if not o or not o.get("block"):
+                continue
+            words, at = W.same_block_words(o), f"revealed weights at block {W._fmt(o['block'])}"
+            if words in t or at not in t:
+                continue
+            t = t.replace(at + " (", f"{at} ({words}; ", 1) if at + " (" in t else t.replace(at, f"{at} ({words})", 1)
+    gap = W.rao_gap(s0.get("rao"), p1.get("chain_rao"), s0.get("restored"), E1)
+    if gap and s0.get("rao") is not None and "within the same u16" not in t:
+        t = t.replace(f"{W._fmt(s0['rao'])} rao).", f"{W._fmt(s0['rao'])} rao{gap}).", 1)
+    return t
 
 
 def pay_alpha(r: dict) -> dict | None:
@@ -864,14 +886,31 @@ def _run_job(job, arch):
 
         def bisect(self, uid, frm, to, *a, **kw):
             what = "dividends" if kw.get("which") == "Dividends" else "pay"
-            push(f"Reading the stored {what} at every epoch of blocks {frm:,} to {to:,}, to find where it dropped")
+            if self.pin is not None:  # no search: the pinned epoch and the one before it (Why.pinned)
+                try:
+                    E = self.arch.last_epoch(self.netuid, to)
+                except Exception:  # noqa: BLE001 - the step line only; pinned() reads it again and reports a failure
+                    E = None
+                push(f"Epoch pinned: reading the stored {what} at epoch {E:,} and the one before" if E else
+                     f"Epoch pinned: reading the stored {what} at the pinned epoch and the one before")
+            else:
+                push(f"Reading the stored {what} at every epoch of blocks {frm:,} to {to:,}, to find where it dropped")
             return super().bisect(uid, frm, to, *a, **kw)
 
         def detect_role(self, uid, frm, to):
             r = super().detect_role(uid, frm, to)
             if r == "validator":
-                push("This UID is a validator: asking about its dividends, not miner incentive")
+                push("This UID holds a validator permit: checking whether its dividends or its incentive dropped")
             return r
+
+        def route_validator(self, uid, frm, to, E_to):
+            out = super().route_validator(uid, frm, to, E_to)
+            # the step says the route actually taken, after both searches
+            if (self.res.get("role_facts") or {}).get("routed"):
+                push("Its dividends did not drop and its incentive did: explaining the incentive drop")
+            elif self.res.get("role") == "validator":
+                push("Explaining its dividends, the pay a validator earns")
+            return out
 
         def engine_for(self, E):
             r = super().engine_for(E)
@@ -1036,10 +1075,15 @@ def _pct(x) -> str:
     return f"{max(0.0, float(x or 0)) * 100:.1f}".removesuffix(".0") + "%"
 
 
-def restored_words(x) -> str:
-    """A restored share for a list row: over 100% is said to be more than the drop (the verdict page keeps the exact
-    number with its legend)."""
-    return f"{_pct(x)}: more than the drop" if (x or 0) >= 1.0005 else _pct(x)
+def brings_back(x) -> str:
+    """"brings back 87.8%" for a list row, in plain words at the ends: over 100% is "brings it all back (and more:
+    201.6%)", nothing is "brings none of it back" (the verdict page keeps the exact number with its legend)."""
+    x = x or 0
+    if x >= 1.0005:
+        return f"brings it all back (and more: {_pct(x)})"
+    if x < 0.0005:
+        return "brings none of it back"
+    return f"brings back {_pct(x)}"
 
 
 def kappa_words(r: dict) -> str | None:
@@ -1062,11 +1106,11 @@ def short_line(r: dict) -> str:
     v = r.get("verdict") or {}
     c, s0, ms = v.get("class"), (r.get("singles") or [None])[0], r.get("minimal_set") or {}
     if (r.get("role_facts") or {}).get("routed") and c == "self_weight":
-        return f"Its incentive was self-weight (it holds a validator permit); undoing its own row brings back {restored_words(s0.get('restored') if s0 else 0)}."
+        return f"Its incentive was self-weight (it holds a validator permit); undoing its own row {brings_back(s0.get('restored') if s0 else 0)}."
     if c in ("validator_weights", "activity_cutoff", "ghost_commit") and s0 and s0.get("input", [None])[0] == "row":
         share = s0.get("stake_share_E2") if s0.get("stake_share_E2") is not None else s0.get("stake_share_E1")
         return (f"Validator UID {s0['input'][1]} ({_pct(share)} of active stake) changed its weights; "
-                f"undoing that alone brings back {restored_words(s0.get('restored'))}.")
+                f"undoing that alone {brings_back(s0.get('restored'))}.")
     if c == "validator_weights_set" and ms.get("steps"):
         kw = kappa_words(r)
         sm = W.set_members(r)
@@ -1075,14 +1119,14 @@ def short_line(r: dict) -> str:
         ids = [f"UID {s['input'][1]}" if s["input"][0] in ("row", "stake") else str(s["input"][1]) for s in ms["steps"]]
         names = sm or (ids[0] if len(ids) == 1 else ", ".join(ids[:-1]) + " and " + ids[-1])
         how = "both" if len(ids) == 2 and "any one of" not in names else "them" if "any one of" in names else f"all {len(ids)}"
-        return f"Validators {names} changed their weights together; undoing {how} brings back {restored_words(ms.get('restored'))}."
+        return f"Validators {names} changed their weights together; undoing {how} {brings_back(ms.get('restored'))}."
     if c == "nobody_weights_you":
         return "No validator puts weight on this UID."
     if c and c.startswith("validator_dividends") or c in ("validator_steady", "validator_no_dividends"):
         t = v.get("text") or ""
         return t if len(t) <= 150 else t[:147].rsplit(" ", 1)[0] + "…"
     if c == "unexplained":
-        return f"No tested input explains it: the best set of changes brings back {restored_words(ms.get('restored'))}."
+        return f"No tested input explains it: the best set of changes {brings_back(ms.get('restored'))}."
     t = re.sub(r"\s*\(commit[^)]*\)", "", v.get("text") or "")
     t = re.sub(r"\s*\([\d,]+ -> [\d,]+ u16 \([^)]*\)\)", "", t).replace(" -> ", " → ")
     return t if len(t) <= 150 else t[:147].rsplit(" ", 1)[0] + "…"

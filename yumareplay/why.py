@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -74,6 +75,29 @@ def _fmt(n) -> str:
 
 def _pct(x) -> str:
     return "n/a" if x is None else f"{100 * x:.1f}%"
+
+
+NOTHING = 0.0005   # a restored share under this rounds to 0.0%: said as "none of it", never "0.0%"
+
+
+def _alone(x) -> str:
+    """What one input brings back alone, in words when it is nothing."""
+    return "nothing" if (x or 0) < NOTHING else _pct(x)
+
+
+def best_alone_words(x) -> str:
+    """The best single input's share, as the multi-input verdicts say it."""
+    return "no single change brings any of it back" if (x or 0) < NOTHING else f"the best one alone restores {_pct(x)}"
+
+
+def rao_gap(rao, chain_rao, restored, E1=None) -> str:
+    """", 63 rao under epoch E1's pay (less than one u16 unit)": said next to a share that rounds to 100% when the
+    undo's rao is not the chain's E1 rao, so "100%" never hides a rao difference on a page that says "to the rao"."""
+    if rao is None or chain_rao is None or restored is None or rao == chain_rao or f"{100 * restored:.1f}" != "100.0":
+        return ""
+    d = int(rao) - int(chain_rao)
+    return (f": {abs(d):,} rao {'over' if d > 0 else 'under'} " + (f"epoch {E1:,}'s pay" if E1 else "the pay before the drop")
+            + ", within the same u16")
 
 
 def _short(hk: str) -> str:
@@ -625,6 +649,85 @@ def commit_extrinsic(arch: Archive, netuid: int, hk: str, cb: int) -> list[str]:
             and (f", {netuid}," in e["attrs"] or f"({netuid}," in e["attrs"] or f"'netuid': {netuid}" in e["attrs"])]
 
 
+REVEAL_EVENTS = ("TimelockedWeightsRevealed", "CRV3WeightsRevealed", "WeightsRevealed")
+
+
+def epoch_order(arch: Archive, netuid: int, hk: str, blk: int) -> dict | None:
+    """Where validator hk's reveal at block blk sits against the subnet's epoch that ran in the same block, read from the
+    block's own events in order: the index of the reveal event and of the epoch's IncentiveAlphaEmittedToMiners event for
+    the subnet. A reveal before the epoch's event was in the state that epoch read. None when the block has not both."""
+    def read():
+        from bittensor._generated import storage as S
+        out = []
+        for i, e in enumerate(arch.st.at(blk).query(S.System.Events, []) or []):
+            eid = e.get("event_id")
+            if e.get("module_id") == "SubtensorModule" and (eid in REVEAL_EVENTS or eid == "IncentiveAlphaEmittedToMiners"):
+                out.append([i, str(e.get("phase")), e.get("extrinsic_idx"), eid, str(e.get("attributes"))[:160]])
+        return out
+    evs = arch.cached(f"evo|{blk}", read)
+    rev = [e for e in evs if e[3] in REVEAL_EVENTS and e[4].startswith(f"({netuid}, ") and hk in e[4]]
+    ep = [e for e in evs if e[3] == "IncentiveAlphaEmittedToMiners" and re.search(rf"'netuid': {netuid}\b", e[4])]
+    if not rev or not ep:
+        return None
+    r, p = rev[-1], ep[0]
+    return {"block": blk, "reveal_event": r[0], "reveal_phase": r[1], "reveal_extrinsic": r[2], "epoch_event": p[0],
+            "epoch_phase": p[1], "before_epoch": r[0] < p[0]}
+
+
+def mark_same_block(arch: Archive, netuid: int, hk: str, E2: int, changes: list[dict]) -> None:
+    """Every reveal at block E2 (the epoch's own block) gets "epoch_order": its place against that epoch, read from the
+    block's events (epoch_order). Offline without the events cached, or when the block lacks either event: no mark."""
+    for c in changes:
+        if c.get("block") == E2 and c.get("kind") == "reveal" and "epoch_order" not in c:
+            try:
+                o = epoch_order(arch, netuid, hk, E2)
+            except Exception:  # noqa: BLE001 - best effort: offline, or the archive refused the events read
+                o = None
+            if o:
+                c["epoch_order"] = o
+
+
+def axon_info(arch: Archive, netuid: int, hk: str, block: int) -> dict:
+    """The hotkey's axon as chain storage holds it at `block` (SubtensorModule.Axons): served or not, ip:port, the block
+    it was last served at, protocol and version. A validator finds a miner to query only through this entry."""
+    import ipaddress
+    a = arch.storage("Axons", [netuid, hk], block)
+    out = {"read_at": block, "served": False}
+    if not a:
+        return out
+    ip, port = int(a.get("ip") or 0), int(a.get("port") or 0)
+    try:
+        ips = str(ipaddress.ip_address(ip)) if ip else None
+    except ValueError:
+        ips = None
+    out.update(served=bool(ip and port), block=int(a.get("block") or 0) or None, ip=ips, port=port or None,
+               ip_type=a.get("ip_type"), protocol=a.get("protocol"), version=a.get("version"))
+    return out
+
+
+def axon_words(ax: dict | None) -> str | None:
+    """One plain line from axon_info."""
+    if not ax:
+        return None
+    at = f" (chain storage at block {ax['read_at']:,})" if ax.get("read_at") else ""
+    if ax.get("served"):
+        return (f"Your axon was last served at block {ax['block']:,}: {ax['ip']}:{ax['port']}, protocol {ax.get('protocol')}, "
+                f"version {ax.get('version')}{at}. Validators can find it, so check that it answers their requests.")
+    if ax.get("block"):
+        return (f"Your axon entry (last served at block {ax['block']:,}) has no IP and port{at}: validators cannot query you. "
+                f"Serve your axon again with its IP and port.")
+    return (f"No axon is served for this hotkey{at}: validators cannot query you. Serve your axon on chain with its IP and "
+            f"port.")
+
+
+def same_block_words(o: dict | None, tail: str = "") -> str:
+    """"in the epoch's own block, before the epoch ran", only when the block's event order says so."""
+    if not o:
+        return ""
+    return ("in the epoch's own block, before the epoch ran" if o.get("before_epoch") else
+            "in the epoch's own block, after the epoch ran") + tail
+
+
 MAX_ROW_CHANGES = 8   # set_weights / reveals listed per validator between E1 and E2
 
 
@@ -709,10 +812,11 @@ def attribute_row(arch: Archive, netuid: int, v: int, hk: str, uid: int, E1: int
     r1, r2 = weights_row(arch, netuid, v, E1), weights_row(arch, netuid, v, E2)
     try:
         out["history"] = h = row_changes(arch, netuid, v, hk, uid, E1, E2, cr)
+        mark_same_block(arch, netuid, hk, E2, h["changes"])
         mv = [c for c in h["changes"] if c["w_u16_before"] != c["w_u16_after"]]
         if mv:  # the call that moved the weight on you most (ties: the newer one)
             m = max(reversed(mv), key=lambda c: abs(c["w_u16_before"] - c["w_u16_after"]))
-            out["moved_at"] = {k: m[k] for k in ("block", "kind", "w_u16_before", "w_u16_after", "extrinsics")}
+            out["moved_at"] = {k: m[k] for k in ("block", "kind", "w_u16_before", "w_u16_after", "extrinsics", "epoch_order") if k in m}
     except CacheMiss:
         pass
     if r1 == r2:
@@ -735,6 +839,14 @@ def attribute_row(arch: Archive, netuid: int, v: int, hk: str, uid: int, E1: int
     if any(e["event"] != "WeightsSet" for e in evs) or (cr and evs and all(e["xt"] in (None, "None") for e in evs)):
         kind = "reveal"
     out["kind"] = kind
+    if kind == "reveal" and blk == E2:
+        same = next((c.get("epoch_order") for c in (out.get("history") or {}).get("changes") or [] if c["block"] == blk), None)
+        if same is None:
+            tmp = [{"block": blk, "kind": "reveal"}]
+            mark_same_block(arch, netuid, hk, E2, tmp)
+            same = tmp[0].get("epoch_order")
+        if same:
+            out["epoch_order"] = same
     if kind == "set_weights":
         xts = sorted({e["xt"] for e in evs if e["xt"] not in (None, "None")})
         out["extrinsics"] = [f"{blk}-{x}" for x in xts]
@@ -934,10 +1046,15 @@ def together_text(res: dict) -> str | None:
                     f"back over ({_and(names)}: {_pct(base + tot)})" + (f"; {alone}" if alone else "") + ".")
     alone = [s.get("restored") or 0.0 for s in rows]
     cur = ms.get("restored") or 0.0
-    txt = (f"Why it takes {k}: no input brings back {_pct(TARGET)} alone ("
-           + "; ".join(f"{n} alone {_pct(a)}" for n, a in zip(names, alone)) + f"); together they bring back {_pct(cur)}")
-    if cur > sum(alone) + 0.01:
-        txt += f", more than their shares alone add up to ({_pct(sum(alone))}): they act together, not one by one"
+    if max(alone) < NOTHING:
+        # plain words, never "at most 0%" or "add up to (0.0%)"
+        txt = (f"Why it takes {k}: no single change brings any of it back; together they bring back {_pct(cur)}: they act "
+               f"together, not one by one")
+    else:
+        txt = (f"Why it takes {k}: no input brings back {_pct(TARGET)} alone ("
+               + "; ".join(f"{n} alone {_alone(a)}" for n, a in zip(names, alone)) + f"); together they bring back {_pct(cur)}")
+        if cur > sum(alone) + 0.01:
+            txt += f", more than the {_pct(sum(alone))} their shares add up to alone: they act together, not one by one"
     if alts:
         txt += f". The set is not unique: {swap} brings it back too"
     return txt + "."
@@ -967,7 +1084,8 @@ def what_to_do(res: dict) -> str | None:
         return ("Several validators lowered your weight at once, which usually means their scoring of your miner changed: "
                 f"check your miner's answers and logs{at(None)}.")
     if c == "nobody_weights_you":
-        return "Validators are not scoring you: check that your axon is served on chain (IP and port) and answering requests."
+        return axon_words(res.get("axon")) or ("Validators are not scoring you: check that your axon is served on chain (IP "
+                                                "and port) and answering requests.")
     if c == "consensus_clipped":
         return ("Too little validator stake weights you to clear kappa: make sure every validator can reach your axon, so "
                 "more of them score you.")
@@ -1681,8 +1799,8 @@ class Why:
             self.verdict(cls, txt, single_cause=True, side=side(top))
         elif steps and cur >= TARGET:
             ss = {tuple(s["input"]): s for s in singles}
-            parts = [f"{phrase(ss[tuple(st['input'])])} (alone {_pct(ss[tuple(st['input'])]['restored'])})" for st in steps]
-            txt = (f"{head}. No single input explains it: the best one alone restores {_pct(top['restored'] if top else 0)}. Together "
+            parts = [f"{phrase(ss[tuple(st['input'])])} (alone {_alone(ss[tuple(st['input'])]['restored'])})" for st in steps]
+            txt = (f"{head}. No single input explains it: {best_alone_words(top['restored'] if top else 0)}. Together "
                    f"{len(steps)} inputs restore {_pct(cur)} ({_fmt(steps[-1]['u16'])} u16{rao_txt(steps[-1])}): " + "; ".join(parts) + ".")
             sides = {side(ss[tuple(st["input"])]) for st in steps}
             self.verdict("validator_dividends_set", txt, single_cause=False, set_size=len(steps), side=sides.pop() if len(sides) == 1 else "mixed")
@@ -1906,6 +2024,12 @@ class Why:
                         parts.append(f"UID {t['uid']} still ({_fmt(h['last_weight_u16'])}/65,535)")
                 extra = f" Weight-history samples {lo:,}..{E2:,} (Weights rows on UID {uid}): " + "; ".join(parts) + "."
             self.verdict(cls_c, txt_c + extra)
+            if cls_c == "nobody_weights_you" and hk:
+                try:  # the next step only the chain can give: is an axon served for this hotkey at all?
+                    self.res["axon"] = ax = axon_info(self.arch, n, hk, E2)
+                    self.check("axon", "info", axon_words(ax))
+                except Exception:  # noqa: BLE001 - offline without the read cached, or the archive refused it
+                    pass
             if cls_c == "commit_reveal_mask":
                 self.check("honesty", "info", "The Weights rows in storage still show these validators weighting UID "
                            f"{uid}; the commit-reveal mask that drops those weights is applied inside the epoch "
@@ -1973,6 +2097,9 @@ class Why:
                   (N.vec(eng.d1["chain_at_E"].get(f"Incentive[{eng.idx}]"), 2) or [0] * (uid + 1))[uid])
             self.res["pay"]["E1"] = {"block": E1, "chain_u16": c1, "chain_rao": rao_a}
             self.res["pay"]["replay"] = {"E1_u16": a, "E2_u16": b, "E1_rao": rao_a, "E2_rao": rao_b}
+            if eng.kind == "native":  # the miner budget of each epoch: what a rao gap between an undo and E1 is not
+                mb = lambda d: ((d or {}).get("budgets") or {}).get("miner")
+                self.res["pay"]["miner_budget_rao"] = {"E1": mb(eng.d1), "E2": mb(eng.d2)}
         if not val and v1 and v1.get("validators"):  # the share of active stake that weighted the UID at E1 (together_text)
             self.res["who_weights_E1"] = {"epoch": E1, "stake_weighting_uid": sum(
                 v["stake_share"] for v in v1["validators"] if v["stake_share"] > 0 and v["w_on_uid"] > 0)}
@@ -2112,11 +2239,14 @@ class Why:
                     xt = ", ".join(m.get("extrinsics") or [])
                     i = next((j for j, c in enumerate(x["history"]["changes"]) if c["block"] == m["block"]), 0) + 1
                     return (f"{'revealed' if m['kind'] == 'reveal' else 'set'} weights at block {m['block']:,} ("
-                            + (f"extrinsic {xt}; " if xt else "") + f"update {i} of {k} between the epochs)")
+                            + (f"extrinsic {xt}; " if xt else "") + same_block_words(m.get("epoch_order"), "; ")
+                            + f"update {i} of {k} between the epochs)")
                 if x.get("kind") == "reveal" and blk:
                     cm = x.get("commits_consumed") or []
                     cs = ", ".join("/".join(c["extrinsics"]) or f"{c['commit_block']:,}" for c in cm[:3])
-                    return f"revealed weights at block {blk:,}" + (f" (commit {cs})" if cs else "")
+                    sb = same_block_words(x.get("epoch_order"))
+                    return f"revealed weights at block {blk:,}" + (f" ({sb}" + (f"; commit {cs})" if cs else ")") if sb else
+                                                                   (f" (commit {cs})" if cs else ""))
                 if blk:
                     xt = ", ".join(x.get("extrinsics") or [])
                     return f"set weights at block {blk:,}" + (f" (extrinsic {xt})" if xt else "")
@@ -2142,7 +2272,7 @@ class Why:
         drop_txt = f"{_fmt(a)} -> {_fmt(b)} u16" + (f" ({_fmt(rao_a)} -> {_fmt(rao_b)} rao)" if rao_a is not None and rao_b is not None else "")
         if top and top["restored"] >= TARGET:
             txt = (f"{who(top)} {how(top)} that dropped you at epoch {E2:,} ({drop_txt}); undoing that one input restores "
-                   f"{_pct(top['restored'])} ({_fmt(top['u16'])} u16{rao_txt(top)}).")
+                   f"{_pct(top['restored'])} ({_fmt(top['u16'])} u16{rao_txt(top)}{rao_gap(top.get('rao'), rao_a, top['restored'], E1)}).")
             cls = {"row": "validator_weights", "stake": "validator_stake", "hyper": "hyperparameter", "runtime": "runtime"}[top["input"][0]]
             ghost = next((x.get("ghost_check") for x in attrib if x.get("validator") == top["input"][1] and x.get("ghost_check", {}).get("is_ghost")), None)
             if ghost:
@@ -2160,9 +2290,9 @@ class Why:
             parts = []
             for st in steps:
                 s = ss[tuple(st["input"])]
-                parts.append(f"{who(s)} {how(s)} (alone {_pct(s['restored'])})")
-            txt = (f"No single input explains the drop at epoch {E2:,} ({drop_txt}): the best one alone restores "
-                   f"{_pct(top['restored'] if top else 0)}. Together {len(steps)} inputs restore {_pct(cur)} "
+                parts.append(f"{who(s)} {how(s)} (alone {_alone(s['restored'])})")
+            txt = (f"No single input explains the drop at epoch {E2:,} ({drop_txt}): "
+                   f"{best_alone_words(top['restored'] if top else 0)}. Together {len(steps)} inputs restore {_pct(cur)} "
                    f"({_fmt(steps[-1]['u16'])} u16{rao_txt(steps[-1])}): " + "; ".join(parts) + ".")
             alts = (self.res.get("minimal_set") or {}).get("last_step_alternatives") or []
             if alts:

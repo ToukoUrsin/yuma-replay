@@ -488,7 +488,7 @@
   "vtrust_stored": 0.949996,
   "vtrust_diff": -6e-06
  },
- "debugger_generated_at": "2026-12-12T18:07:35Z",
+ "debugger_generated_at": "2026-12-12T18:59:50Z",
  "native": {
   "source": "data/proof/native-validation.json",
   "head_at_start": 9698025,
