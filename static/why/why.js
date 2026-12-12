@@ -366,6 +366,7 @@ function renderVerdict(res, el, extra = {}) {
   document.title = `SN${res.netuid} UID ${res.uid ?? res.query.who}: ${(SIDE[v.class] || [])[1] || "verdict"} · Yuma Debugger`;
   el.innerHTML = `
     <p class="who"><b>SN${res.netuid} · UID ${esc(res.uid ?? res.query.who)}</b>${hk ? `<span class="mono">${esc(hk)}</span>` : ""}${res.epochs && res.epochs.E2 ? `<span>epoch ${blk(res.epochs.E2)}</span>` : ""}</p>
+    ${res.holder_change ? `<p class="err holder">${esc(res.holder_change.text)}</p>` : ""}
     ${sideHtml(v.class, res)}
     <p class="verdict">${esc(head)}</p>${more ? `<p class="detail verdict-more">${esc(more)}</p>` : ""}
     ${pay.E1 && pay.E2 ? (isVal(res)
@@ -392,15 +393,6 @@ ${esc(res.reproduce || "")}</pre>
 }
 
 // ---------------------------------------------------------------- pages
-function parseAsk(s) {
-  s = s.trim();
-  let m = s.match(/^(?:sn\s*)?(\d{1,4})\s*(?:[\s/:,·]|uid)\s*(?:uid\s*)?(\d{1,5})$/i);
-  if (m) return {netuid: +m[1], uid: +m[2]};
-  m = s.match(/^5[1-9A-HJ-NP-Za-km-z]{46,48}$/);
-  if (m) return {hotkey: s};
-  return null;
-}
-
 function askError(err, inp, msg) {
   err.textContent = msg;
   inp.setAttribute("aria-invalid", "true");
@@ -418,17 +410,26 @@ async function frontPage() {
     err.textContent = ""; ch.innerHTML = "";
     const v = inp.value.trim();
     if (!v) return askError(err, inp, "Paste a hotkey, or type a subnet and UID like \"SN34 86\".");
-    if (/^\d{1,5}$/.test(v)) return askError(err, inp, `A UID needs its subnet: type it as "SN34 ${v}" (subnet, then UID).`);
-    const p = parseAsk(v);
-    if (!p) return askError(err, inp, "Type a hotkey (starts with 5), or a subnet and UID like \"SN34 86\".");
-    if (p.netuid != null) { location.href = `/why/${p.netuid}/${p.uid}`; return; }
+    // the server reads the input (yumareplay/whyask.py): hotkeys with stray spaces, links, "netuid=50 125", "SN34/86", ...
     const btn = $("button", form); btn.disabled = true;
     try {
-      const r = await api("/api/lookup?q=" + encodeURIComponent(p.hotkey));
-      if (r.matches.length === 1) { const m = r.matches[0]; location.href = `/why/${m.netuid}/${m.uid}`; return; }
-      ch.innerHTML = '<p class="hint">This hotkey holds a UID on several subnets. Pick one:</p>' + r.matches.map(m =>
-        `<li><a href="/why/${m.netuid}/${m.uid}"><span><b>SN${m.netuid}</b> UID ${m.uid}</span><span class="muted">${m.drops.length ? m.drops.length + " recent drop" + (m.drops.length > 1 ? "s" : "") : "no recent drop"}</span></a></li>`).join("");
-    } catch (e) { err.textContent = e.message; }
+      const r = await api("/api/lookup?q=" + encodeURIComponent(v));
+      const former = r.former || [];
+      if (r.go) { location.href = r.go; return; }
+      if (r.matches.length === 1 && !former.length) { const m = r.matches[0]; location.href = `/why/${m.netuid}/${m.uid}`; return; }
+      const row = (n, u, note) => `<li><a href="/why/${n}/${u}"><span><b>SN${n}</b> UID ${u}</span><span class="muted">${note}</span></a></li>`;
+      const drops = m => m.drops.length ? m.drops.length + " recent drop" + (m.drops.length > 1 ? "s" : "") : "no recent drop";
+      if (r.coldkey) {
+        const us = r.coldkey.uids, cap = 24;
+        ch.innerHTML = `<p class="hint">${esc(r.message)}</p>` + us.slice(0, cap).map(x => row(x.netuid, x.uid, esc(short(x.hotkey)))).join("")
+          + (us.length > cap ? `<p class="hint">and ${us.length - cap} more UIDs; type one as "SN${us[cap].netuid} ${us[cap].uid}" to open it.</p>` : "");
+      } else {
+        const lost = former.map(f => row(f.netuid, f.uid, f.hotkey ? "no longer yours: held by " + esc(short(f.hotkey)) + (f.since ? " since block " + fmt(f.since) : "") : "no longer yours")).join("");
+        ch.innerHTML = (r.message ? `<p class="hint">${esc(r.message)}</p>` : r.matches.length > 1 ? '<p class="hint">This hotkey holds a UID on several subnets. Pick one:</p>' : "")
+          + r.matches.map(m => row(m.netuid, m.uid, drops(m))).join("")
+          + (lost && !r.message ? `<p class="hint">${esc(former.map(f => f.text).join(" "))}</p>` : "") + lost;
+      }
+    } catch (e) { askError(err, inp, e.message); }
     btn.disabled = false;
   };
   try {
@@ -453,6 +454,8 @@ function dropItems(ds) {
 
 async function dropsPage() {
   const el = $("#list"), info = $("#info"), f = $("#f");
+  const pre = new URLSearchParams(location.search).get("netuid");
+  if (pre && !f.value) f.value = pre;
   const load = async () => {
     const n = f.value.trim().replace(/^sn/i, "");
     try {

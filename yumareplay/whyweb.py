@@ -13,8 +13,9 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 
-from . import whydata
+from . import whyask, whydata
 from .whydata import Archive
+from .whyhead import HEAD
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
@@ -337,7 +338,7 @@ def _worker_loop():
             res = _run_job(job, arch)
             res.setdefault("timings", {})["server_wall_s"] = round(time.time() - job["started"], 2)
             save_result(res, job["netuid"], job["uid"], job["e"])
-            job.update(status="done", result=res)
+            job.update(status="done", result=holder_note(res))   # the note is read at the head, never saved
             _push(job, "Done")
         except BaseException as ex:  # noqa: BLE001 - a failed job reports, the worker lives on
             job.update(status="error", error=f"{type(ex).__name__}: {str(ex)[:300]}")
@@ -389,11 +390,37 @@ def _engines() -> list[str]:
 
 
 def _check_uid(n: int, u: int):
+    if n == 0:
+        raise HTTPException(404, whyask.ROOT_MSG)
     k = INDEX.n_uids(n)
+    if k is None or not 0 <= u < k:  # the index is a snapshot: a subnet or UID added since is checked at the chain head
+        h = HEAD.uid_holder(n, u)
+        if h is not None:
+            if not h["exists"]:
+                raise HTTPException(404, f"Subnet {n} does not exist at the chain head (block {h['head']:,}).")
+            k = h["n"]
     if k is None and INDEX.ok():
         raise HTTPException(404, f"Subnet {n} is not an active subnet in the index (head block {INDEX.meta.get('head', 0):,}).")
     if k is not None and not 0 <= u < k:
         raise HTTPException(404, f"SN{n} has UIDs 0-{k - 1}; UID {u} does not exist.")
+
+
+def holder_note(res: dict) -> dict:
+    """The verdict plus "holder_change" when another hotkey holds this UID at the chain head than the one the verdict
+    is about (the UID was deregistered and re-registered after the drop): the drop is the previous holder's."""
+    n, u, hk = res.get("netuid"), res.get("uid"), res.get("hotkey")
+    if n is None or u is None or not hk:
+        return res
+    try:
+        h = HEAD.uid_holder(int(n), int(u))
+    except (TypeError, ValueError):
+        return res
+    if not h or not h.get("hotkey") or h["hotkey"] == hk:
+        return res
+    since = h.get("registered_at")
+    text = (f"UID {u} on SN{n} has been held by {h['hotkey']} since block {since:,}; the drop below was the previous "
+            f"holder's ({hk}).") if since else f"UID {u} on SN{n} is now held by {h['hotkey']}; the drop below was the previous holder's ({hk})."
+    return {**res, "holder_change": {"hotkey": h["hotkey"], "since": since, "previous": hk, "head": h["head"], "text": text}}
 
 
 def _pct(x) -> str:
@@ -434,38 +461,96 @@ def _drop_view(d: dict) -> dict:
 
 
 # ============================================================================================ API
+def _match_view(n: int, u: int, hk: str | None = None) -> dict:
+    ds = sorted(INDEX.drops_for(n, u), key=lambda d: -d["E2"])
+    return {"netuid": n, "uid": u, "hotkey": hk or INDEX.hotkey(n, u), "drops": [_drop_view(d) for d in ds[:5]]}
+
+
 @router.get("/api/lookup")
 def api_lookup(q: str = Query(""), netuid: int | None = Query(None, ge=0, le=4096)):
-    """Resolve the front door's input: a hotkey (any subnet) or a UID with a subnet. Lists recent drops of each match."""
+    """Resolve the front door's input as typed: a hotkey (UIDs it holds at the chain head, and the ones it lost since
+    the index was read), a coldkey (its hotkeys and their UIDs), or a subnet and UID in any common spelling, links
+    included (yumareplay.whyask). "go" is the page to open when the answer is one UID."""
     q = q.strip()
-    if not q:
-        raise HTTPException(400, "Paste a hotkey, or type a UID and pick a subnet.")
-    if re.fullmatch(r"\d{1,5}", q):
-        if netuid is None:
-            raise HTTPException(400, "A UID needs a subnet: type it as 'SN34 86' or pick the subnet.")
-        u = int(q)
-        _check_uid(netuid, u)
-        matches = [(netuid, u)]
-    elif SS58.fullmatch(q):
-        matches = [m for m in INDEX.by_hotkey(q) if netuid is None or m[0] == netuid]
-        if not matches:
+    if re.fullmatch(r"\d{1,5}", q) and netuid is not None:
+        _check_uid(netuid, int(q))
+        return {"matches": [_match_view(netuid, int(q))], "index_head": INDEX.meta.get("head"), "go": f"/why/{netuid}/{q}"}
+    try:
+        a = whyask.parse(q)
+    except whyask.AskError as e:
+        raise HTTPException(400, str(e)) from None
+    if a["kind"] == "uid":
+        return _lookup_uid(a["netuid"], a["uid"], a.get("block"))
+    return _lookup_key(a["address"], netuid)
+
+
+def _lookup_uid(n: int, u: int, block: int | None) -> dict:
+    _check_uid(n, u)
+    go = f"/why/{n}/{u}"
+    if block is not None:
+        m = INDEX.meta
+        lo, hi = m.get("first_point"), m.get("head")
+        if lo and block < lo:
+            raise HTTPException(400, f"Block {block:,} is older than the pay index this tool reads (blocks {lo:,} to {hi:,}, the "
+                                     f"last 14 days), so it cannot find that drop. Leave the block out for SN{n} UID {u}'s newest drop: \"SN{n} {u}\".")
+        E = INDEX.last_epoch(n, block) if hi and block <= hi else None
+        go += f"?e={E or block}"
+    return {"matches": [_match_view(n, u)], "index_head": INDEX.meta.get("head"), "go": go}
+
+
+def _lookup_key(addr: str, netuid: int | None) -> dict:
+    live = HEAD.hotkey_uids(addr)
+    idx = [m for m in INDEX.by_hotkey(addr) if netuid is None or m[0] == netuid]
+    base = {"index_head": INDEX.meta.get("head")}
+    if live is None:  # the chain did not answer: the pay index, and say how old it is
+        if not idx:
             raise HTTPException(404, f"That hotkey holds no UID {'on SN%d ' % netuid if netuid is not None else ''}at the index head "
                                      f"(block {INDEX.meta.get('head', 0):,}). If it was deregistered, type its old UID and subnet.")
-    else:
-        raise HTTPException(400, "That is neither an SS58 hotkey (starts with 5, 48 characters) nor a UID number.")
-    out = []
-    for n, u in matches:
-        ds = sorted(INDEX.drops_for(n, u), key=lambda d: -d["E2"])
-        out.append({"netuid": n, "uid": u, "hotkey": INDEX.hotkey(n, u), "drops": [_drop_view(d) for d in ds[:5]]})
-    return {"matches": out, "index_head": INDEX.meta.get("head")}
+        return {**base, "source": "index", "matches": [_match_view(n, u) for n, u in idx]}
+    head = live["head"]
+    cur = [(n, u) for n, u, _ in live["uids"] if n != 0 and (netuid is None or n == netuid)]
+    former = []
+    for n, u in idx:
+        if (n, u) in cur:
+            continue
+        h = HEAD.uid_holder(n, u) or {}
+        nh, since = h.get("hotkey"), h.get("registered_at")
+        text = (f"No longer holds SN{n} UID {u}: held by {nh} since block {since:,}; its drops there are the old ones." if nh and since
+                else f"No longer holds SN{n} UID {u} (deregistered).")
+        former.append({"netuid": n, "uid": u, "hotkey": nh, "since": since, "text": text})
+    out = {**base, "source": "chain", "head": head, "matches": [_match_view(n, u, addr) for n, u in cur], "former": former}
+    if cur:
+        return out
+    if former:
+        out["message"] = (f"{whyask.short(addr)} holds no UID at the chain head (block {head:,}): it was deregistered. "
+                          + " ".join(f["text"] for f in former) + " Open one to see the drop explained.")
+        return out
+    ck = HEAD.coldkey(addr)
+    if ck and ck["hotkeys"]:
+        rows = [{"hotkey": h["hotkey"], "netuid": n, "uid": u} for h in ck["hotkeys"] for n, u, _ in h["uids"] if n != 0]
+        bare = sum(1 for h in ck["hotkeys"] if not any(n != 0 for n, _, _ in h["uids"]))
+        k = len(ck["hotkeys"])
+        msg = (f"This is a coldkey, not a hotkey: it holds no UID itself. It owns {k} hotkey{'s' if k != 1 else ''}"
+               + (f", holding {len(rows)} UID{'s' if len(rows) != 1 else ''} at block {head:,}" if rows else "")
+               + (f" ({bare} hold no UID)" if bare and rows else ", none holding a UID" if not rows else "")
+               + (". Pick one:" if rows else "."))
+        out.update(coldkey={"address": addr, "hotkeys": ck["hotkeys"], "uids": rows}, message=msg)
+        return out
+    if any(n == 0 for n, _, _ in live["uids"]):
+        raise HTTPException(404, "That hotkey holds only a root (SN0) seat. " + whyask.ROOT_MSG)
+    raise HTTPException(404, f"That address holds no UID {'on SN%d ' % netuid if netuid is not None else ''}at the chain head "
+                             f"(block {head:,}) and owns no hotkeys. If it was deregistered before block {INDEX.meta.get('first_point', 0):,}, "
+                             "it has no drop this tool can explain; if later, type its old subnet and UID, e.g. \"SN34 86\".")
 
 
 @router.get("/api/why/{netuid}/{uid}")
 def api_why(netuid: int, uid: int, e: int | None = Query(None, ge=1)):
     """A verdict if one is ready (bundled or computed here before); else {status: "none"} and the page starts a job."""
+    if netuid == 0:
+        raise HTTPException(404, whyask.ROOT_MSG)
     r = find_result(netuid, uid, e)
     if r is not None:
-        return {"status": "done", "result": r, "series": INDEX.series(netuid, uid)}
+        return {"status": "done", "result": holder_note(r), "series": INDEX.series(netuid, uid)}
     _check_uid(netuid, uid)
     k = _key(netuid, uid, e)
     if k in BY_KEY:
@@ -478,7 +563,7 @@ def api_why_run(netuid: int, uid: int, e: int | None = Query(None, ge=1)):
     """Start (or join) a server-side `yuma why` job for this UID; poll /api/job/{id}."""
     r = find_result(netuid, uid, e)
     if r is not None:  # answered already (bundled or earlier on this machine): no new archive reads
-        return {"id": None, "netuid": netuid, "uid": uid, "e": e, "status": "done", "steps": [], "elapsed_s": 0.0, "result": r}
+        return {"id": None, "netuid": netuid, "uid": uid, "e": e, "status": "done", "steps": [], "elapsed_s": 0.0, "result": holder_note(r)}
     _check_uid(netuid, uid)
     if e is None:
         ds = INDEX.drops_for(netuid, uid)
