@@ -1584,6 +1584,8 @@ class Why:
             t0 = time.time()
             top = [v["uid"] for v in facts["top_validators"][:4]]
             lo = max(self.res.get("registered_at") or frm, frm)
+            if self.pin is not None:  # a pinned epoch reads no window: sample the ~7 days before it, as the default would
+                lo = max(self.res.get("registered_at") or 0, E2 - DEFAULT_WINDOW)
             facts["history"] = self.last_weight_samples(top, uid, lo, E2)
             never = [v for v in top if not facts["history"][str(v)]["weighted_you_at"]]
             self._tick("history_s", t0)
