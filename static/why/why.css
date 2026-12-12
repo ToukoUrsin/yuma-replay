@@ -46,6 +46,8 @@ h2{font:600 1.05rem/1.3 var(--sans);margin:56px 0 14px;letter-spacing:.005em}
 .choices li{border-top:1px solid var(--rule)}
 .choices a{display:flex;justify-content:space-between;gap:12px;padding:12px 2px;color:var(--ink);text-decoration:none}
 .choices a:hover{background:var(--sheet)}
+.choices a > span:first-child{white-space:nowrap}
+.choices a > span.muted{text-align:right}
 /* drops list */
 .drops{list-style:none;padding:0;margin:0}
 .drops li{border-top:1px solid var(--rule)}
@@ -69,7 +71,8 @@ h2{font:600 1.05rem/1.3 var(--sans);margin:56px 0 14px;letter-spacing:.005em}
 .side .side-k{font:600 .78rem/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
 .side span span{font-weight:500}
 .side .sep{margin:0 6px;color:var(--rule)}
-.side span.on{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.side span.on{color:var(--ink);font-weight:600}
+.side span.on::before{content:"";display:inline-block;width:.5em;height:.5em;border-radius:50%;background:currentColor;margin-right:.35em;vertical-align:.08em}
 .side span.on.you{color:var(--you)}
 .side-note{color:var(--ink2);font-size:1rem;margin:-8px 0 18px}
 .verdict{font:500 clamp(1.3rem,3.2vw,1.72rem)/1.38 var(--sans);letter-spacing:-.005em;margin:0 0 22px;max-width:34em;text-wrap:pretty}
