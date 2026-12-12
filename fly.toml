@@ -16,7 +16,7 @@ primary_region = "arn"
     type = "requests"
     soft_limit = 50
   [[http_service.checks]]
-    grace_period = "10s"
+    grace_period = "20s"
     interval = "30s"
     method = "GET"
     path = "/api/health"
