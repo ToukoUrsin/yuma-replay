@@ -601,7 +601,7 @@ function pfCode(d) {
   const o = PF.lastW === "current" ? null : pfRowObj();
   const js = o && "{" + Object.entries(o).sort((a, b) => b[1] - a[1]).map(([u, w]) => `"${u}": ${w}`).join(", ") + "}";
   const flags = (th.max_drop != null ? ` --max-drop ${th.max_drop}` : "") + (th.min_vtrust != null ? ` --min-vtrust ${th.min_vtrust}` : "");
-  $("#pf-cli").textContent = `yumareplay preflight ${d.netuid} ${d.validator} --weights ${o ? `'${js}'` : "current"}${flags}`;
+  $("#pf-cli").textContent = `yuma replay preflight ${d.netuid} ${d.validator} --weights ${o ? `'${js}'` : "current"}${flags}`;
   const row = o || Object.fromEntries(Object.entries(d.row_now || {}).map(([u, w]) => [u, +(+w).toFixed(6)]));
   const py = "{" + Object.entries(row).sort((a, b) => b[1] - a[1]).map(([u, w]) => `${u}: ${w}`).join(", ") + "}";
   const kw = (th.max_drop != null ? `, max_drop=${th.max_drop}` : "") + (th.min_vtrust != null ? `, min_vtrust=${th.min_vtrust}` : "");

@@ -41,6 +41,9 @@ TARGET = 0.9                       # greedy set stops at this restored share
 GREEDY_POOL = 24
 GREEDY_STEPS = 8
 VAL_MIN_DROP = 0.05                # a validator's dividends count as dropped when they fall by at least this share
+MIN_REL_DROP = 0.10
+MAJOR_REL, MAJOR_MIN_U16 = 0.30, 1000   # the pay index's drop rule: the newest such fall is the one explained                # a miner's incentive counts as dropped when it falls by at least this share in one epoch
+MIN_U16_DROP = 10                  # ... and by at least this many u16 (65,535 = all of it): rounding jitter is no drop
 TINY_W = 5e-5                      # a weight below this share of a validator's row (about 3/65,535) does not count
 
 # Hyperparameters (subnet-keyed and global) whose change between E1 and E2 is tried as a single input on the native
@@ -590,7 +593,10 @@ def ghost_for_validator(arch: Archive, netuid: int, v: int, hk: str, E: int) -> 
                          "extrinsics_newest": commit_extrinsic(arch, netuid, hk, r1["commit_block"]),
                          "extrinsics_older": commit_extrinsic(arch, netuid, hk, r2["commit_block"])})
     if not hits:
-        out["text"] = (f"checked {len(rev)} reveal(s) in blocks {E0 + 1:,}..{E:,}: each came in commit order")
+        k = len(rev)
+        out["text"] = (f"no weight commit was revealed in blocks {E0 + 1:,}..{E:,}, so there is no reveal order to check" if not k
+                       else f"its one reveal in blocks {E0 + 1:,}..{E:,} could not overwrite a newer one" if k == 1
+                       else f"checked its {k} reveals in blocks {E0 + 1:,}..{E:,}: each came in commit order")
         return out
     h = hits[-1]
     rows_e = weights_row(arch, netuid, v, E)
@@ -685,6 +691,37 @@ def attribute_runtime(arch: Archive, E1: int, E2: int) -> dict:
             return {"spec_E1": s1, "spec_E2": s2, "upgrade_block": t["first_block"]}
     blk, _ = find_change(lambda b: arch.spec(b) == s2, E1 - 1, E2 - 1)
     return {"spec_E1": s1, "spec_E2": s2, "upgrade_block": blk}
+
+
+def _major(f: dict) -> bool:
+    """A drop by the pay index's rule (scripts/index/merge.py): more than MAJOR_REL of the value, from at least MAJOR_MIN_U16."""
+    return f["u16_from"] >= MAJOR_MIN_U16 and f["u16_to"] < (1 - MAJOR_REL) * f["u16_from"]
+
+
+def search_text(span: str, falls: list, min_rel: float, E2: int | None, u16_from=None, u16_to=None) -> str:
+    """The drop search's one line (CLI check "d", hosted page's "How the epoch was found")."""
+    if not falls:
+        return (f"Searched {span}; no fall of {_pct(min_rel)} or more from one epoch to the next "
+                f"({_fmt(u16_from or 0)} at the start, {_fmt(u16_to or 0)} at the end, u16).")
+    f, k = falls[0], len(falls) - 1
+    more = f"; {k} other fall{'s' if k != 1 else ''} of {_pct(min_rel)} or more" if k else ""
+    why_this = ("the newest fall of more than 30% (from at least 1,000 u16)" if f.get("major")
+                else "the largest fall (none fell more than 30% from at least 1,000 u16)")
+    return f"Searched {span}; the drop is at epoch {E2:,}: {_fmt(f['u16_from'])} -> {_fmt(f['u16_to'])} u16, {why_this}{more}."
+
+
+def _falls(pts: list, min_rel: float) -> list[dict]:
+    """Falls between consecutive points [[block, u16, ...]] of at least min_rel and MIN_U16_DROP, the pick first: the
+    newest drop by the index's rule (_major) when there is one, so the answer is about the UID's latest drop, the one the
+    hosted page shows; else the largest fall (ties: the newer one)."""
+    out = []
+    for a, b in zip(pts, pts[1:]):
+        d = a[1] - b[1]
+        if d > 0 and d >= MIN_U16_DROP and d >= min_rel * a[1]:
+            out.append({"from_block": a[0], "to_block": b[0], "u16_from": a[1], "u16_to": b[1], "fall": d})
+    for f in out:
+        f["major"] = _major(f)
+    return sorted(out, key=lambda f: (0, -f["to_block"], 0) if f["major"] else (1, -f["fall"], -f["to_block"]))
 
 
 # ================================================================================================ main analysis
@@ -979,9 +1016,8 @@ class Why:
                 else:
                     L.append(f"No validator's stored weight on you fell between epochs {E1:,} and {E2:,}: the cause is elsewhere "
                              f"(stake, masking, clipping, a hyperparameter or the runtime); the replay tests each.")
-            elif bis.get("u16_to") is not None:
-                L.append(f"No pay drop between blocks {bis['from']:,} and {bis['to']:,} (stored Incentive {_fmt(bis.get('u16_from'))} "
-                         f"-> {_fmt(bis.get('u16_to'))} u16).")
+            elif bis.get("text"):
+                L.append(bis["text"])
         except CacheMiss as ex:
             f["unavailable"] = str(ex)
             L.append("First read incomplete offline (a storage read is not in the cache).")
@@ -1035,9 +1071,8 @@ class Why:
 
     def run_validator(self, uid, hk, frm, to, E_to, t_all) -> dict:
         A, n = self.arch, self.netuid
-        divs = lambda b: A.vec("Dividends", [n], b)
         t0 = time.time()
-        pair, bis = (self.bisect(uid, frm, to, series=divs, min_rel=VAL_MIN_DROP) if frm < E_to
+        pair, bis = (self.bisect(uid, frm, to, which="Dividends", min_rel=VAL_MIN_DROP) if frm < E_to
                      else (None, {"from": frm, "to": to}))
         bis["series"] = "Dividends"
         self._tick("bisect_s", t0)
@@ -1148,8 +1183,8 @@ class Why:
     def validator_state_verdict(self, uid, E2, me, div_u16, rao, bis, v2):
         n = self.netuid
         frm, to = bis.get("from"), bis.get("to")
-        rng = (f" Dividends did not fall by {_pct(VAL_MIN_DROP)} or more between blocks {frm:,} and {to:,} "
-               f"({_fmt(bis.get('u16_from', 0))} -> {_fmt(bis.get('u16_to', 0))} u16)." if bis.get("u16_from") is not None else "")
+        rng = (f" Dividends did not fall by {_pct(VAL_MIN_DROP)} or more from one epoch to the next between blocks {frm:,} and "
+               f"{to:,} ({bis.get('n_probes', '?')} epochs read)." if bis.get("u16_from") is not None else "")
         u = lambda m: _fmt(m["vtrust_u16"]) if m.get("vtrust_u16") is not None else _fmt(round((m.get("vtrust") or 0) * 65535))
         if div_u16 > 0:
             txt = (f"UID {uid} is a validator on SN{n} ({_pct(me.get('stake_share'))} of active stake): it is paid in dividends, not miner "
@@ -1243,29 +1278,53 @@ class Why:
                                               f"{_pct(m1.get('stake_share'))} -> {_pct(m2.get('stake_share'))} of active stake.")
             self.res["verdict"]["text"] += " " + self.res["verdict"]["context"]
 
-    # ------------------------------------------------------------------ (d) bisect
-    def bisect(self, uid, frm, to, series=None, min_rel: float = 0.0):
-        """Find the epoch where the UID's stored value (Incentive; Dividends for a validator via series) fell."""
-        A, n = self.arch, self.netuid
-        series = series or (lambda b: A.incentive(n, b))
-        ia_v, ib_v = series(frm), series(to)
-        ia = ia_v[uid] if uid < len(ia_v) else 0
-        ib = ib_v[uid] if uid < len(ib_v) else 0
-        if ib >= ia or (min_rel and ib > ia * (1 - min_rel)):
-            return None, {"from": frm, "to": to, "u16_from": ia, "u16_to": ib, "min_rel_drop": min_rel or None}
-        thr = ia - 0.5 * (ia - ib)
-        probes = []
+    # ------------------------------------------------------------------ (d) the drop search
+    def bisect(self, uid, frm, to, which: str = "Incentive", min_rel: float | None = None):
+        """Find the epoch where the UID's stored value (Incentive; Dividends for a validator) fell most inside (frm, to].
 
-        def pred(b):
-            v = series(b)
-            val = v[uid] if uid < len(v) else 0
-            probes.append([b, val])
-            return val <= thr
-        E2, _ = find_change(pred, frm, to)
-        if A.last_epoch(n, E2) != E2:
-            E2 = A.last_epoch(n, E2)
+        Reads the stored value at every epoch of the window (and at frm, the epoch in force when the window opens), so a
+        drop in the middle of the window is found even when the value at the end is higher than at the start. The pay
+        index answers the epochs it covers (on the hosted page in memory; from the CLI one request to the hosted index,
+        and the pair it picks is then read again from the archive); the archive answers the rest. A fall counts when it
+        is at least min_rel of the value before it (MIN_REL_DROP; VAL_MIN_DROP for dividends) and at least MIN_U16_DROP
+        u16; the drop is the newest of those that fell more than 30% from at least 1,000 u16 (the pay index's rule, so the
+        answer is the UID's latest drop, as on the hosted page), else the largest one (_falls)."""
+        A, n = self.arch, self.netuid
+        min_rel = MIN_REL_DROP if min_rel is None else min_rel
+        reg = self.res.get("registered_at") or 0
+        # when the window starts at this hotkey's registration, the value stored at frm was the previous holder's
+        baseline = not (reg and frm <= reg)
+        pts = A.pay_points(n, uid, frm, to, which, baseline=baseline)
+        if any(p[2] == "index" for p in pts) and getattr(A, "index_url", None):
+            falls = _falls(pts, min_rel)
+            if falls:  # the hosted index named a drop: read both values from the archive before trusting it
+                f = falls[0]
+                chk = [A.pay_value(n, uid, f[k], which, chain=True)[0] for k in ("from_block", "to_block")]
+                if chk != [f["u16_from"], f["u16_to"]]:
+                    A.index_url = None; A._hosted.clear()
+                    self.check("d", "info", f"The hosted pay index disagreed with the archive at blocks {f['from_block']:,} and "
+                               f"{f['to_block']:,}; every epoch was read from the archive instead.")
+                    pts = A.pay_points(n, uid, frm, to, which, baseline=baseline)
+        falls = _falls(pts, min_rel)
+        nidx = sum(1 for p in pts if p[2] == "index")
+        bis = {"from": frm, "to": to, "method": "scan", "which": which, "u16_from": pts[0][1] if pts else None,
+               "u16_to": pts[-1][1] if pts else None, "probes": [[p[0], p[1]] for p in pts], "n_probes": len(pts),
+               "index_reads": nidx, "archive_reads": len(pts) - nidx, "min_rel_drop": min_rel, "min_u16_drop": MIN_U16_DROP,
+               "falls": falls[:5]}
+        src = ("the pay index" if nidx == len(pts) else "the archive" if not nidx else f"the pay index ({nidx}) and the archive ({len(pts) - nidx})")
+        what = "dividends" if which == "Dividends" else "incentive"
+        span = f"blocks {frm:,}..{to:,}: stored {what} read at {len(pts)} epoch{'s' if len(pts) != 1 else ''} from {src}"
+        if not falls:
+            bis["text"] = search_text(span, falls, min_rel, None, bis["u16_from"], bis["u16_to"])
+            self.check("d", "pass", bis["text"])
+            return None, bis
+        f = falls[0]
+        E2 = A.last_epoch(n, f["to_block"])
         E1 = A.last_epoch(n, E2 - 1)
-        return (E1, E2), {"from": frm, "to": to, "u16_from": ia, "u16_to": ib, "probes": probes, "n_probes": len(probes)}
+        bis["drop"] = {"E1": E1, "E2": E2, "u16_E1": f["u16_from"], "u16_E2": f["u16_to"]}
+        bis["text"] = search_text(span, falls, min_rel, E2)
+        self.check("d", "info", bis["text"])
+        return (E1, E2), bis
 
     # ------------------------------------------------------------------ run
     def run(self) -> dict:
@@ -1393,9 +1452,9 @@ class Why:
             return self.finish(t_all)
         if not E1:
             u = c2
-            self.verdict("no_drop", f"No pay drop found for UID {uid} between blocks {frm:,} and {to:,} "
-                         f"(incentive {bis.get('u16_from', '?')} -> {bis.get('u16_to', '?')} u16); at epoch {E2:,} it is "
-                         f"{_fmt(u) if u is not None else '?'} u16.")
+            self.verdict("no_drop", f"No pay drop for UID {uid} between blocks {frm:,} and {to:,}: its stored incentive did not "
+                         f"fall by {_pct(bis.get('min_rel_drop') or MIN_REL_DROP)} or more from one epoch to the next "
+                         f"({bis.get('n_probes', '?')} epochs read). At epoch {E2:,} it is {_fmt(u) if u is not None else '?'} u16.")
             return self.finish(t_all)
         # ---- (d) counterfactuals
         t0 = time.time()

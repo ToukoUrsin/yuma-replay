@@ -1,15 +1,15 @@
 """yumareplay CLI.
 
-  yumareplay explain NETUID UID       why this UID earned what it earned in the last epoch
-  yumareplay history NETUID UID       the same UID across recorded epochs (bundled data only)
-  yumareplay whatif NETUID UID --validator V --weight 0.2 | --kappa 0.6 | --drop V
-  yumareplay preflight NETUID VALIDATOR --weights '{"12": 0.6, "40": 0.4}' [--max-drop 0.05] [--min-vtrust 0.9]
+  yuma replay explain NETUID UID       why this UID earned what it earned in the last epoch
+  yuma replay history NETUID UID       the same UID across recorded epochs (bundled data only)
+  yuma replay whatif NETUID UID --validator V --weight 0.2 | --kappa 0.6 | --drop V
+  yuma replay preflight NETUID VALIDATOR --weights '{"12": 0.6, "40": 0.4}' [--max-drop 0.05] [--min-vtrust 0.9]
                                       what new weights will do at the next epoch, before you send them;
                                       exits 1 if a threshold fails (--weights current: your row as it stands)
-  yumareplay watch NETUID VALIDATOR [--min-vtrust 0.9] [--webhook URL]
+  yuma replay watch NETUID VALIDATOR [--min-vtrust 0.9] [--webhook URL]
                                       every epoch, pre-flight the validator's row as it stands; alert (print, and
                                       POST the report to URL) when a threshold fails. --once: one check, exit 1 on alert
-  yumareplay check NETUID [...]       replay vs what the chain stored (incentive, dividends, consensus);
+  yuma replay check NETUID [...]       replay vs what the chain stored (incentive, dividends, consensus);
                                       exits 1 if any UID differs by more than --max-units (default 0),
                                       2 if a subnet could not be read (after backing off on rate limits)
 
@@ -110,7 +110,7 @@ def _pct(v):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="yumareplay", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(prog="yuma replay", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--network", help="finney (default), test, local, or a ws(s):// endpoint")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.add_argument("--offline", metavar="FILE", help="replay a saved epoch (data/epochs/N.json) instead of reading the chain")

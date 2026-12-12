@@ -138,3 +138,80 @@ def test_sn34_native_replays_without_memo(arch, monkeypatch):
     monkeypatch.setenv("YUMA_WHY_NO_MEMO", "1")
     r = ask(arch, 34, 86, 9686000, 9687300)
     assert r["match"]["E2"]["exact"] and r["minimal_set"]["steps"][0]["u16"] == 55704
+
+
+
+# ------------------------------------------------------------------------- drop search (12 Dec): the whole window
+def _scan_arch(tmp_path, values, hosted=None):
+    """An offline Archive whose chain has epochs every 360 blocks from 1,000 with these stored Incentive values (UID 3)."""
+    from yumareplay.whydata import Archive
+    a = Archive(root=tmp_path, offline=True)
+    eps = [1000 + 360 * i for i in range(len(values))]
+    val = dict(zip(eps, values))
+    a.last_epoch = lambda n, b: max(e for e in eps if e <= b)
+    a.storage = lambda item, params, b: 360 if item == "Tempo" else None
+    a.incentive = lambda n, b: [0, 0, 0, val[a.last_epoch(n, b)]]
+    if hosted is not None:
+        a.index_url = "http://index.test"
+        a._hosted[(7, 3)] = {"blocks": eps, "u16": hosted, "seen_until": eps[-1] + 100, "tempo": 360}
+    return a, eps
+
+
+def test_scan_finds_the_drop_inside_the_window(tmp_path):
+    # SN2 UID 126's shape: 682 at the start, 4,096 at the end, and a 12,287 -> 5,320 fall in between
+    vals = [682, 3000, 12287, 5320, 5000, 4096]
+    a, eps = _scan_arch(tmp_path, vals)
+    w = W.Why(7, "3", arch=a)
+    ep, bis = w.bisect(3, eps[0] + 10, eps[-1] + 50)
+    assert ep == (eps[2], eps[3]) and bis["drop"]["u16_E1"] == 12287 and bis["drop"]["u16_E2"] == 5320
+    assert bis["method"] == "scan" and bis["n_probes"] == len(vals) and bis["archive_reads"] == len(vals)
+    assert [p[1] for p in bis["probes"]] == vals
+    assert any(c["code"] == "d" and "the drop is at epoch 2,080: 12,287 -> 5,320 u16, the newest fall of more than 30%" in c["text"] for c in w.res["checks"])
+
+
+def test_scan_reports_no_drop_honestly(tmp_path):
+    a, eps = _scan_arch(tmp_path, [100, 200, 300, 295])
+    w = W.Why(7, "3", arch=a)
+    ep, bis = w.bisect(3, eps[0], eps[-1])
+    assert ep is None and bis["falls"] == [] and "no fall of 10.0% or more" in bis["text"]
+
+
+def test_hosted_index_answers_then_archive_confirms(tmp_path):
+    vals = [682, 3000, 12287, 5320, 5000, 4096]
+    a, eps = _scan_arch(tmp_path, vals, hosted=vals)
+    ep, bis = W.Why(7, "3", arch=a).bisect(3, eps[0] + 10, eps[-1] + 50)
+    assert ep == (eps[2], eps[3]) and bis["index_reads"] == len(vals) and bis["archive_reads"] == 0
+    # a hosted index that disagrees with the archive is dropped and every epoch read again
+    bad = [682, 3000, 30000, 100, 5000, 4096]
+    a, eps = _scan_arch(tmp_path / "b", vals, hosted=bad)
+    w = W.Why(7, "3", arch=a)
+    ep, bis = w.bisect(3, eps[0] + 10, eps[-1] + 50)
+    assert ep == (eps[2], eps[3]) and bis["index_reads"] == 0 and a.index_url is None
+    assert any("disagreed with the archive" in c["text"] for c in w.res["checks"])
+
+
+def test_cli_uses_the_hosted_index_unless_told_not_to(monkeypatch):
+    from yumareplay import whycli, whydata, why
+    seen = []
+
+    class Stop(Exception):
+        pass
+
+    def fake_archive(*a, **kw):
+        seen.append(kw)
+        raise Stop
+    monkeypatch.setattr(whydata, "Archive", fake_archive)
+    for extra in ([], ["--no-index"]):
+        with pytest.raises(Stop):
+            whycli.main(["why", "126", "--netuid", "2", "--base-url", "https://x.test", *extra])
+    assert seen == [{"index_url": "https://x.test"}, {"index_url": None}]
+
+
+def test_newest_major_drop_wins_over_a_larger_older_one():
+    # SN2 UID 126 in the index: 16,369 -> 0 at 9,693,105, 12,286 -> 0 at 9,694,545, 12,287 -> 5,320 at 9,695,985
+    pts = [[9692745, 16369], [9693105, 0], [9693825, 12126], [9694185, 12286], [9694545, 0], [9695625, 12287], [9695985, 5320]]
+    f = W._falls(pts, W.MIN_REL_DROP)
+    assert f[0]["to_block"] == 9695985 and f[0]["major"] and len(f) == 3
+    # no fall of more than 30% from >= 1,000: the largest fall is the pick
+    f = W._falls([[1, 900], [2, 100], [3, 5000], [4, 4000]], W.MIN_REL_DROP)
+    assert f[0]["to_block"] == 4 and not f[0]["major"]

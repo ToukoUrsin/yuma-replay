@@ -132,15 +132,17 @@ def health():
 def clock():
     """The one clock behind every "≈ N min ago" on the pages: the chain head block now (12 s a block) and this server's
     time, plus the pay index's head. Ages are (head - block) x 12 s."""
-    from .whyweb import INDEX
+    from .whyweb import INDEX, REFRESH
+    REFRESH.kick()  # a woken machine's first request starts a pass when the last one is due
     head, read = store.head_block()
     m = INDEX.meta
     now = time.time()
     return {"now": round(now, 1), "chain_head": head, "chain_head_age_s": None if read is None else round(now - read, 1),
-            "block_s": 12, "index_head": m.get("head"), "index_last_point": m.get("last_point"), "index_generated_at": m.get("generated_at")}
+            "block_s": 12, "index_head": m.get("head"), "index_last_point": m.get("last_point"),
+            "index_generated_at": m.get("refreshed_at") or m.get("generated_at"), "index": REFRESH.view()}
 
 
-@app.get("/openapi.json", include_in_schema=False)
+@app.api_route("/openapi.json", methods=["GET", "HEAD"], include_in_schema=False)
 def openapi_moved():
     return RedirectResponse("/api/openapi.json", status_code=308)
 

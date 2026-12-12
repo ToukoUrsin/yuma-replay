@@ -11,9 +11,14 @@ def main(argv=None):
     if argv and argv[0] == "diff":  # yuma diff: own parser in yumareplay.diff
         from .diff import main as diff_main
         return diff_main(argv[1:])
+    if argv and argv[0] == "replay":  # yuma replay: the replay & pre-flight commands (also installed as `yumareplay`)
+        from .cli import main as replay_main
+        return replay_main(argv[1:])
     ap = argparse.ArgumentParser(prog="yuma", description="Yuma Debugger: why did my pay drop?")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("diff", help="what a subtensor change does to real subnet payouts (yuma diff -h)", add_help=False)
+    sub.add_parser("replay", help="replay & pre-flight: explain, history, whatif, preflight, watch, check (yuma replay -h)",
+                   add_help=False)
     w = sub.add_parser("why", help="why did this UID's pay change (or why is it zero)?")
     w.add_argument("who", help="UID or SS58 hotkey")
     w.add_argument("--netuid", type=int, required=True)
@@ -27,13 +32,16 @@ def main(argv=None):
     w.add_argument("--base-url", default=os.environ.get("YUMA_WEB_URL", "https://hk-2026-bittensor-global-next.fly.dev"),
                    help="hosted page base URL for the link (env YUMA_WEB_URL)")
     w.add_argument("--offline", action="store_true", help="use the local cache only (no archive reads)")
+    w.add_argument("--no-index", action="store_true",
+                   help="read every epoch's stored pay from the archive, not the hosted pay index at --base-url (the drop the "
+                        "index names is read from the archive again either way)")
     w.add_argument("--first", action="store_true",
                    help="stop after the first read (phase 1: storage only, no replay); --json prints it as JSON")
     a = ap.parse_args(argv)
     from .whydata import Archive
     from .why import why
     from . import verdict as V
-    arch = Archive(offline=True) if a.offline else Archive()
+    arch = Archive(offline=True) if a.offline else Archive(index_url=None if a.no_index else a.base_url)
     on_first = None
     if not (a.json or a.md):
         def on_first(f):

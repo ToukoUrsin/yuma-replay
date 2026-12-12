@@ -1,7 +1,7 @@
 """Pre-flight: what a validator's new weights will do at the subnet's next epoch, before it sends them.
 
 Takes the chain as it stands now (stake, permits, every other validator's current row, bonds), swaps in the new row,
-and runs the same Yuma code that matches the chain bit for bit on past epochs (see `yumareplay check`). Reports the
+and runs the same Yuma code that matches the chain bit for bit on past epochs (see `yuma replay check`). Reports the
 validator's trust after clipping (validator trust), the miners whose weight consensus will clip, its share of the
 validator pool and the miners whose incentive moves.
 

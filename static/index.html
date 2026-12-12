@@ -3,30 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yuma Replay: know your validator trust before you set weights</title>
+<title>Replay &amp; pre-flight · Yuma Debugger</title>
 <meta name="description" content="Pre-flight for Bittensor validators: see your validator trust, clipped weights and dividends at the next epoch before you send set_weights. Plus a replay of any subnet's last Yuma epoch that explains what each UID earned.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='18' width='6' height='10' fill='%2316181d'/%3E%3Crect x='13' y='10' width='6' height='18' fill='%2316181d'/%3E%3Crect x='22' y='14' width='6' height='14' fill='%232846c8'/%3E%3Crect x='2' y='13' width='28' height='1.5' fill='%23b4362b'/%3E%3C/svg%3E">
 <link rel="preload" href="/static/fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/BarlowCondensed-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/static/style.css?v=11">
+<link rel="stylesheet" href="/static/style.css?v=12">
 </head>
 <body>
-<header class="top">
-  <div class="wrap top-row">
-    <a class="mark" href="/">Yuma Replay</a>
-    <nav class="nav" aria-label="Sections">
-      <a href="#preflight">Pre-flight</a>
-      <a href="#explain">Explain a UID</a>
-      <a href="#how">How it works</a>
-      <a href="https://github.com/ToukoUrsin/yuma-replay">Source</a>
+<header class="dbg-top">
+  <div class="wrap dbg-row">
+    <a class="dbg-mark" href="/">Yuma Debugger</a>
+    <nav class="dbg-nav" aria-label="Pages">
+      <a href="/drops">Recent drops</a>
+      <a href="/replay" aria-current="page">Replay &amp; pre-flight</a>
     </nav>
   </div>
+  <nav class="wrap dbg-sect" aria-label="On this page">
+    <a href="#preflight">Pre-flight</a>
+    <a href="#explain">Explain a UID</a>
+    <a href="#how">How it works</a>
+    <a href="https://github.com/ToukoUrsin/yuma-replay">Source</a>
+  </nav>
 </header>
 
 <main class="wrap">
   <section id="preflight" class="hero" aria-labelledby="hero-h">
     <h1 id="hero-h" class="hero-h">Know your validator trust before you set&nbsp;weights.</h1>
-    <p class="lede">Edit the weights you are about to send. We run the subnet's next epoch with your row swapped in, on Yuma code that matches the chain bit for bit on 118 of 121 subnets, and show what consensus will clip before it costs you dividends.</p>
+    <p class="lede">Edit the weights you are about to send. We run the subnet's next epoch with your row swapped in and show what consensus will clip before it costs you dividends.</p>
+    <p class="acc">Accuracy: this page runs the Python port, which matched the chain bit for bit on 118 of 121 subnets (recorded 3 Dec); the native engine behind the verdict pages (subtensor's own Rust epoch code) is byte-exact on 124 of 124.</p>
     <p class="lede-stat" id="clip-stat" hidden></p>
     <div class="clip-wall" id="clip-wall" hidden role="group" aria-label="Every active validator, coloured by how much of its row consensus clipped away. Pick one to pre-flight it."></div>
 
@@ -99,7 +104,7 @@
       <div class="pf-code">
         <div class="code">
           <div class="code-h"><span>Run the same check from your shell</span><button type="button" class="copy" data-copy="pf-cli">Copy</button></div>
-          <pre><code id="pf-cli">yumareplay preflight 13 3 --weights current --max-drop 0.05</code></pre>
+          <pre><code id="pf-cli">yuma replay preflight 13 3 --weights current --max-drop 0.05</code></pre>
         </div>
         <div class="code">
           <div class="code-h"><span>Or guard set_weights in your validator</span><button type="button" class="copy" data-copy="pf-py">Copy</button></div>
@@ -143,9 +148,9 @@
   <section class="method" id="how">
     <h2>How it works</h2>
     <h3>Pre-flight</h3>
-    <p>We read the subnet as it stands at the chain head: stake, validator permits, bonds and every other validator's current row (on commit-reveal subnets, the last revealed one). Then we swap in your new row, quantised the way the chain stores it, and run the next epoch with the same code that reproduces past epochs bit for bit on 118 of 121 subnets. Validator trust is the share of your row that survives consensus clipping; a weight above a miner's consensus is cut back to it. What we cannot see: rows other validators send after our read, stake that moves before the epoch, and new registrations.</p>
-    <pre><code>yumareplay preflight 13 3 --weights '{"162": 1}' --max-drop 0.05
-yumareplay preflight 13 3 --weights current --min-vtrust 0.9</code></pre>
+    <p>We read the subnet as it stands at the chain head: stake, validator permits, bonds and every other validator's current row (on commit-reveal subnets, the last revealed one). Then we swap in your new row, quantised the way the chain stores it, and run the next epoch in the Python port (the accuracy line at the top has its record against the chain). Validator trust is the share of your row that survives consensus clipping; a weight above a miner's consensus is cut back to it. What we cannot see: rows other validators send after our read, stake that moves before the epoch, and new registrations.</p>
+    <pre><code>yuma replay preflight 13 3 --weights '{"162": 1}' --max-drop 0.05
+yuma replay preflight 13 3 --weights current --min-vtrust 0.9</code></pre>
     <p>It exits 1 when a threshold fails, so it can gate a deploy. In Python, <code>set_weights_checked</code> runs the same check and refuses to send weights that fail it.</p>
     <h3>Explain a UID</h3>
     <p>For the chosen subnet we read, through the Bittensor SDK, the chain state one block before its last epoch (stake, validator permits, last updates, registration blocks, kappa, the owner's UID) and the weights as they stood in the epoch block, after commit-reveal. Then we run Yuma's incentive step ourselves:</p>
@@ -159,10 +164,10 @@ yumareplay preflight 13 3 --weights current --min-vtrust 0.9</code></pre>
     </ol>
     <p id="checked" class="fine"></p>
     <pre><code>pip install "git+https://github.com/ToukoUrsin/yuma-replay"
-yumareplay explain 18 200
-yumareplay history 18 106
-yumareplay whatif 18 106 --validator 84 --weight 0.37
-yumareplay check 18 5 19</code></pre>
+yuma replay explain 18 200
+yuma replay history 18 106
+yuma replay whatif 18 106 --validator 84 --weight 0.37
+yuma replay check 18 5 19</code></pre>
     <p class="fine">Read-only: no wallet, no keys. Data: Bittensor finney via the official SDK. <a href="https://github.com/ToukoUrsin/yuma-replay">Source (MIT)</a> · Built by Touko Ursin with AI agents (Claude).</p>
   </section>
 </main>

@@ -92,6 +92,11 @@ h2{font:600 1.05rem/1.3 var(--sans);margin:56px 0 14px;letter-spacing:.005em}
 .checks .st.fail{color:var(--cut)}
 .checks .st.pass{color:var(--earn)}
 .checks .st.mech{color:var(--ink2,#444)}
+.probes{list-style:none;padding:0;margin:0 0 8px;max-width:26rem;font-size:.92rem}
+.probes li{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px solid var(--rule2);font-family:var(--mono);font-size:.88rem;color:var(--ink2)}
+.probes li.ph{font-family:var(--sans);font-size:.82rem;color:var(--ink3);font-weight:600}
+.probes li.hit{color:var(--ink);font-weight:600;background:var(--cut-tint)}
+.probes li.gap{font-family:var(--sans);font-size:.84rem;color:var(--ink3);justify-content:flex-start}
 details.trace{margin-top:56px;border-top:1.5px solid var(--ink)}
 details.trace summary{cursor:pointer;font-weight:600;padding:16px 0;list-style:none;display:flex;justify-content:space-between;gap:12px}
 details.trace summary::-webkit-details-marker{display:none}

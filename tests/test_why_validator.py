@@ -88,8 +88,12 @@ def test_sn43_uid217_needs_another_validator_and_own_bonds(arch):
 
 def test_bundled_validator_verdicts_load_first():
     from yumareplay import whyweb as WW
-    r = WW.find_result(64, 252, None)
+    r = WW.find_result(64, 252, 9696283)
     assert r is not None and r.get("role") == "validator"
+    # without an epoch the page asks about the newest blocks: an old bundled verdict is not the default answer
+    # unless the default search lands on its epoch (the index holds miner incentive; a validator's search runs as a job)
+    d = WW.find_result(64, 252, None)
+    assert d is None or d["epochs"]["E2"] == (d.get("search") or {}).get("drop", {}).get("E2")
     stale = {"uid": 5, "who_weights": {"top_validators": [{"uid": 5, "stake_share": 0.2}]}}
     assert WW._stale_miner_answer(stale) and not WW._stale_miner_answer({**stale, "role": "validator"})
 

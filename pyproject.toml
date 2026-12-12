@@ -13,8 +13,9 @@ web = ["fastapi>=0.110", "uvicorn>=0.29"]
 test = ["pytest>=8", "httpx>=0.27", "fastapi>=0.110"]
 
 [project.scripts]
-yumareplay = "yumareplay.cli:main"
 yuma = "yumareplay.whycli:main"
+# alias of `yuma replay` (the replay & pre-flight commands), kept for scripts written before the rename
+yumareplay = "yumareplay.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]

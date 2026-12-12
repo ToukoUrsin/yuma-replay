@@ -488,7 +488,7 @@
   "vtrust_stored": 0.949996,
   "vtrust_diff": -6e-06
  },
- "debugger_generated_at": "2026-12-11T10:43:55Z",
+ "debugger_generated_at": "2026-12-12T04:47:12Z",
  "native": {
   "source": "data/proof/native-validation.json",
   "head_at_start": 9698025,
@@ -1021,6 +1021,7 @@
    "native/spec_tags.json",
    "data/proof/block-timestamps.json"
   ],
+  "script": "scripts/rt481_sweep.py",
   "spec": 481,
   "first_block": 9319004,
   "last_block": 9334380,

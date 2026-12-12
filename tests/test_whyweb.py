@@ -30,7 +30,7 @@ def _index_from_dumps(root: Path):
                         x34=np.array([9687000]))
     meta = {"head": 9687000, "generated_at": int(time.time()), "first_point": 9686500, "last_point": 9687000, "subnets": 1,
             "coverage": {"34": {"epochs": 2, "first": bl[0], "last": bl[1], "seen_until": 9687000, "tempo": 360, "gaps": 0}},
-            "hotkeys": {"34": hks}, "drops": [{"netuid": 34, "uid": 86, "E1": 9686593, "E2": 9686953, "u16_E1": 55704,
+            "hotkeys": {"34": hks}, "reg": {"34": [9686500] * len(hks)}, "drops": [{"netuid": 34, "uid": 86, "E1": 9686593, "E2": 9686953, "u16_E1": 55704,
                                                  "u16_E2": 0, "rel_drop": 1.0, "hotkey": hks[86], "commit_reveal": True}]}
     (root / "index" / "meta.json").write_text(json.dumps(meta))
     return hks
@@ -71,10 +71,14 @@ def test_bundled_verdict(env):
     assert res["verdict"]["class"] == "validator_weights"
     assert res["match"]["E2"]["uids_equal"] == 256 and res["match"]["E2"]["exact"]
     assert r["series"]["u16"] == [55704, 0]
-    # without ?e the newest indexed drop of this UID is used
-    assert env["client"].get("/api/why/34/86").json()["status"] == "done"
-    # a UID with no indexed drop (SN50 is not in the test index) still finds its verdict on file
-    assert env["client"].get("/api/why/50/125").json()["result"]["verdict"]["class"] == "nobody_weights_you"
+    # without ?e: yuma why's default search (last ~7 days) on the index, then that epoch's verdict
+    d = env["client"].get("/api/why/34/86").json()
+    assert d["status"] == "done" and d["result"]["epochs"]["E2"] == 9686953
+    assert d["search"]["drop"]["E2"] == 9686953 and d["search"]["probes"] == [[9686593, 55704], [9686953, 0]]
+    assert d["result"]["search"]["method"] == "scan"
+    # a UID the index does not cover gets no old verdict from disk by default (SN50 is not in the test index)
+    assert env["client"].get("/api/why/50/125").status_code == 404
+    assert env["client"].get("/api/why/50/125", params={"e": 9695577}).json()["result"]["verdict"]["class"] == "nobody_weights_you"
     # POST on an answered question returns the answer, no new job
     p = env["client"].post("/api/why/34/86", params={"e": 9686953}).json()
     assert p["status"] == "done" and p["id"] is None and p["result"]["uid"] == 86
@@ -286,3 +290,130 @@ def test_head_reads_against_a_fake_chain(monkeypatch):
     assert ck["owned"] == 1 and ck["hotkeys"][0]["uids"][1] == [34, 86, 9000000]
     monkeypatch.setattr(h, "_conn", lambda: (_ for _ in ()).throw(RuntimeError("down")))
     assert h.hotkey_uids("5Other") is None             # the chain does not answer: None, the caller falls back
+
+
+# ------------------------------------------------------------------------------------------- 12 Dec fixes
+def test_default_search_matches_cli_rule(env):
+    """The page's default search is yuma why's (why._falls): falls of >= 10% and >= 10 u16; the newest one of more than 30%
+    from >= 1,000 u16 is the pick, else the largest."""
+    from yumareplay import why as W
+    pts = [[1, 100, ""], [2, 4000, ""], [3, 3000, ""], [4, 9000, ""], [5, 2000, ""], [6, 8000, ""]]
+    f = W._falls(pts, W.MIN_REL_DROP)
+    assert [x["to_block"] for x in f] == [5, 3]           # 9000 -> 2000 inside the window, though 100 -> 8000 end to end
+    assert W._falls([[1, 1000], [2, 950]], W.MIN_REL_DROP) == []   # 5% is not a drop for a miner
+    assert W._falls([[1, 1000], [2, 950]], W.VAL_MIN_DROP)[0]["fall"] == 50
+    s = env["ww"].index_search(34, 86)
+    assert s["drop"]["E2"] == 9686953 and s["from"] == 9686500 and s["index_reads"] == 2
+
+
+def test_index_refresh_appends_epochs_and_drops(tmp_path):
+    from yumareplay import whyweb as ww
+    root = tmp_path / "idx"
+    root.mkdir()
+    b = np.array([1000, 1360])
+    m = np.zeros((2, 256), dtype=np.uint16)
+    m[:, 5] = 5000
+    np.savez(root / "pay.npz", b7=b, i7=m, l7=np.array([8, 8], dtype=np.int16), x7=np.array([1400]))
+    meta = {"head": 1400, "last_point": 1400, "first_point": 1000, "generated_at": 1, "coverage": {"7": {"tempo": 360, "epochs": 2}},
+            "tempo": {"7": 360}, "hotkeys": {"7": ["h%d" % i for i in range(8)]}, "reg": {"7": [1] * 8}, "drops": [],
+            "owner_hotkey": {"7": "h0"}, "mechanisms": {"7": 1}, "consensus": {"7": "Yuma"}}
+    (root / "meta.json").write_text(json.dumps(meta))
+
+    class Chain:
+        requests = 0
+        def head(self):
+            return 2500
+        def batch(self, block, item, params):
+            E = 1000 + (block - 1000) // 360 * 360
+            if item == "LastMechansimStepBlock":
+                return [E for _ in params]
+            if item == "Incentive":
+                return [[0, 0, 0, 0, 0, 5000 if E < 2080 else 1000, 0, 0] for _ in params]
+            if item == "SubnetworkN":
+                return [8]
+            if item == "Keys":
+                return ["h%d" % u for _, u in params]
+            if item == "BlockAtRegistration":
+                return [1 for _ in params]
+            raise KeyError(item)
+
+    live = tmp_path / "live"
+    idx = ww.Index(root, live)
+    r = ww.refresh_index(idx, Chain(), now=1e9)
+    assert r["error"] is None and r["epochs_added"] == 3 and r["drops_added"] == 1
+    s = idx.series(7, 5)
+    assert s["blocks"] == [1000, 1360, 1720, 2080, 2440] and s["u16"][-2:] == [1000, 1000] and s["seen_until"] == 2480
+    d = idx.meta["drops"][0]
+    assert (d["E1"], d["E2"], d["u16_E1"], d["u16_E2"], d["uid"]) == (1720, 2080, 5000, 1000, 5)
+    assert idx.meta["last_point"] == 2480 and idx.meta["refreshed_at"] == 1e9
+    # the extended copy is used at the next start (it reaches further than the bundled one)
+    assert ww.Index(root, live).series(7, 5)["blocks"][-1] == 2440
+    # nothing new: a second pass adds nothing and keeps the drops
+    r2 = ww.refresh_index(idx, Chain(), now=1e9 + 60)
+    assert r2["epochs_added"] == 0 and len(idx.meta["drops"]) == 1
+
+
+def test_refresher_state_is_honest(env, monkeypatch):
+    ww = env["ww"]
+    v = ww.REFRESH.view()
+    assert v["updating"] is False and v["auto"] is False   # offline tests: no background refresh
+    assert ww.REFRESH.kick() is False
+    d = env["client"].get("/api/drops").json()
+    assert "index" in d and d["last_point"] == 9687000
+    c = env["client"].get("/api/clock").json()
+    assert c["index"]["last_point"] == 9687000
+    js = (ww.STATIC / "why" / "why.js").read_text()
+    assert "Updating now" in js and "agoText(d.last_point)" in js
+
+
+def test_old_texts_reworded():
+    from yumareplay.whyweb import normalise
+    r = {"registered_at": 9631000, "checks": [
+        {"code": "a", "text": "UID 18 has had hotkey 5DPG…k9fb from block 9,631,538 to 9,631,539."},
+        {"code": "g", "text": "Validator UID 252: checked 0 reveal(s) in blocks 9,695,001..9,695,100: each came in commit order."}],
+        "verdict": {"text": "Steady. Validator UID 252: checked 0 reveal(s) in blocks 1..2: each came in commit order."}}
+    n = normalise(r)
+    assert n["checks"][0]["text"] == "UID 18 has had hotkey 5DPG…k9fb since it registered at block 9,631,000."
+    assert "no weight commit was revealed in blocks 9,695,001..9,695,100" in n["checks"][1]["text"]
+    assert "checked 0" not in json.dumps(n)
+
+
+def test_ghost_text_when_nothing_was_revealed(monkeypatch):
+    from yumareplay import why as W
+
+    class A:
+        def last_epoch(self, n, b):
+            return 9695000
+    monkeypatch.setattr(W, "commits", lambda *a: set())
+    g = W.ghost_for_validator(A(), 1, 252, "hk", 9695100)
+    assert g["text"] == "no weight commit was revealed in blocks 9,695,001..9,695,100, so there is no reveal order to check"
+
+
+def test_openapi_redirect_get_and_head(env):
+    c = env["client"]
+    for m in (c.get, c.head):
+        r = m("/openapi.json", follow_redirects=False)
+        assert r.status_code == 308 and r.headers["location"] == "/api/openapi.json"
+
+
+def test_series_endpoint(env):
+    s = env["client"].get("/api/series/34/86").json()
+    assert s["blocks"] == [9686593, 9686953] and s["u16"] == [55704, 0] and s["seen_until"] == 9687000
+    assert env["client"].get("/api/series/77/1").status_code == 404
+
+
+def test_replay_page_is_a_debugger_page(env):
+    t = env["client"].get("/replay").text
+    assert '<a class="dbg-mark" href="/">Yuma Debugger</a>' in t and ">Yuma Replay<" not in t
+    assert "matched the chain bit for bit on 118 of 121 subnets (recorded 3 Dec)" in t and "byte-exact on 124 of 124" in t
+    assert t.count("118 of 121") == 1
+
+
+def test_verdict_page_buttons_and_search(env):
+    js = (env["ww"].STATIC / "why" / "why.js").read_text()
+    assert '<button class="btn quiet" id="open-trace" type="button" aria-controls="trace" aria-expanded="false">' in js
+    assert 'href="#trace" id="open-trace"' not in js
+    assert "function searchView" in js and "How the epoch was found" in js
+    # the recorded SN34 verdict keeps the 11 bisect probes the page lists
+    r = json.loads((WHYS / "34_86_9686953.json").read_text())
+    assert r["bisect"]["n_probes"] == len(r["bisect"]["probes"]) == 11

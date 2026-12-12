@@ -55,7 +55,12 @@ function ago(block) {
 }
 // the same line on the front page and /drops: how far the pay index reaches, on the same clock
 function indexLine(d) {
-  return d && d.last_point ? `Pay index read up to block ${fmt(d.last_point)} (${agoText(d.last_point) || "time unknown"}).` : "";
+  if (!d || !d.last_point) return "";
+  const x = d.index || {};
+  const state = x.updating ? " Updating now: reading the blocks since then from the archive."
+    : x.error ? " The last update failed (the archive refused); the next try is automatic."
+    : x.auto ? " It is extended in the background while this site runs." : "";
+  return `Pay index read up to block ${fmt(d.last_point)} (${agoText(d.last_point) || "time unknown"}).${state}`;
 }
 
 // ---------------------------------------------------------------- verdict wording
@@ -87,7 +92,7 @@ const SIDE = {
   validator_dividends_unreplayed: [null, "Dividends fell; no native runner for this runtime, so causes were not replayed."],
   unexplained: [null, "No tested input explains the drop."],
 };
-const CHECK = {a: "Registration", b: "Immunity", c: "Who weights you", g: "Your reveals", "e-hyper": "Hyperparameters", "e-runtime": "Runtime",
+const CHECK = {d: "Drop search", a: "Registration", b: "Immunity", c: "Who weights you", g: "Your reveals", "e-hyper": "Hyperparameters", "e-runtime": "Runtime",
   "e-activity": "Activity cutoff", "e-clipping": "Consensus clipping", honesty: "Weight history",
   "v-active": "Permit and activity", "v-trust": "Validator trust", "v-stake": "Stake"};
 const isVal = res => res.role === "validator";
@@ -236,6 +241,43 @@ function num(v) {
 const zeroish = s => s && ((s.kind === "uid" && (s.value === 0 || s.value === false)) || ((s.kind === "column" || s.kind === "row") && !s.n_rows));
 const live = s => s && ((s.kind === "uid" && s.value && s.value !== 0) || ((s.kind === "column" || s.kind === "row") && s.n_rows > 0));
 
+// how the epoch was found: the default search over the last ~7 days (res.search) or the run's own search (res.bisect)
+function searchView(res) {
+  const s = res.search && res.search.probes ? res.search : res.bisect;
+  if (!s) return "";
+  const E2 = res.epochs && res.epochs.E2;
+  const what = s.which === "Dividends" ? "dividends" : "incentive";
+  let intro, rows = s.probes || [];
+  if (s.method === "scan") {
+    intro = esc(s.text || "");
+  } else if (rows.length) {
+    intro = `Bisected blocks ${fmt(s.from)} to ${fmt(s.to)}: ${rows.length} probes, each reading the stored ${what} at one block and halving the range where it changed, down to epoch ${fmt(E2)}.`;
+  } else {
+    intro = `Found by the pay index scan (stored ${what} at every epoch of every subnet): it fell from ${fmt(s.u16_from)} to ${fmt(s.u16_to)} u16 at epoch ${fmt(E2)}, so this run replayed that one epoch and the one before it.`;
+  }
+  if (!rows.length) return `<h2>How the epoch was found</h2><p class="detail">${intro}</p>`;
+  const d = s.drop || {};
+  const hot = new Set([d.E1, d.E2, E2].filter(Boolean));
+  const fall = s.method === "scan" && s.falls && s.falls[0];
+  if (fall) { hot.add(fall.from_block); hot.add(fall.to_block); }
+  let keep = rows.map((_, i) => i);
+  if (s.method === "scan" && rows.length > 14) {  // long scans: the ends and the epochs around the drop
+    const at = rows.findIndex(r => fall && r[0] === fall.to_block);
+    const want = new Set([0, 1, rows.length - 2, rows.length - 1]);
+    for (let k = at - 3; k <= at + 2; k++) if (at >= 0 && k >= 0 && k < rows.length) want.add(k);
+    keep = [...want].sort((a, b) => a - b);
+  }
+  let li = "", prev = -1;
+  for (const i of keep) {
+    if (prev >= 0 && i > prev + 1) li += `<li class="gap">… ${i - prev - 1} more epoch${i - prev - 1 > 1 ? "s" : ""}, no bigger fall</li>`;
+    const [b, v] = rows[i];
+    li += `<li${hot.has(b) ? ' class="hit"' : ""}><span class="mono">${fmt(b)}</span><span>${fmt(v)}</span></li>`;
+    prev = i;
+  }
+  const label = s.method === "scan" ? `Block · stored ${what} (u16)` : `Probe block, in the order read · stored ${what} (u16)`;
+  return `<h2>How the epoch was found</h2><p class="detail">${intro}</p><ol class="probes" aria-label="${esc(label)}"><li class="ph"><span>${esc(label.split(" · ")[0])}</span><span>${esc(label.split(" · ")[1])}</span></li>${li}</ol>`;
+}
+
 function trace(res) {
   const t = res.trace || {};
   const t2 = t.E2 || [], t1 = t.E1 || [];
@@ -365,7 +407,7 @@ function renderVerdict(res, el, extra = {}) {
   const took = t.server_wall_s != null ? (t.first_answer_s != null ? `First read in ${t.first_answer_s.toFixed(1)} s, replaced by this proof at ${t.server_wall_s.toFixed(1)} s on this server` : `Answered in ${t.server_wall_s.toFixed(1)} s on this server`) : t.precompute_wall_s != null ? `Precomputed: the first run took ${t.precompute_wall_s.toFixed(0)} s` : "";
   document.title = `SN${res.netuid} UID ${res.uid ?? res.query.who}: ${(SIDE[v.class] || [])[1] || "verdict"} · Yuma Debugger`;
   el.innerHTML = `
-    <p class="who"><b>SN${res.netuid} · UID ${esc(res.uid ?? res.query.who)}</b>${hk ? `<span class="mono">${esc(hk)}</span>` : ""}${res.epochs && res.epochs.E2 ? `<span>epoch ${blk(res.epochs.E2)}</span>` : ""}</p>
+    <p class="who"><b>SN${res.netuid} · UID ${esc(res.uid ?? res.query.who)}</b>${hk ? `<span class="mono">${esc(hk)}</span>` : ""}${res.epochs && res.epochs.E2 ? `<span>epoch ${blk(res.epochs.E2)}${agoText(res.epochs.E2) ? " · " + ago(res.epochs.E2) : ""}</span>` : ""}</p>
     ${res.holder_change ? `<p class="err holder">${esc(res.holder_change.text)}</p>` : ""}
     ${sideHtml(v.class, res)}
     <p class="verdict">${esc(head)}</p>${more ? `<p class="detail verdict-more">${esc(more)}</p>` : ""}
@@ -374,8 +416,8 @@ function renderVerdict(res, el, extra = {}) {
       : `<p class="paychg">Incentive ${fmt(pay.E1.chain_u16)} → ${fmt(pay.E2.chain_u16)} (u16 of 65,535, on chain)${pay.E1.chain_rao != null && pay.E2.chain_rao != null ? ` · ${fmt(pay.E1.chain_rao)} → ${fmt(pay.E2.chain_rao)} rao per epoch` : ""}</p>`) : ""}
     <p class="proof">${engineLine(res)}</p>
     ${took ? `<p class="proof muted">${took}</p>` : ""}
-    <div class="actions"><button class="btn quiet" id="copy-md" type="button">Copy as GitHub issue</button><a class="btn quiet" href="#trace" id="open-trace" style="display:inline-flex;align-items:center;text-decoration:none">Show the trace</a></div>
-    ${evidence(res)}${validatorRow(res)}${whoWeights(res)}${chain(res)}${checks(res)}
+    <div class="actions"><button class="btn quiet" id="copy-md" type="button">Copy as GitHub issue</button><button class="btn quiet" id="open-trace" type="button" aria-controls="trace" aria-expanded="false">Show the trace</button></div>
+    ${evidence(res)}${validatorRow(res)}${whoWeights(res)}${chain(res)}${checks(res)}${searchView(res)}
     <h2>Reproduce</h2><pre class="repro">pip install "git+https://github.com/ToukoUrsin/yuma-replay"
 ${esc(res.reproduce || "")}</pre>
     ${trace(res)}`;
@@ -388,7 +430,13 @@ ${esc(res.reproduce || "")}</pre>
       toast("Copied: paste it into the issue.");
     } catch (_) { toast("Could not copy; open /api/why/" + res.netuid + "/" + res.uid + "/issue.md"); }
   };
-  $("#open-trace").onclick = () => { const d = $("#trace"); if (d) d.open = true; };
+  const tr = $("details.trace");
+  if (tr) {
+    tr.id = "trace";
+    const sync = () => { $("#open-trace").setAttribute("aria-expanded", String(tr.open)); $("#open-trace").textContent = tr.open ? "Hide the trace" : "Show the trace"; };
+    $("#open-trace").onclick = () => { tr.open = !tr.open; sync(); if (tr.open) tr.scrollIntoView({behavior: "smooth", block: "start"}); };
+    tr.addEventListener("toggle", sync);
+  } else $("#open-trace").remove();
   if (location.hash === "#trace" && $("#trace")) { $("#trace").open = true; $("#trace").scrollIntoView(); }
 }
 
@@ -476,7 +524,7 @@ async function whyPage() {
   const e = new URLSearchParams(location.search).get("e");
   const q = e ? "?e=" + encodeURIComponent(e) : "";
   try {
-    const r = await api(`/api/why/${n}/${u}${q}`);
+    const [r] = await Promise.all([api(`/api/why/${n}/${u}${q}`), CLOCK || loadClock()]);
     if (r.status === "done") { renderVerdict(r.result, el, {bundled: r.result.timings && r.result.timings.server_wall_s == null}); return; }
     const job = r.status === "running" ? r.job : await api(`/api/why/${n}/${u}${q}`, {method: "POST"});
     poll(job, el, n, u);

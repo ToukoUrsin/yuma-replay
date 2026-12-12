@@ -44,8 +44,13 @@ def _log(**kw):
 class Archive:
     """Block-pinned chain reads through the bittensor SDK, with a disk cache and archive-friendly retries."""
 
-    def __init__(self, network: str | None = None, root: str | Path | None = None, offline: bool | None = None):
+    def __init__(self, network: str | None = None, root: str | Path | None = None, offline: bool | None = None,
+                 index_url: str | None = None):
         self.network = network or os.environ.get("YR_NETWORK") or ARCHIVE
+        # the hosted pay index (GET {index_url}/api/series/N/U): stored Incentive at every epoch, read in one request; the
+        # drop it points to is checked against the archive before it is used (pay_points / Why.bisect)
+        self.index_url = None if (offline if offline is not None else os.environ.get("YUMA_WHY_OFFLINE") == "1") else index_url
+        self._hosted: dict = {}
         self.root = Path(root) if root else cache_dir()
         for sub in ("epochs", "native", "runs"):
             (self.root / sub).mkdir(parents=True, exist_ok=True)
@@ -152,10 +157,73 @@ class Archive:
         return int(self.cached(f"spec|{block}", lambda: int(self.st.at(block).spec_version)))
 
     def last_epoch(self, netuid: int, block: int) -> int:
+        h = self._hosted_at(netuid, None, block)
+        if h is not None:
+            return h[0]
         return int(self.storage("LastMechansimStepBlock", [netuid], block) or 0)
 
     def incentive(self, netuid: int, block: int) -> list[int]:
         return self.vec("Incentive", [netuid], block)
+
+    # ------------------------------------------------------------------------------------- the drop search
+    def hosted_series(self, netuid: int, uid: int) -> dict | None:
+        """The hosted pay index's series for one UID ({blocks, u16, seen_until, tempo}), fetched once; None without one."""
+        if not self.index_url:
+            return None
+        k = (netuid, uid)
+        if k not in self._hosted:
+            import urllib.request
+            url = f"{self.index_url.rstrip('/')}/api/series/{netuid}/{uid}"
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "yuma-why"}), timeout=20) as r:
+                    s = json.load(r)
+                self._hosted[k] = s if s.get("blocks") else None
+            except Exception as e:  # noqa: BLE001 - no index: every epoch is read from the archive instead
+                _log(index=url, error=repr(e)[:160])
+                self._hosted[k] = None
+        return self._hosted[k]
+
+    def _hosted_at(self, netuid: int, uid: int | None, block: int):
+        """(epoch block, stored u16 of uid) from the hosted series when it covers `block`, else None."""
+        ss = [self._hosted.get((netuid, uid))] if uid is not None else [s for (n, _), s in self._hosted.items() if n == netuid]
+        for s in ss:
+            if s:
+                i = series_pos(s["blocks"], s.get("seen_until"), s.get("tempo"), block)
+                if i is not None:
+                    return int(s["blocks"][i]), (int(s["u16"][i]) if uid is not None else None)
+        return None
+
+    def pay_value(self, netuid: int, uid: int, block: int, which: str = "Incentive", chain: bool = False) -> tuple[int, str]:
+        """(stored u16 of uid at block, where it was read: "index" or "archive"). chain=True skips every index."""
+        if which == "Incentive" and not chain:
+            h = self._hosted_at(netuid, uid, block)
+            if h is not None:
+                self.stats["index"] = self.stats.get("index", 0) + 1
+                return h[1], "index"
+            n0 = self.stats.get("index", 0)
+            v = self.incentive(netuid, block)
+            return (int(v[uid]) if uid < len(v) else 0), ("index" if self.stats.get("index", 0) > n0 else "archive")
+        if which == "Incentive":  # chain=True: the archive's stored value (only the CLI, whose Archive has no in-process index)
+            v = self.incentive(netuid, block)
+            return (int(v[uid]) if uid < len(v) else 0), "archive"
+        v = self.vec(which, [netuid], block)
+        return (int(v[uid]) if uid < len(v) else 0), "archive"
+
+    def pay_points(self, netuid: int, uid: int, frm: int, to: int, which: str = "Incentive", baseline: bool = True) -> list[list]:
+        """[[block, u16, source]] ascending: the UID's stored value at every epoch block of (frm, to] (one read per epoch,
+        stepping back from the last epoch by the tempo: epochs run every tempo blocks), plus the value at frm itself (the
+        epoch in force when the window opens) when baseline is set. Answered by the pay index where it covers a block."""
+        if which == "Incentive":
+            self.hosted_series(netuid, uid)
+        E = self.last_epoch(netuid, to)
+        step = int(self.storage("Tempo", [netuid], to) or 0) or 360
+        xs, X = [], E
+        while X > frm:
+            xs.append(X)
+            X -= step
+        if baseline:
+            xs.append(frm)
+        return [[x, *self.pay_value(netuid, uid, x, which)] for x in sorted(set(xs))]
 
     # ------------------------------------------------------------------------------------------- epoch inputs
     def lean_inputs(self, netuid: int, E: int) -> EpochInputs:
@@ -220,6 +288,22 @@ class Archive:
         v = fn()
         p.write_text(json.dumps(v))
         return v
+
+
+# ----------------------------------------------------------------------------------------------- pay index lookup
+def series_pos(blocks, seen_until, tempo, block: int) -> int | None:
+    """Index of the epoch in force at `block` in a pay-index series (epoch blocks ascending, read up to seen_until), or
+    None when the series cannot answer: before its first epoch, past what was read, or a hole in the scan around that
+    block (two epochs further apart than tempo + 1: the scan missed one)."""
+    import bisect as _b
+    if blocks is None or len(blocks) == 0 or tempo is None or seen_until is None:
+        return None
+    if block < blocks[0] or block > int(seen_until):
+        return None
+    i = _b.bisect_right(blocks, block) - 1
+    if i + 1 < len(blocks) and blocks[i + 1] - blocks[i] > int(tempo) + 1:
+        return None
+    return i
 
 
 # ----------------------------------------------------------------------------------------------- ss58

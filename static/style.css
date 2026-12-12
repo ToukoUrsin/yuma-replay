@@ -22,6 +22,17 @@ a{color:var(--you);text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--you);outline-offset:2px}
 .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
 .top{border-bottom:1px solid var(--rule);background:var(--sheet)}
+/* the Yuma Debugger header (static/why/why.css), so /replay reads as one of its pages */
+.dbg-top{padding:18px 0 0}
+.dbg-row{display:flex;align-items:baseline;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.dbg-mark{font:600 19px/1 var(--cond);letter-spacing:.01em;color:var(--ink);text-decoration:none}
+.dbg-nav{display:flex;gap:18px;font:400 15px/1.4 var(--sans)}
+.dbg-nav a{color:var(--ink2);text-decoration:none}
+.dbg-nav a:hover,.dbg-nav a[aria-current]{color:var(--ink);text-decoration:underline}
+.dbg-sect{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;padding-top:10px;padding-bottom:10px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font:500 14px/1 var(--sans)}
+.dbg-sect a{color:var(--ink3,var(--ink2));text-decoration:none}
+.dbg-sect a:hover{color:var(--you)}
+.acc{font-size:.95rem;color:var(--ink2);max-width:64ch;margin:-16px 0 28px}
 .top-row{display:flex;align-items:baseline;gap:24px;padding-top:18px;padding-bottom:16px;flex-wrap:wrap}
 .mark{font:600 26px/1 var(--cond);letter-spacing:.01em;color:var(--ink);text-decoration:none;text-transform:uppercase}
 .tag{margin:0;color:var(--ink2);font-size:15px}

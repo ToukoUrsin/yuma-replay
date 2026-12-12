@@ -30,29 +30,52 @@ _PREFETCH: dict = {}
 
 # ============================================================================================ pay index
 class Index:
-    """Stored Incentive of every subnet at every epoch of the scan window (scripts/index/), plus head facts and drops."""
+    """Stored Incentive of every subnet at every epoch of the scan window (scripts/index/), plus head facts and drops.
+    The bundled copy (data/index/) is extended in the background while the app runs (IndexRefresher); the extended copy
+    is kept in the cache dir (index/) and used at the next start when it reaches further than the bundled one."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, live_root: Path | None = None):
         self.root = root
+        self.live_root = live_root
         self._meta = self._npz = None
         self._lock = threading.Lock()
+
+    def _read(self, root: Path):
+        p = root / "meta.json"
+        if not p.exists():
+            return None, {}
+        import numpy as np
+        meta = json.loads(p.read_text())
+        q = root / "pay.npz"
+        return meta, ({k: v for k, v in np.load(q).items()} if q.exists() else {})
 
     def _load(self):
         with self._lock:
             if self._meta is None:
-                p = self.root / "meta.json"
-                self._meta = json.loads(p.read_text()) if p.exists() else {"drops": [], "hotkeys": {}, "coverage": {}}
-                import numpy as np
-                q = self.root / "pay.npz"
-                self._npz = {k: v for k, v in np.load(q).items()} if q.exists() else {}
-                self._hk = {}
-                for n, hs in self._meta.get("hotkeys", {}).items():
-                    for u, h in enumerate(hs):
-                        if h:
-                            self._hk.setdefault(h, []).append((int(n), u))
-                self._drops_by = {}
-                for d in self._meta.get("drops", []):
-                    self._drops_by.setdefault((d["netuid"], d["uid"]), []).append(d)
+                meta, npz = self._read(self.root)
+                if self.live_root is not None:
+                    try:
+                        m2, z2 = self._read(self.live_root)
+                        if m2 and (m2.get("last_point") or 0) > ((meta or {}).get("last_point") or 0):
+                            meta, npz = m2, z2
+                    except Exception:  # noqa: BLE001 - a half-written live copy: the bundled one
+                        pass
+                self._set(meta or {"drops": [], "hotkeys": {}, "coverage": {}}, npz)
+
+    def _set(self, meta: dict, npz: dict):
+        hk, by = {}, {}
+        for n, hs in meta.get("hotkeys", {}).items():
+            for u, h in enumerate(hs):
+                if h:
+                    hk.setdefault(h, []).append((int(n), u))
+        for d in meta.get("drops", []):
+            by.setdefault((d["netuid"], d["uid"]), []).append(d)
+        self._meta, self._npz, self._hk, self._drops_by = meta, npz, hk, by
+
+    def swap(self, meta: dict, npz: dict):
+        """Replace the index with a refreshed one (one assignment each: readers see the old or the new copy)."""
+        with self._lock:
+            self._set(meta, npz)
 
     @property
     def meta(self) -> dict:
@@ -79,17 +102,10 @@ class Index:
         return self._drops_by.get((n, u), [])
 
     def _epoch_idx(self, n: int, block: int):
-        import numpy as np
         b = self._npz.get(f"b{n}")
         if b is None or not len(b):
             return None
-        tempo = int(self.meta["coverage"][str(n)]["tempo"])
-        if tempo < 180 or block < b[0] or block > int(self._npz[f"x{n}"][0]):
-            return None                       # sampled every 180 blocks: an epoch of a faster subnet could be missed
-        i = int(np.searchsorted(b, block, side="right")) - 1
-        if i + 1 < len(b) and b[i + 1] - b[i] > tempo + 1:
-            return None                       # a hole in the scan: let the archive answer
-        return i
+        return whydata.series_pos(b, int(self._npz[f"x{n}"][0]), int(self.meta["coverage"][str(n)]["tempo"]), block)
 
     def last_epoch(self, n: int, block: int) -> int | None:
         self._load()
@@ -110,10 +126,239 @@ class Index:
         if b is None or u >= 256:
             return None
         m = self._npz[f"i{n}"]
-        return {"blocks": [int(x) for x in b], "u16": [int(x) for x in m[:, u]]}
+        return {"blocks": [int(x) for x in b], "u16": [int(x) for x in m[:, u]], "seen_until": int(self._npz[f"x{n}"][0]),
+                "tempo": int(self.meta["coverage"][str(n)]["tempo"])}
 
 
-INDEX = Index(DATA / "index")
+# ============================================================================================ index refresh
+REFRESH_EVERY_S = float(os.environ.get("YR_INDEX_EVERY_S") or 900)   # a new pass this often while the app runs
+RETRY_S = 120.0                    # after a failed pass
+FACTS_EVERY_BLOCKS = 300           # hotkeys and registration blocks (the drop rule's "same holder") re-read this often
+MAX_POINTS = 1500                  # sample blocks per pass; a longer gap is closed over several passes
+DROP_MIN_U16, DROP_REL = 1000, 0.30  # scripts/index/merge.py's rule
+
+
+class ChainReader:
+    """Batched storage reads at past blocks from the public archive (the index scan's reads, scripts/index/)."""
+
+    def __init__(self):
+        import bittensor as bt
+        self.st = bt.Subtensor(os.environ.get("YR_NETWORK") or "archive")
+        self.requests = 0
+
+    def head(self) -> int:
+        return int(self.st.block)
+
+    def batch(self, block: int, item: str, params: list) -> list:
+        from bittensor._generated import storage as S
+        it = getattr(S.SubtensorModule, item)
+        for i, wait in enumerate((3, 10, 30, 0)):
+            try:
+                self.requests += 1
+                return self.st.at(block).query_batch(it, params)
+            except Exception:  # noqa: BLE001 - the archive refuses heavy use now and then: wait and retry, then give up
+                if not wait:
+                    raise
+                time.sleep(wait)
+
+
+def refresh_index(index: "Index", rd, now: float | None = None) -> dict:
+    """One incremental pass: read LastMechansimStepBlock and Incentive of every indexed subnet at every sample block after
+    what the index has read (180 blocks apart, or the tempo when shorter), append the new epochs, add the drops among
+    them (merge.py's rule), re-read hotkeys and registration blocks when they are older than FACTS_EVERY_BLOCKS, and
+    swap the result in. Returns counts."""
+    import numpy as np
+    from .chain import _plain, _vec
+    now = now or time.time()
+    index._load()
+    meta, npz = index._meta, index._npz
+    cov = meta.get("coverage") or {}
+    nets = sorted(int(n) for n in cov)
+    end = rd.head() - 3
+    tempo = {n: int((meta.get("tempo") or {}).get(str(n)) or cov[str(n)].get("tempo") or 360) for n in nets}
+    due: dict[int, list[int]] = {}
+    for n in nets:
+        g = max(1, min(180, tempo[n]))  # scripts/index/build_index.py's grid: 180 blocks, or the tempo when shorter
+        x0 = int(npz[f"x{n}"][0]) if f"x{n}" in npz else int(meta.get("last_point") or end)
+        for X in range(x0 + g, end + 1, g):
+            due.setdefault(X, []).append(n)
+    xs = sorted(due)[:MAX_POINTS]
+    new: dict[int, dict[int, list[int]]] = {}
+    last_x: dict[int, int] = {}
+    err = None
+    done = 0
+    for X in xs:
+        ns = due[X]
+        try:
+            lms = rd.batch(X, "LastMechansimStepBlock", [[n] for n in ns])
+            inc = rd.batch(X, "Incentive", [[n] for n in ns])
+        except Exception as e:  # noqa: BLE001 - keep what was read; the next pass continues from here
+            err = f"{type(e).__name__}: {str(e)[:160]}"
+            break
+        for n, l, i in zip(ns, lms, inc):
+            l = int(_plain(l) or 0)
+            if l:
+                new.setdefault(n, {})[l] = _vec(i)[:256]
+            last_x[n] = X
+        done += 1
+    hks = dict(meta.get("hotkeys") or {})
+    reg = dict(meta.get("reg") or {})
+    facts_at = int(meta.get("facts_head") or meta.get("head") or 0)
+    top = max(last_x.values(), default=0)
+    if top and top - facts_at > FACTS_EVERY_BLOCKS:
+        try:
+            for n in nets:
+                k = int(_plain(rd.batch(top, "SubnetworkN", [[n]])[0]) or 0)
+                if not k:
+                    continue
+                ps = [[n, u] for u in range(k)]
+                hks[str(n)] = [str(_plain(v) or "") for v in rd.batch(top, "Keys", ps)]
+                reg[str(n)] = [int(_plain(v) or 0) for v in rd.batch(top, "BlockAtRegistration", ps)]
+            facts_at = top
+        except Exception as e:  # noqa: BLE001 - the drops below then use the older facts
+            err = err or f"facts: {type(e).__name__}: {str(e)[:160]}"
+    arrays = dict(npz)
+    cov2 = {k: dict(v) for k, v in cov.items()}
+    owner = {int(k): v for k, v in (meta.get("owner_hotkey") or {}).items()}
+    mech = {int(k): int(v or 1) for k, v in (meta.get("mechanisms") or {}).items()}
+    cons = {int(k): str(v) for k, v in (meta.get("consensus") or {}).items()}
+    crf = {int(k): bool(v) for k, v in (meta.get("commit_reveal") or {}).items()}
+    added, drops = 0, []
+    for n in nets:
+        if n not in last_x:
+            continue
+        b_old = arrays.get(f"b{n}")
+        b_old = b_old if b_old is not None else np.zeros(0, dtype=np.int64)
+        tail = int(b_old[-1]) if len(b_old) else 0
+        eps = sorted(e for e in new.get(n, {}) if e > tail)
+        arrays[f"x{n}"] = np.array([last_x[n]], dtype=np.int64)
+        c = cov2.setdefault(str(n), {"epochs": 0, "first": eps[0] if eps else 0, "tempo": tempo[n], "gaps": 0})
+        c["seen_until"] = last_x[n]
+        if not eps:
+            continue
+        m_new = np.zeros((len(eps), 256), dtype=np.uint16)
+        l_new = np.zeros(len(eps), dtype=np.int16)
+        for i, e in enumerate(eps):
+            v = new[n][e]
+            m_new[i, :len(v)] = v
+            l_new[i] = len(v)
+        m_old = arrays.get(f"i{n}")
+        arrays[f"b{n}"] = np.concatenate([b_old, np.array(eps, dtype=np.int64)])
+        arrays[f"i{n}"] = np.concatenate([m_old, m_new]) if m_old is not None else m_new
+        arrays[f"l{n}"] = np.concatenate([arrays.get(f"l{n}", np.zeros(0, dtype=np.int16)), l_new])
+        c.update(epochs=len(arrays[f"b{n}"]), last=eps[-1])
+        added += len(eps)
+        # drops among the new epochs (and the last old one before them)
+        bl, M, L = arrays[f"b{n}"], arrays[f"i{n}"], arrays[f"l{n}"]
+        eligible = mech.get(n, 1) == 1 and cons.get(n, "Yuma") in ("Yuma", "0")
+        for i in range(max(0, len(b_old) - 1), len(bl) - 1):
+            e1, e2 = int(bl[i]), int(bl[i + 1])
+            if e2 - e1 > tempo[n] + 1 or not eligible:
+                continue
+            a1, a2 = M[i].astype(int), M[i + 1].astype(int)
+            k = int(min(L[i], L[i + 1]))
+            for u in np.nonzero((a1[:k] >= DROP_MIN_U16) & (a2[:k] <= (1 - DROP_REL) * a1[:k]))[0]:
+                u = int(u)
+                hk = (hks.get(str(n)) or [])[u] if u < len(hks.get(str(n)) or []) else ""
+                r = (reg.get(str(n)) or [])[u] if u < len(reg.get(str(n)) or []) else 0
+                if not hk or hk == owner.get(n) or not (0 < r <= e1):
+                    continue
+                drops.append({"netuid": n, "uid": u, "E1": e1, "E2": e2, "u16_E1": int(a1[u]), "u16_E2": int(a2[u]),
+                              "rel_drop": round(float(1 - a2[u] / a1[u]), 4), "hotkey": hk, "commit_reveal": crf.get(n, False)})
+    lp = max([int(meta.get("last_point") or 0)] + list(last_x.values()))
+    all_drops = sorted(drops + list(meta.get("drops") or []), key=lambda d: (-d["E2"], -(d["u16_E1"] - d["u16_E2"])))
+    meta2 = {**meta, "coverage": cov2, "hotkeys": hks, "reg": reg, "facts_head": facts_at, "drops": all_drops,
+             "last_point": lp, "head": max(int(meta.get("head") or 0), lp), "generated_at": int(now), "refreshed_at": int(now),
+             "points": int(meta.get("points") or 0) + done}
+    index.swap(meta2, arrays)
+    if index.live_root is not None and last_x:
+        try:
+            _save_index(index.live_root, meta2, arrays)
+        except Exception:  # noqa: BLE001 - kept in memory only
+            pass
+    return {"points_read": done,
+            "epochs_added": added, "drops_added": len(drops), "last_point": lp, "behind_head_blocks": max(0, end - lp),
+            "requests": getattr(rd, "requests", None), "error": err}
+
+
+def _save_index(root: Path, meta: dict, arrays: dict):
+    import numpy as np
+    root.mkdir(parents=True, exist_ok=True)
+    tmp = root / "pay.tmp.npz"
+    np.savez(tmp, **arrays)
+    tmp.replace(root / "pay.npz")
+    (root / "meta.tmp.json").write_text(json.dumps(meta, separators=(",", ":")))
+    (root / "meta.tmp.json").replace(root / "meta.json")
+
+
+class IndexRefresher:
+    """Keeps the pay index under about an hour behind the chain while the app runs: a pass at start, then every
+    REFRESH_EVERY_S, and on a request when the last pass is older than that (a suspended machine wakes on a request).
+    Pages say "updating" while a pass runs and always give the index's age."""
+
+    def __init__(self, index: "Index", reader=None):
+        self.index = index
+        self.reader = reader or ChainReader
+        self._rd = None
+        self._lock = threading.Lock()
+        self._loop = None
+        self.state = {"running": False, "started_at": None, "last_try_at": None, "last_ok_at": None, "error": None,
+                      "last": None}
+
+    def off(self) -> bool:
+        return os.environ.get("YUMA_WHY_OFFLINE") == "1" or os.environ.get("YR_INDEX_REFRESH") == "0"
+
+    def kick(self, force: bool = False) -> bool:
+        """Start a pass now if one is due (or force); True when a pass is running after the call."""
+        if self.off():
+            return False
+        with self._lock:
+            if self.state["running"]:
+                return True
+            wait = RETRY_S if self.state["error"] else REFRESH_EVERY_S
+            if not force and self.state["last_try_at"] and time.time() - self.state["last_try_at"] < wait:
+                return False
+            self.state.update(running=True, started_at=time.time(), last_try_at=time.time())
+        threading.Thread(target=self._run, daemon=True, name="index-refresh").start()
+        return True
+
+    def _run(self):
+        try:
+            if self._rd is None:
+                self._rd = self.reader()
+            r = refresh_index(self.index, self._rd)
+            self.state.update(last=r, error=r.get("error"))
+            if not r.get("error"):
+                self.state["last_ok_at"] = time.time()
+            print(json.dumps({"index_refresh": r}), flush=True)
+        except Exception as e:  # noqa: BLE001 - reported on the pages; the next pass retries
+            self._rd = None
+            self.state["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+            print(json.dumps({"index_refresh_error": self.state["error"]}), flush=True)
+        finally:
+            self.state["running"] = False
+
+    def start(self):
+        """A pass now, then one whenever due (checked every minute) while the machine runs."""
+        if self.off() or self._loop is not None:
+            return
+        def loop():
+            while True:
+                self.kick()
+                time.sleep(60)
+        self._loop = threading.Thread(target=loop, daemon=True, name="index-timer")
+        self._loop.start()
+
+    def view(self) -> dict:
+        m = self.index.meta
+        s = self.state
+        return {"updating": bool(s["running"]), "auto": not self.off(), "every_s": REFRESH_EVERY_S,
+                "last_point": m.get("last_point"), "refreshed_at": m.get("refreshed_at") or m.get("generated_at"),
+                "error": s["error"], "last_pass": s["last"]}
+
+
+INDEX = Index(DATA / "index", whydata.cache_dir() / "index")
+REFRESH = IndexRefresher(INDEX)
 
 
 class IndexedArchive(Archive):
@@ -211,23 +456,129 @@ def _key(n, u, e) -> str:
     return f"{n}_{u}_{e}"
 
 
-def find_result(n: int, u: int, e: int | None) -> dict | None:
-    if e is None:
-        ds = INDEX.drops_for(n, u)
-        if not ds:  # no indexed drop: the newest verdict on file for this UID, if any (e.g. a UID nobody weights)
-            have = sorted((int(p.stem.rsplit("_", 1)[1]), p) for d in _results_dirs() for p in d.glob(f"{n}_{u}_*.json"))
-            for _, p in reversed(have):
-                r = json.loads(p.read_text())
-                if not _stale_miner_answer(r):
-                    return r
+
+DEFAULT_WINDOW = 7 * 7200       # yumareplay.why.DEFAULT_WINDOW: the CLI's search window without --from
+FRESH_BLOCKS = 300              # the index answers "the last ~7 days" alone when it is at most this far behind (~1 h)
+
+
+def index_age_blocks() -> int | None:
+    """How far the index is behind now, in blocks (12 s each), from when its last point was read."""
+    t = INDEX.meta.get("refreshed_at") or INDEX.meta.get("generated_at")
+    return None if not t else max(0, int((time.time() - float(t)) / 12))
+
+
+def index_search(n: int, u: int) -> dict | None:
+    """`yuma why`'s search without --from/--to (the stored Incentive at every epoch of the last ~7 days, and the drop
+    yumareplay.why._falls picks: the newest fall of more than 30%, else the largest), answered from the pay index alone. None when the index cannot answer it: the subnet is not
+    indexed, or the index is more than FRESH_BLOCKS behind."""
+    from . import why as W
+    s = INDEX.series(n, u)
+    age = index_age_blocks()
+    if not s or not s["blocks"] or age is None or age > FRESH_BLOCKS:
+        return None
+    hs = INDEX.meta.get("hotkeys", {}).get(str(n)) or []
+    if u >= len(hs) or not hs[u]:
+        return None
+    to = s["seen_until"]
+    frm = to - DEFAULT_WINDOW
+    rg = (INDEX.meta.get("reg", {}).get(str(n)) or [])
+    reg = int(rg[u]) if u < len(rg) and rg[u] else 0
+    if reg and frm < reg:  # the window opens when this hotkey registered (why.identity does the same)
+        frm = reg
+    baseline = not (reg and frm <= reg)
+    if s["blocks"][0] - s["tempo"] > frm:  # an epoch of the window may be older than the index
+        return None
+    pts = [[b, v, "index"] for b, v in zip(s["blocks"], s["u16"]) if frm < b <= to]
+    if baseline:
+        i = whydata.series_pos(s["blocks"], s["seen_until"], s["tempo"], frm)
+        if i is None:
             return None
-        e = max(d["E2"] for d in ds)
+        pts.insert(0, [frm, s["u16"][i], "index"])
+    falls = W._falls(pts, W.MIN_REL_DROP)
+    out = {"from": frm, "to": to, "method": "scan", "which": "Incentive", "probes": [p[:2] for p in pts], "n_probes": len(pts),
+           "index_reads": len(pts), "archive_reads": 0, "min_rel_drop": W.MIN_REL_DROP, "min_u16_drop": W.MIN_U16_DROP,
+           "falls": falls[:5], "u16_from": pts[0][1] if pts else None, "u16_to": pts[-1][1] if pts else None,
+           "hotkey": hs[u], "registered_at": reg or None}
+    span = f"blocks {frm:,}..{to:,}: stored incentive read at {len(pts)} epochs from the pay index"
+    if falls:
+        f = falls[0]
+        E2 = f["to_block"]
+        i = s["blocks"].index(E2)
+        out["drop"] = {"E1": s["blocks"][i - 1] if i else f["from_block"], "E2": E2, "u16_E1": f["u16_from"], "u16_E2": f["u16_to"]}
+        out["text"] = W.search_text(span, falls, W.MIN_REL_DROP, E2)
+    else:
+        out["text"] = W.search_text(span, falls, W.MIN_REL_DROP, None, out["u16_from"], out["u16_to"])
+    return out
+
+
+_HK_SPAN = re.compile(r"has had hotkey (\S+) from block ([\d,]+) to ([\d,]+)\.")
+_NO_REVEALS = re.compile(r"checked 0 reveal\(s\) in blocks ([\d,]+)\.\.([\d,]+): each came in commit order")
+
+
+def normalise(r: dict) -> dict:
+    """Verdicts saved before 12 Dec 2026 carry two texts reworded since (the engine now writes the new ones):
+    "has had hotkey X from block A to B" (B was only the end of the 1-block window the page asked about) and
+    "checked 0 reveal(s) ...: each came in commit order" (nothing was checked)."""
+    s = json.dumps(r)
+    if "from block" not in s and "checked 0 reveal" not in s:
+        return r
+    reg = r.get("registered_at")
+    def hk(m):
+        return (f"has had hotkey {m.group(1)} since it registered at block {reg:,}." if reg
+                else f"held hotkey {m.group(1)} through the searched blocks {m.group(2)}..{m.group(3)}.")
+    def nr(m):
+        return f"no weight commit was revealed in blocks {m.group(1)}..{m.group(2)}, so there is no reveal order to check"
+    r = json.loads(s)
+    for c in r.get("checks") or []:
+        if isinstance(c.get("text"), str):
+            c["text"] = _NO_REVEALS.sub(nr, _HK_SPAN.sub(hk, c["text"]))
+    def walk(o):
+        if isinstance(o, dict):
+            return {k: (_NO_REVEALS.sub(nr, v) if isinstance(v, str) else walk(v)) for k, v in o.items()}
+        if isinstance(o, list):
+            return [walk(x) for x in o]
+        return o
+    return walk(r)
+
+
+def _auto_result(n: int, u: int) -> dict | None:
+    """A default-window verdict computed on this machine, while it is still about the newest blocks (its window ends
+    within FRESH_BLOCKS of the index's last point) and the same hotkey holds the UID."""
+    p = _results_dirs()[-1] / f"{n}_{u}_auto.json"
+    if not p.exists():
+        return None
+    r = json.loads(p.read_text())
+    to = (r.get("window") or {}).get("to") or (r.get("bisect") or {}).get("to") or 0
+    hk = INDEX.hotkey(n, u)
+    if (INDEX.meta.get("last_point") or 0) - to > FRESH_BLOCKS or (hk and r.get("hotkey") and hk != r.get("hotkey")):
+        return None
+    return r
+
+
+def default_answer(n: int, u: int) -> tuple[dict | None, int | None, dict | None]:
+    """What /why/n/u shows without ?e=: (verdict or None, epoch to explain or None, the search that picked it).
+    The search is yuma why's default over the last ~7 days (index_search). With the index fresh it is answered at once
+    and the verdict of that epoch is served (bundled or computed before) or computed; otherwise a default-window job
+    (key "auto") runs the same search with the index for what it covers and the archive for the rest."""
+    s = index_search(n, u)
+    if s is not None and s.get("drop"):
+        E2 = s["drop"]["E2"]
+        r = find_result(n, u, E2)
+        return (({**r, "search": s} if r is not None else None), E2, s)
+    r = _auto_result(n, u)
+    return r, None, s
+
+
+def find_result(n: int, u: int, e: int | None) -> dict | None:
+    """The verdict for epoch e (bundled, or computed here before); e None: the default answer (default_answer)."""
+    if e is None:
+        return default_answer(n, u)[0]
     for d in _results_dirs():
         p = d / f"{_key(n, u, e)}.json"
         if p.exists():
             r = json.loads(p.read_text())
             if not _stale_miner_answer(r):
-                return r
+                return normalise(r)
     return None
 
 
@@ -246,6 +597,8 @@ def save_result(res: dict, n: int, u: int, e_req: int | None):
     body = json.dumps(res, default=str)
     for e in {E2, e_req} - {None}:
         (rt / f"{_key(n, u, e)}.json").write_text(body)
+    if e_req is None:  # the default window: kept as the UID's newest answer (_auto_result)
+        (rt / f"{_key(n, u, 'auto')}.json").write_text(body)
 
 
 # ============================================================================================ jobs
@@ -272,8 +625,8 @@ def _run_job(job, arch):
             return super().identity()
 
         def bisect(self, uid, frm, to, *a, **kw):
-            what = "dividends" if kw.get("series") is not None else "pay"
-            push(f"Finding the epoch where {what} changed, blocks {frm:,} to {to:,}")
+            what = "dividends" if kw.get("which") == "Dividends" else "pay"
+            push(f"Reading the stored {what} at every epoch of blocks {frm:,} to {to:,}, to find where it dropped")
             return super().bisect(uid, frm, to, *a, **kw)
 
         def detect_role(self, uid, frm, to):
@@ -338,6 +691,8 @@ def _worker_loop():
             res = _run_job(job, arch)
             res.setdefault("timings", {})["server_wall_s"] = round(time.time() - job["started"], 2)
             save_result(res, job["netuid"], job["uid"], job["e"])
+            if job.get("search"):  # the default search that picked this epoch (not saved: it moves with the index)
+                res = {**res, "search": job["search"]}
             job.update(status="done", result=holder_note(res))   # the note is read at the head, never saved
             _push(job, "Done")
         except BaseException as ex:  # noqa: BLE001 - a failed job reports, the worker lives on
@@ -355,7 +710,7 @@ def _ensure_worker():
             _worker.start()
 
 
-def submit(n: int, u: int, e: int | None) -> dict:
+def submit(n: int, u: int, e: int | None, search: dict | None = None) -> dict:
     _ensure_worker()
     with _wlock:
         k = _key(n, u, e)
@@ -363,7 +718,7 @@ def submit(n: int, u: int, e: int | None) -> dict:
             return JOBS[BY_KEY[k]]
         jid = uuid.uuid4().hex[:12]
         job = {"id": jid, "key": k, "netuid": n, "uid": u, "e": e, "status": "queued", "steps": [], "queued_at": time.time(),
-               "started": time.time()}
+               "started": time.time(), "search": search}
         JOBS[jid] = job
         BY_KEY[k] = jid
         Q.put(jid)
@@ -471,6 +826,7 @@ def api_lookup(q: str = Query(""), netuid: int | None = Query(None, ge=0, le=409
     """Resolve the front door's input as typed: a hotkey (UIDs it holds at the chain head, and the ones it lost since
     the index was read), a coldkey (its hotkeys and their UIDs), or a subnet and UID in any common spelling, links
     included (yumareplay.whyask). "go" is the page to open when the answer is one UID."""
+    REFRESH.kick()
     q = q.strip()
     if re.fullmatch(r"\d{1,5}", q) and netuid is not None:
         _check_uid(netuid, int(q))
@@ -543,33 +899,42 @@ def _lookup_key(addr: str, netuid: int | None) -> dict:
                              "it has no drop this tool can explain; if later, type its old subnet and UID, e.g. \"SN34 86\".")
 
 
+def _answer(n: int, u: int, e: int | None):
+    """(verdict or None, epoch the job would explain, the default search) for /api/why with or without ?e=."""
+    if e is not None:
+        return find_result(n, u, e), e, None
+    return default_answer(n, u)
+
+
 @router.get("/api/why/{netuid}/{uid}")
 def api_why(netuid: int, uid: int, e: int | None = Query(None, ge=1)):
-    """A verdict if one is ready (bundled or computed here before); else {status: "none"} and the page starts a job."""
+    """A verdict if one is ready (bundled or computed here before); else {status: "none"} and the page starts a job.
+    Without ?e= the answer is about the newest blocks: yuma why's default search over the last ~7 days (index_search)."""
     if netuid == 0:
         raise HTTPException(404, whyask.ROOT_MSG)
-    r = find_result(netuid, uid, e)
+    REFRESH.kick()
+    r, target, s = _answer(netuid, uid, e)
+    base = {"series": INDEX.series(netuid, uid), "index": REFRESH.view()}
+    if s is not None:
+        base["search"] = s
     if r is not None:
-        return {"status": "done", "result": holder_note(r), "series": INDEX.series(netuid, uid)}
+        return {**base, "status": "done", "result": holder_note(r)}
     _check_uid(netuid, uid)
-    k = _key(netuid, uid, e)
+    k = _key(netuid, uid, target)
     if k in BY_KEY:
-        return {"status": "running", "job": _job_view(JOBS[BY_KEY[k]]), "series": INDEX.series(netuid, uid)}
-    return {"status": "none", "series": INDEX.series(netuid, uid)}
+        return {**base, "status": "running", "job": _job_view(JOBS[BY_KEY[k]])}
+    return {**base, "status": "none", "target": target}
 
 
 @router.post("/api/why/{netuid}/{uid}")
 def api_why_run(netuid: int, uid: int, e: int | None = Query(None, ge=1)):
-    """Start (or join) a server-side `yuma why` job for this UID; poll /api/job/{id}."""
-    r = find_result(netuid, uid, e)
+    """Start (or join) a server-side `yuma why` job for this UID; poll /api/job/{id}. Without ?e=: the epoch the default
+    search picks (index_search) when the index is fresh, else a job over the whole default window."""
+    r, target, s = _answer(netuid, uid, e)
     if r is not None:  # answered already (bundled or earlier on this machine): no new archive reads
         return {"id": None, "netuid": netuid, "uid": uid, "e": e, "status": "done", "steps": [], "elapsed_s": 0.0, "result": holder_note(r)}
     _check_uid(netuid, uid)
-    if e is None:
-        ds = INDEX.drops_for(netuid, uid)
-        if ds:
-            e = max(d["E2"] for d in ds)
-    return _job_view(submit(netuid, uid, e))
+    return _job_view(submit(netuid, uid, target, search=s))
 
 
 @router.get("/api/job/{jid}")
@@ -584,7 +949,7 @@ def api_job(jid: str):
 def api_issue(request: Request, netuid: int, uid: int, e: int | None = Query(None, ge=1)):
     """The verdict as GitHub issue markdown (the CLI's --md), linking back to this page."""
     from . import verdict as V
-    r = find_result(netuid, uid, e)
+    r = _answer(netuid, uid, e)[0]
     if r is None:
         raise HTTPException(404, "No verdict yet for this UID; open its page to run one.")
     return V.to_markdown(r, str(request.base_url).rstrip("/"))
@@ -593,10 +958,24 @@ def api_issue(request: Request, netuid: int, uid: int, e: int | None = Query(Non
 @router.get("/api/drops")
 def api_drops(limit: int = Query(100, ge=1, le=1000), netuid: int | None = Query(None, ge=0, le=4096)):
     """Recent real pay drops on finney found by the index scan, newest first, with whether a verdict is ready."""
+    REFRESH.kick()
     m = INDEX.meta
     ds = [d for d in m.get("drops", []) if netuid is None or d["netuid"] == netuid]
-    return {"head": m.get("head"), "generated_at": m.get("generated_at"), "first_point": m.get("first_point"),
-            "last_point": m.get("last_point"), "subnets": m.get("subnets"), "rule": m.get("rule"), "total": len(ds), "drops": [_drop_view(d) for d in ds[:limit]]}
+    return {"head": m.get("head"), "generated_at": m.get("refreshed_at") or m.get("generated_at"), "first_point": m.get("first_point"),
+            "last_point": m.get("last_point"), "subnets": m.get("subnets"), "rule": m.get("rule"), "total": len(ds),
+            "index": REFRESH.view(), "drops": [_drop_view(d) for d in ds[:limit]]}
+
+
+@router.get("/api/series/{netuid}/{uid}")
+def api_series(netuid: int, uid: int):
+    """One UID's stored Incentive at every indexed epoch ({blocks, u16, seen_until, tempo}): what `yuma why` reads
+    instead of one archive request per epoch (it then reads the drop it picks from the archive again)."""
+    s = INDEX.series(netuid, uid)
+    if s is None:
+        raise HTTPException(404, f"SN{netuid} UID {uid} is not in the pay index.")
+    m = INDEX.meta
+    return {**s, "netuid": netuid, "uid": uid, "first_point": m.get("first_point"), "last_point": m.get("last_point"),
+            "refreshed_at": m.get("refreshed_at") or m.get("generated_at")}
 
 
 @router.get("/api/engines")
@@ -632,6 +1011,7 @@ def warm():
             INDEX.meta
             if os.environ.get("YUMA_WHY_OFFLINE") != "1":
                 _ensure_worker()
+            REFRESH.start()
         except Exception:  # noqa: BLE001
             pass
     threading.Thread(target=go, daemon=True).start()

@@ -367,6 +367,7 @@ def rt481() -> dict:
             over += -dlt
     return {
         "source": [rel(fs), rel(ft), rel(PROOF / "block-timestamps.json")],
+        "script": "scripts/rt481_sweep.py",   # writes sweep.json from the archive; --check compares row by row
         "spec": 481, "first_block": first, "last_block": last, "blocks": last - first + 1,
         "first_utc": ts(first), "last_utc": ts(last),
         "days": round(days_between(first, last), 1),
