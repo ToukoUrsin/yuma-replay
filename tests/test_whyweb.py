@@ -417,3 +417,86 @@ def test_verdict_page_buttons_and_search(env):
     # the recorded SN34 verdict keeps the 11 bisect probes the page lists
     r = json.loads((WHYS / "34_86_9686953.json").read_text())
     assert r["bisect"]["n_probes"] == len(r["bisect"]["probes"]) == 11
+
+
+# ---- build 13: one story of how the epoch was found; validators get the dividend search; one rounding
+def test_present_calls_a_two_epoch_window_pinned():
+    """A verdict saved with a 1-2 block window (the page's old ?e= jobs) is shown as an epoch pinned by the link:
+    one Checks line that says so, the search panel gone, and a reproduce command that pins the same epoch."""
+    from yumareplay import whyweb as WW
+    r = json.loads((WHYS / "50_125_9695577.json").read_text())
+    r = {**r, "query": {**r["query"], "from_resolved": 9695576, "to_resolved": 9695577}, "search": {"method": "scan"},
+         "checks": r["checks"] + [{"code": "d", "status": "pass", "text": "Searched blocks 9,695,576..9,695,577: stored incentive "
+                                   "read at 2 epochs from the archive; no fall."}],
+         "bisect": {"from": 9695576, "to": 9695577, "u16_from": 0, "u16_to": 0, "probes": [], "n_probes": 0}}
+    p = WW.present(r)
+    assert p["bisect"]["method"] == "pinned" and p["bisect"]["pin_source"] == "link" and "search" not in p
+    d = [c for c in p["checks"] if c["code"] == "d"]
+    assert len(d) == 1 and d[0]["text"].startswith("Epoch 9,695,577 pinned by the link (?e=)") and "2 epochs" not in d[0]["text"]
+    assert p["reproduce"] == "yuma why 125 --netuid 50 --epoch 9695577"
+    blob = json.dumps(p)
+    assert "9,695,576..9,695,577" not in blob and "epochs read" not in blob
+
+
+def test_present_shows_the_default_search_everywhere(env):
+    """Without ?e= the default search picked the epoch: the Checks line, the panel and the reproduce command all tell
+    that search, not the 2-epoch read the job did."""
+    ww = env["ww"]
+    s = ww.index_search(34, 86)
+    r = ww.present(ww._load_result(34, 86, 9686953), s)
+    d = [c for c in r["checks"] if c["code"] == "d"]
+    assert len(d) == 1 and d[0]["text"] == s["text"] == r["bisect"]["text"] == r["search"]["text"]
+    assert r["reproduce"] == f"yuma why 86 --netuid 34 --from {s['from']} --to {s['to']}"
+    pinned = ww.find_result(34, 86, 9686953)       # the same verdict at ?e=: its own recorded bisect, its own command
+    assert "search" not in pinned or pinned["search"] is None
+
+
+def test_validator_gets_the_dividend_search_not_the_incentive_drop(env, monkeypatch):
+    """A validator's newest incentive drop (often its own self-weight) is not its question: /why/n/u for a validator
+    runs the default-window job, which searches its stored dividends at every epoch of the window."""
+    ww = env["ww"]
+    monkeypatch.setattr(ww, "role_of", lambda n, u: "validator")
+    r, target, s = ww.default_answer(34, 86)
+    assert r is None and target is None and s is None
+    j = env["client"].get("/api/why/34/86").json()
+    assert j["status"] in ("none", "running") and "search" not in j and j.get("target") is None
+    monkeypatch.setattr(ww, "role_of", lambda n, u: "miner")
+    assert ww.default_answer(34, 86)[1] == 9686953
+
+
+def test_stale_miner_answer_for_a_staked_validator():
+    from yumareplay import whyweb as WW
+    me = {"uid": 0, "role": "miner", "who_weights": {"top_validators": [{"uid": 0, "stake_share": 0.616}]}}
+    assert WW._stale_miner_answer(me)
+    assert not WW._stale_miner_answer({**me, "who_weights": {"top_validators": [{"uid": 0, "stake_share": 0.004}]}})
+    assert not WW._stale_miner_answer({**me, "role": "validator"})
+
+
+def test_one_rounding_everywhere():
+    """Lists and lookup write shares as the verdict does: one decimal, so 99.6% is never "100%"."""
+    from yumareplay import whyweb as WW
+    assert WW._pct(0.996) == "99.6%" and WW._pct(1.0) == "100%" and WW._pct(0.99951) == "100%" and WW._pct(0.5) == "50%"
+    steps = [{"input": ["row", v], "restored": x} for v, x in ((1, 0.4), (2, 0.7), (3, 0.9), (4, 0.996))]
+    r = {"verdict": {"class": "validator_weights_set"}, "minimal_set": {"steps": steps, "restored": 0.996}, "singles": []}
+    assert WW.short_line(r).endswith("undoing all 4 brings back 99.6%.")
+    js = (Path(WW.STATIC) / "why" / "why.js").read_text()
+    assert r'const pct = x => x == null ? "?" : (100 * x).toFixed(1).replace(/\.0$/, "") + "%";' in js
+    # the rows note counts what it hides, and never says "less than 1% each" over rows it shows
+    assert "bring back less than 1% each" not in js and "not listed, each bring" in js
+
+
+def test_issue_markdown_uses_https_behind_the_proxy(env):
+    t = env["client"].get("/api/why/34/86/issue.md", params={"e": 9686953}, headers={"x-forwarded-proto": "https"}).text
+    assert "Full trace: https://testserver/why/34/86?e=9686953" in t and "http://testserver" not in t
+
+
+def test_queue_wait_is_estimated(env):
+    ww = env["ww"]
+    ww.DURATIONS.clear()
+    ww.DURATIONS.extend([30.0, 40.0, 50.0])
+    now = time.time()
+    ahead = [{"status": "running", "started": now - 10}, {"status": "queued", "started": now}]
+    assert ww.wait_estimate(ahead) == 70        # 30 s left of a typical 40 s job, then one typical job
+    ww.DURATIONS.clear()
+    js = (Path(ww.STATIC) / "why" / "why.js").read_text()
+    assert "function queueText" in js and "Answers already computed never wait" in js

@@ -54,7 +54,7 @@ def test_sn34_uid86_single_reveal_native(arch):
     assert not a["ghost_check"]["is_ghost"]
     assert r["weight_history_reading"]["same_as_replay_top"] is True
     assert "blame" not in r["verdict"]["text"].lower()
-    assert "Validator UID 135 (91.3% of stake) revealed weights at block 9,686,602" in r["verdict"]["text"]
+    assert "Validator UID 135 (91.3% of active stake) revealed weights at block 9,686,602" in r["verdict"]["text"]
 
 
 def test_sn34_uid86_python_engine(arch):
@@ -215,3 +215,47 @@ def test_newest_major_drop_wins_over_a_larger_older_one():
     # no fall of more than 30% from >= 1,000: the largest fall is the pick
     f = W._falls([[1, 900], [2, 100], [3, 5000], [4, 4000]], W.MIN_REL_DROP)
     assert f[0]["to_block"] == 4 and not f[0]["major"]
+
+
+# ---- build 13: a pinned epoch is not a search; validators by permit and stake; why a set takes several inputs
+def test_pinned_epoch_reads_two_epochs_and_says_so(arch):
+    """--epoch (the page's ?e=) reads the pinned epoch and the one before it, calls that "pinned", never a search, and
+    the reproduce command pins the same epoch."""
+    need_runner("v499")
+    r = W.why(34, "86", arch=arch, pin=9686953)
+    b = r["bisect"]
+    assert b["method"] == "pinned" and b["n_probes"] == 2 and b["probes"] == [[9686593, 55704], [9686953, 0]]
+    assert b["text"].startswith("Epoch 9,686,953 pinned by --epoch: stored incentive 55,704 -> 0 u16")
+    assert "No search was run" in b["text"] and "search" not in b["text"].split("No search was run")[0]
+    d = [c for c in r["checks"] if c["code"] == "d"]
+    assert len(d) == 1 and d[0]["text"] == b["text"]
+    assert r["reproduce"] == "yuma why 86 --netuid 34 --epoch 9686953"
+    assert r["query"]["epoch"] == 9686953 and r["query"]["from"] is None
+    assert r["epochs"] == {"E1": 9686593, "E2": 9686953} and r["verdict"]["class"] == "validator_weights"
+
+
+def test_pinned_set_explains_the_kappa_crossing(arch):
+    """SN17 UID 43: two reveals, 0% each alone, 100% together. The verdict says why in plain words from the replay's
+    own numbers: the stake still weighting UID 43 is under kappa; the two validators' stake lifts it over."""
+    need_runner("v498")
+    r = W.why(17, "43", arch=arch, pin=9654930)
+    wt = r["verdict"]["why_together"]
+    assert "6.1% of active stake" in wt and "kappa (50.0%)" in wt and "(run_epoch.rs:1012)" in wt
+    assert "UID 251 and UID 42 together hold 51.1%" in wt and "either one alone leaves it under" in wt
+
+
+def test_pin_text_never_calls_two_epochs_a_search():
+    t = W.pin_text(100, 460, 5000, 4900, "dividends", "link", W.VAL_MIN_DROP)
+    assert t.startswith("Epoch 460 pinned by the link (?e=): stored dividends 5,000 -> 4,900 u16 from epoch 100 to 460")
+    assert "no fall of 5.0% or more" in t and "without ?e= the page searches the last ~7 days" in t
+    assert "epochs read" not in t and "Searched" not in t
+
+
+def test_role_rule_permit_and_material_stake_make_a_validator():
+    """SN7 UID 0 (permit, 61.6% of stake weight) earned incentive only from its own weight row: it is a validator, asked
+    about its dividends, not told "your pay fell to zero"."""
+    assert W.role_rule(True, 0.616, 0, 65535) == "validator"
+    assert W.role_rule(True, None, 0, 0) == "validator"            # permit, no incentive: validator
+    assert W.role_rule(False, 0.0, 120, 40) == "validator"         # more dividends than incentive
+    assert W.role_rule(True, 0.004, 0, 5000) == "miner"            # a permit on a sliver of stake: still a miner
+    assert W.role_rule(False, 0.0, 0, 5000) == "miner"

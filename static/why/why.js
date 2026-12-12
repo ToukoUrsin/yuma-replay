@@ -73,6 +73,7 @@ const SIDE = {
   consensus_clipped: ["them", "Too little validator stake weights this UID to clear consensus, so its weight is clipped to zero."],
   validator_weights: ["them", "A validator changed its weights."],
   validator_weights_set: ["them", "Several validators changed their weights; together they explain it."],
+  self_weight: ["you", "This UID's incentive came from its own weight row (self-weight): validator pay is dividends, not this."],
   validator_stake: ["them", "A validator's stake changed."],
   activity_cutoff: ["them", "A validator stopped setting weights and went past the activity cutoff."],
   ghost_commit: ["them", "A validator's commit-reveal reveal changed its weights."],
@@ -94,7 +95,7 @@ const SIDE = {
 };
 const CHECK = {d: "Drop search", a: "Registration", b: "Immunity", c: "Who weights you", g: "Your reveals", "e-hyper": "Hyperparameters", "e-runtime": "Runtime",
   "e-activity": "Activity cutoff", "e-clipping": "Consensus clipping", honesty: "Weight history",
-  "v-active": "Permit and activity", "v-trust": "Validator trust", "v-stake": "Stake"};
+  "v-active": "Permit and activity", "v-trust": "Validator trust", "v-stake": "Stake", "v-self": "Self-weight"};
 const isVal = res => res.role === "validator";
 // a validator verdict names its side itself (your own row vs another validator's)
 const sideOf = res => { const v = res.verdict || {}; return v.side && v.side !== "mixed" ? v.side : (SIDE[v.class] || [])[0]; };
@@ -139,22 +140,27 @@ function evidence(res) {
   let rows = singles.filter(s => inSet.has(JSON.stringify(s.input)) || Math.abs(s.restored) >= 0.01).slice(0, 5);
   if (!rows.length && singles.length) rows = singles.slice(0, 1);
   if (!rows.length) return "";
-  const rest = singles.length - rows.length, val = isVal(res), me = val ? res.uid : null;
+  const shown = new Set(rows), hidden = singles.filter(s => !shown.has(s));
+  const restBig = hidden.filter(s => Math.abs(s.restored) >= 0.01).length, restSmall = hidden.length - restBig;
+  const val = isVal(res), me = val ? res.uid : null;
   const what = val ? "dividends" : "pay";
   let h = `<h2>What brings the ${what} back</h2><p class="muted" style="margin:-6px 0 14px;max-width:42em">Epoch ${fmt(res.epochs.E2)} replayed with one input set back to how it was at epoch ${fmt(res.epochs.E1)}; ${singles.length} changed inputs tested, the ones that matter shown. Restored = share of the drop brought back (over 100%: more than the drop). u16 = the ${val ? "Dividends" : "Incentive"} value the chain stores, out of 65,535.</p>
-  <div class="tscroll"><table class="t"><thead><tr><th>Input undone</th><th class="r hide-s">Stake</th>${val ? "" : '<th class="r">Weight on you<br><span class="muted">share of its row</span></th>'}<th class="r">${val ? "Dividends" : "Pay"} restored</th></tr></thead><tbody>`;
+  <div class="tscroll"><table class="t"><thead><tr><th>Input undone</th><th class="r hide-s">Active stake</th>${val ? "" : '<th class="r">Weight on you<br><span class="muted">share of its row</span></th>'}<th class="r">${val ? "Dividends" : "Pay"} restored</th></tr></thead><tbody>`;
   for (const s of rows) {
     const w = s.w_uid_E1 != null ? `${(+s.w_uid_E1).toFixed(3)} → ${(+s.w_uid_E2).toFixed(3)}` : "";
-    h += `<tr><td>${esc(inputName(s.input, me))}${s.hotkey ? `<br><span class="hk">${esc(short(s.hotkey))}</span>` : ""}</td>
+    const stk = s.stake_share_E2 != null ? pct(s.stake_share_E2) : "";
+    h += `<tr><td>${esc(inputName(s.input, me))}${s.hotkey ? `<br><span class="hk">${esc(short(s.hotkey))}</span>` : ""}${stk ? `<span class="show-s muted">${stk} of active stake</span>` : ""}</td>
       <td class="r hide-s">${s.stake_share_E2 != null ? pct(s.stake_share_E2) : ""}</td>${val ? "" : `<td class="r">${w}</td>`}
       <td class="r"><span class="big">${pct(s.restored)}</span><br><span class="muted">${fmt(s.u16)} u16</span></td></tr>`;
   }
   const span = val ? 2 : 3;
   if (ms.size > 1) {
     const last = ms.steps[ms.steps.length - 1];
-    h += `<tr><td colspan="${span}"><b>Together:</b> ${ms.steps.map(s => esc(inputName(s.input, me))).join(" + ")}</td><td class="r"><span class="big">${pct(ms.restored)}</span><br><span class="muted">${fmt(last.u16)} u16</span></td></tr>`;
+    h += `<tr><td colspan="${span}" class="tog"><b>Together:</b> ${ms.steps.map(s => esc(inputName(s.input, me))).join(" + ")}</td><td class="r"><span class="big">${pct(ms.restored)}</span><br><span class="muted">${fmt(last.u16)} u16</span></td></tr>`;
   }
-  if (rest > 0) h += `<tr><td colspan="${span + 1}" class="muted">${rest} other changed input${rest === 1 ? "" : "s"} bring back less than 1% each.</td></tr>`;
+  const restTxt = [restBig ? `${restBig} more changed input${restBig === 1 ? "" : "s"}, not listed, bring${restBig === 1 ? "s" : ""} back 1% or more alone (the JSON has every one)` : "",
+    restSmall ? `${restSmall} other changed input${restSmall === 1 ? "" : "s"}, not listed, each bring${restSmall === 1 ? "s" : ""} back less than 1% alone` : ""].filter(Boolean).join("; ");
+  if (restTxt) h += `<tr><td colspan="${span + 1}" class="muted tog">${restTxt}.</td></tr>`;
   return h + "</tbody></table></div>";
 }
 
@@ -163,7 +169,7 @@ function whoWeights(res) {
   if (!w || (res.singles || []).length) return "";
   const hist = w.history || {};
   let h = `<h2>Who weights you</h2><p class="muted" style="margin:-6px 0 14px;max-width:42em">Top validators by stake at epoch ${fmt(w.epoch)}, as the epoch read them${w.src && w.src.weights_norm ? ` (${esc(w.src.weights_norm)})` : ""}. Kappa ${pct(w.kappa)}.</p>
-  <div class="tscroll"><table class="t"><thead><tr><th>Validator</th><th class="r">Stake</th><th class="r hide-s">UIDs weighted</th><th class="r">Weight on you<br><span class="muted">share of its row</span></th>${Object.keys(hist).length ? '<th class="r">Samples with weight on you</th>' : ""}</tr></thead><tbody>`;
+  <div class="tscroll"><table class="t"><thead><tr><th>Validator</th><th class="r">Active stake</th><th class="r hide-s">UIDs weighted</th><th class="r">Weight on you<br><span class="muted">share of its row</span></th>${Object.keys(hist).length ? '<th class="r">Samples with weight on you</th>' : ""}</tr></thead><tbody>`;
   const crm = new Map((w.cr_masked || []).map(x => [x.uid, x]));
   // Rows that matter: validators with weight on you, masked by commit-reveal, or holding 1%+ of stake; at most 5.
   const tv = (w.top_validators || []).filter(v => v.w_raw_on_uid > 0 || crm.has(v.uid) || v.stake_share >= 0.01).slice(0, 5);
@@ -248,6 +254,10 @@ function searchView(res) {
   const E2 = res.epochs && res.epochs.E2;
   const what = s.which === "Dividends" ? "dividends" : "incentive";
   let intro, rows = s.probes || [];
+  if (s.method === "pinned") {  // the epoch came with the link (?e=): no search ran, so none is shown as one
+    const li = rows.map(([b, v]) => `<li class="hit"><span class="mono">${fmt(b)}</span><span>${fmt(v)}</span></li>`).join("");
+    return `<h2>Epoch pinned by the link</h2><p class="detail">${esc(s.text || "")} <a href="${location.pathname}">Search the last ~7 days instead</a>.</p>${li ? `<ol class="probes" aria-label="Epoch block · stored ${what} (u16)"><li class="ph"><span>Epoch block</span><span>stored ${what} (u16)</span></li>${li}</ol>` : ""}`;
+  }
   if (s.method === "scan") {
     intro = esc(s.text || "");
   } else if (rows.length) {
@@ -352,15 +362,16 @@ function headline(res) {
   const at2 = ` at epoch ${fmt(E2)}`;
   if (["validator_weights", "activity_cutoff", "ghost_commit"].includes(c) && s0) {
     return [`Validator UID ${s0.input[1]} ${act(s0.input[1], s0)}, and your pay ${fell}.`,
-      `That validator holds ${pct(s0.stake_share_E2 ?? s0.stake_share_E1)} of stake. Undoing that one change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
+      `That validator holds ${pct(s0.stake_share_E2 ?? s0.stake_share_E1)} of active stake. Undoing that one change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
   }
+  if (c === "self_weight") return [`UID ${uid}'s stored incentive ${fell}${at2}: it was self-weight, not miner pay.`, text];
   if (c === "validator_stake" && s0) return [`Validator UID ${s0.input[1]}'s stake changed, and your pay ${fell}.`,
-    `Its share of stake went ${pct(s0.stake_share_E1)} → ${pct(s0.stake_share_E2)}. Undoing that change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
+    `Its share of active stake went ${pct(s0.stake_share_E1)} → ${pct(s0.stake_share_E2)}. Undoing that change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
   if ((c === "validator_weights_set" || c === "mixed") && ms.steps) {
     const ids = ms.steps.map(s => s.input[0] === "row" || s.input[0] === "stake" ? "UID " + s.input[1] : s.input[1]);
     const list = ids.length > 1 ? ids.slice(0, -1).join(", ") + " and " + ids[ids.length - 1] : ids[0];
     return [`${ids.length} validators changed their weights together, and your pay ${fell}.`,
-      `No single validator explains it: undoing any one change brings back at most ${pct(s0 ? s0.restored : 0)}. Validators ${list} changed their weights before epoch ${fmt(E2)}; undoing those ${ids.length} changes brings back ${pct(ms.restored)}.`];
+      `No single validator explains it: undoing any one change brings back at most ${pct(s0 ? s0.restored : 0)}. Validators ${list} changed their weights at or before epoch ${fmt(E2)}; undoing those ${ids.length} changes brings back ${pct(ms.restored)}.`];
   }
   if (c === "hyperparameter" && s0) return [`The subnet changed ${s0.name}, and your pay ${fell}.`,
     `${s0.name} went ${s0.E1} → ${s0.E2}. Undoing that change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
@@ -376,15 +387,15 @@ function headline(res) {
     const hist = ww.history || {}, k = top.length && hist[String(top[0].uid)] ? hist[String(top[0].uid)].sampled_blocks.length : 0;
     const ns = [...new Set(top.map(t => t.n_weighted))];
     return [`No validator weights UID ${uid}, so it earns nothing.`,
-      `The top ${top.length} validators hold ${pct(share)} of stake and each weight ${ns.length === 1 ? fmt(ns[0]) : fmt(Math.min(...ns)) + "–" + fmt(Math.max(...ns))} other UIDs${k ? `; none had weight on you at any of ${k} sampled blocks` : ", none of them you"}.`];
+      `The top ${top.length} validators hold ${pct(share)} of active stake and each weight ${ns.length === 1 ? fmt(ns[0]) : fmt(Math.min(...ns)) + "–" + fmt(Math.max(...ns))} other UIDs${k ? `; none had weight on you at any of ${k} sampled blocks` : ", none of them you"}.`];
   }
   if (c === "consensus_clipped") return [`Too little validator stake weights UID ${uid}, so consensus clips its weight to zero.`,
-    `Only ${pct(ww.stake_weighting_uid)} of validator stake weights UID ${uid}, below the ${pct(ww.kappa)} that consensus needs, so the epoch clips every weight on it to zero.`];
+    `Only ${pct(ww.stake_weighting_uid)} of active stake weights UID ${uid}, below the ${pct(ww.kappa)} that consensus needs, so the epoch clips every weight on it to zero.`];
   if (c === "commit_reveal_mask") {
     const m = ww.cr_masked || [], share = m.reduce((a, x) => a + x.stake_share, 0);
     const reg = (res.registered_at != null) ? ` at block ${fmt(res.registered_at)}` : "";
     return [`Validators weight UID ${uid}, but the epoch drops those weights until their older commits are revealed.`,
-      `${m.length === 1 ? "A validator" : m.length + " validators"} holding ${pct(share)} of stake weight UID ${uid}, but each still had a weight commit pending from before you registered${reg}. They count once those older commits are revealed.`];
+      `${m.length === 1 ? "A validator" : m.length + " validators"} holding ${pct(share)} of active stake weight UID ${uid}, but each still had a weight commit pending from before you registered${reg}. They count once those older commits are revealed.`];
   }
   if (c === "weights_masked") return [`Validators' weights on UID ${uid} do not count: the epoch masks them.`,
     "They were set before you registered, or come from validators without a permit."];
@@ -414,7 +425,7 @@ function renderVerdict(res, el, extra = {}) {
     <p class="who"><b>SN${res.netuid} · UID ${esc(res.uid ?? res.query.who)}</b>${hk ? `<span class="mono">${esc(hk)}</span>` : ""}${res.epochs && res.epochs.E2 ? `<span>epoch ${blk(res.epochs.E2)}${agoText(res.epochs.E2) ? " · " + ago(res.epochs.E2) : ""}</span>` : ""}</p>
     ${res.holder_change ? `<p class="err holder">${esc(res.holder_change.text)}</p>` : ""}
     ${sideHtml(v.class, res)}
-    <p class="verdict">${esc(head)}</p>${more ? `<p class="detail verdict-more">${esc(more)}</p>` : ""}
+    <p class="verdict">${esc(head)}</p>${more ? `<p class="detail verdict-more">${esc(more)}</p>` : ""}${v.why_together ? `<p class="detail verdict-more why-together">${esc(v.why_together)}</p>` : ""}
     ${pay.E1 && pay.E2 ? (isVal(res)
       ? `<p class="paychg">Dividends ${fmt(pay.E1.chain_u16)} → ${fmt(pay.E2.chain_u16)} (u16 of 65,535, on chain)${pay.E1.replay_rao != null && pay.E2.replay_rao != null ? ` · ${fmt(pay.E1.replay_rao)} → ${fmt(pay.E2.replay_rao)} rao validator emission per epoch (replay)` : ""}</p>`
       : `<p class="paychg">Incentive ${fmt(pay.E1.chain_u16)} → ${fmt(pay.E2.chain_u16)} (u16 of 65,535, on chain)${pay.E1.chain_rao != null && pay.E2.chain_rao != null ? ` · ${fmt(pay.E1.chain_rao)} → ${fmt(pay.E2.chain_rao)} rao per epoch` : ""}</p>`) : ""}
@@ -543,7 +554,14 @@ function firstView(f) {
   return `<section class="first" aria-label="First read"><p class="first-tag">First read, proof running · ${(+f.elapsed_s).toFixed(1)} s · storage only</p>
     ${(f.lines || []).map(l => `<p class="verdict">${esc(l)}</p>`).join("")}
     ${checks ? `<ul class="first-checks">${checks}</ul>` : ""}
-    <p class="hint">${esc(f.note || "")}</p></section>`;
+    ${f.stake_note ? `<p class="hint">${esc(f.stake_note)}</p>` : ""}<p class="hint">${esc(f.note || "")}</p></section>`;
+}
+
+// one replay runs at a time on this server: say where this question is in line and about how long until it starts
+function queueText(job) {
+  const k = job.ahead || 1, w = job.wait_s;
+  const est = w == null ? "" : w < 60 ? `, about ${Math.max(5, Math.round(w / 5) * 5)} s` : `, about ${Math.round(w / 60)} min`;
+  return `In line: number ${k + 1}, ${k} question${k > 1 ? "s" : ""} ahead (one replay runs at a time here)${est} until this one starts. Answers already computed never wait.`;
 }
 
 function runView(job, el, n, u) {
@@ -551,7 +569,7 @@ function runView(job, el, n, u) {
   el.innerHTML = `<div class="run" aria-live="polite"><p class="who"><b>SN${n} · UID ${u}</b></p>${firstView(job.first)}
     <p class="verdict">${job.first ? "Proof running: r" : "R"}erunning the epoch in subtensor's own code. A new question reads about 250 stored values from the public chain archive, which rate-limits heavy use: usually about a minute, sometimes several when the archive is busy.</p>
     <p class="clock">${job.elapsed_s.toFixed(0)} s</p><div class="bar" role="progressbar" aria-label="Steps done"><i style="width:${Math.min(92, 8 + steps.length * 12)}%"></i></div>
-    <ol>${job.status === "queued" ? `<li><span class="t">0 s</span>Waiting for ${job.ahead || 1} question${job.ahead > 1 ? "s" : ""} ahead</li>` : ""}${steps.map(s => `<li><span class="t">${s.t.toFixed(1)} s</span>${esc(s.text)}</li>`).join("")}</ol></div>`;
+    <ol>${job.status === "queued" ? `<li><span class="t">0 s</span>${queueText(job)}</li>` : ""}${steps.map(s => `<li><span class="t">${s.t.toFixed(1)} s</span>${esc(s.text)}</li>`).join("")}</ol></div>`;
 }
 
 async function poll(job, el, n, u) {

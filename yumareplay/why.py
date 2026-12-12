@@ -45,6 +45,11 @@ MIN_REL_DROP = 0.10
 MAJOR_REL, MAJOR_MIN_U16 = 0.30, 1000   # the pay index's drop rule: the newest such fall is the one explained                # a miner's incentive counts as dropped when it falls by at least this share in one epoch
 MIN_U16_DROP = 10                  # ... and by at least this many u16 (65,535 = all of it): rounding jitter is no drop
 TINY_W = 5e-5                      # a weight below this share of a validator's row (about 3/65,535) does not count
+MATERIAL_STAKE = 0.01              # a UID with a validator permit and at least this share of stored stake weight is asked
+                                   # about as a validator (its dividends), whatever incentive its own self-weight brings it
+STAKE_NOTE = ("Stake weight in this first read is the StakeWeight the chain stored, shared over permitted validators; the proof "
+              "uses the epoch's active stake, which leaves out validators past the activity cutoff, so the same validator "
+              "can hold a larger share there.")
 
 # Hyperparameters (subnet-keyed and global) whose change between E1 and E2 is tried as a single input on the native
 # engine. Everything else keyed by the subnet is chain state that moves every block (emission, prices, outputs).
@@ -724,17 +729,105 @@ def _falls(pts: list, min_rel: float) -> list[dict]:
     return sorted(out, key=lambda f: (0, -f["to_block"], 0) if f["major"] else (1, -f["fall"], -f["to_block"]))
 
 
+def role_rule(permit: bool, stake_share: float | None, dividends: int, incentive: int) -> str:
+    """Which question a UID gets. A validator is paid in dividends: a UID is asked about as one when it earns more
+    dividends than incentive, or holds a validator permit and either earns no incentive or holds material stake
+    (MATERIAL_STAKE of the stored stake weight; such a UID's incentive usually comes from its own self-weight)."""
+    if dividends > incentive:
+        return "validator"
+    if permit and (incentive == 0 or (stake_share or 0.0) >= MATERIAL_STAKE):
+        return "validator"
+    return "miner"
+
+
+PIN_WORDS = {"link": "pinned by the link (?e=)", "--epoch": "pinned by --epoch"}
+
+
+def pin_text(E1: int | None, E2: int, a: int, b: int, what: str = "incentive", source: str = "--epoch",
+             min_rel: float = MIN_REL_DROP) -> str:
+    """The drop-search line when the epoch was given (a page link's ?e=, the CLI's --epoch): no search ran, so it says
+    which epoch was pinned and what the stored value did there, never a 1-2 epoch "search"."""
+    d = a - b
+    fell = d > 0 and d >= MIN_U16_DROP and d >= min_rel * a
+    prev = f"epoch {E1:,}" if E1 else "the epoch before"
+    tail = f", a fall of {_pct(d / a)}" if fell else f"; no fall of {_pct(min_rel)} or more"
+    other = "without ?e= the page" if source == "link" else "without --epoch, yuma why"
+    return (f"Epoch {E2:,} {PIN_WORDS.get(source, 'pinned by ' + source)}: stored {what} {_fmt(a)} -> {_fmt(b)} u16 from {prev} "
+            f"to {E2:,}{tail}. No search was run; {other} searches the last ~7 days for the newest drop.")
+
+
+def _input_name(inp, uid, val: bool) -> str:
+    k, v = inp[0], inp[1]
+    if k == "row":
+        return "your own weights" if val and v == uid else f"UID {v}"
+    if k == "stake":
+        return "your own stake" if val and v == uid else f"UID {v}'s stake"
+    if k == "bonds":
+        return "your own bond row" if v == uid else f"UID {v}'s bonds"
+    return str(v) if k == "hyper" else "the runtime"
+
+
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def together_text(res: dict) -> str | None:
+    """Plain words for why the smallest set that brings the pay back needs several inputs, from the replay's own numbers.
+    When the set is validators who stopped weighting a miner and the numbers show a kappa crossing (the stake still
+    weighting it is under kappa, so consensus is 0 and its weight is clipped; the set's stake lifts it over kappa and no
+    smaller part of the set does), it says so; otherwise it gives each input's share alone against the share together."""
+    ms = res.get("minimal_set") or {}
+    steps = ms.get("steps") or []
+    if not ms.get("reached") or len(steps) < 2:
+        return None
+    uid, val = res.get("uid"), res.get("role") == "validator"
+    E2 = (res.get("epochs") or {}).get("E2")
+    singles = {tuple(s["input"]): s for s in res.get("singles") or []}
+    rows = [singles.get(tuple(st["input"])) for st in steps]
+    if any(s is None for s in rows):
+        return None
+    names = [_input_name(st["input"], uid, val) for st in steps]
+    k = len(steps)
+    ww = res.get("who_weights") or {}
+    kappa, base = ww.get("kappa"), ww.get("stake_weighting_uid")
+    if (not val and kappa and base is not None and ww.get("consensus_uid") == 0 and E2
+            and all(st["input"][0] == "row" for st in steps)
+            and all((s.get("w_uid_E1") or 0) > 0 and (s.get("w_uid_E2") or 0) == 0 for s in rows)):
+        shares = [s.get("stake_share_E2") or s.get("stake_share_E1") or 0.0 for s in rows]
+        tot = sum(shares)
+        if base < kappa <= base + tot and base + tot - min(shares) < kappa:
+            src = (ww.get("src") or {}).get("clipped")
+            alone = "either one alone leaves it under" if k == 2 else "leaving out any one of them leaves it under"
+            return (f"Why it takes {k}: at epoch {E2:,} the validators still weighting UID {uid} held {_pct(base)} of active stake, "
+                    f"under kappa ({_pct(kappa)}), so its consensus was 0 and every weight on it was clipped"
+                    + (f" ({src})" if src else "") + f". {_and(names)} together hold {_pct(tot)}: with their earlier weights back, "
+                    f"{_pct(base + tot)} weights it, over kappa; {alone}.")
+    alone = [s.get("restored") or 0.0 for s in rows]
+    cur = ms.get("restored") or 0.0
+    txt = (f"Why it takes {k}: no input brings back {_pct(TARGET)} alone ("
+           + "; ".join(f"{n} alone {_pct(a)}" for n, a in zip(names, alone)) + f"); together they bring back {_pct(cur)}")
+    if cur > sum(alone) + 0.01:
+        txt += f", more than their shares alone add up to ({_pct(sum(alone))}): they act together, not one by one"
+    return txt + "."
+
+
 # ================================================================================================ main analysis
 class Why:
     def __init__(self, netuid: int, who: str, frm: int | None = None, to: int | None = None, engine: str = "auto",
-                 arch: Archive | None = None, on_first=None, first_only: bool = False, role: str | None = None):
+                 arch: Archive | None = None, on_first=None, first_only: bool = False, role: str | None = None,
+                 pin: int | None = None, pin_source: str = "--epoch"):
+        # pin: explain this epoch (and the one before it) without searching: the CLI's --epoch, the page's ?e=
+        self.pin, self.pin_source = pin, pin_source
+        if pin is not None:
+            frm, to = pin - 1, pin
         self.netuid, self.who, self.frm, self.to, self.want = netuid, str(who), frm, to, engine
         self.role_req = role               # "miner" / "validator" forces the side; None: decided from the chain
         self.arch = arch or Archive()
         self.on_first = on_first          # called with the phase-1 answer (first read) before the replay starts
         self.first_only = first_only      # stop after phase 1
         self.t = {}
-        self.res: dict = {"schema": SCHEMA, "netuid": netuid, "query": {"who": str(who), "from": frm, "to": to, "engine": engine},
+        self.res: dict = {"schema": SCHEMA, "netuid": netuid, "query": {"who": str(who), "from": None if pin else frm,
+                                                                         "to": None if pin else to, "epoch": pin, "engine": engine},
                           "checks": [], "verdict": None}
 
     def _tick(self, name, t0):
@@ -861,7 +954,7 @@ class Why:
                                "w_raw_on_uid": v["w_raw_on_uid"]} for v in crm]
         if crm and share_crm >= share_w:
             reg = view.get("uid_registered_at")
-            per = "; ".join(f"UID {v['uid']} ({_pct(v['stake_share'])} of stake, {_pct(v['w_raw_on_uid'])} of its row on you"
+            per = "; ".join(f"UID {v['uid']} ({_pct(v['stake_share'])} of active stake, {_pct(v['w_raw_on_uid'])} of its row on you"
                             + (f", commit pending since block {v['pending_commit_block']:,}" if v.get("pending_commit_block") else "") + ")"
                             for v in crm[:4])
             rest = (f" Only {_pct(share_w)} of active stake still reaches you." if weighting else " No other validator's weight reaches you.")
@@ -873,7 +966,7 @@ class Why:
             return "commit_reveal_mask", txt, facts
         if not weighting:
             if raw_only:
-                why = "; ".join(f"UID {v['uid']} ({_pct(v['stake_share'])} of stake) " +
+                why = "; ".join(f"UID {v['uid']} ({_pct(v['stake_share'])} of active stake) " +
                                 ("set its weights before you registered, so the epoch drops them as outdated"
                                  if v["outdated_on_uid"] else "is not active / has no permit") for v in raw_only[:4])
                 txt = (f"No active validator's weight reaches UID {uid} at epoch {E:,}: their weights on you are masked{cite('weights_outdate_mask')}. {why}.")
@@ -988,9 +1081,10 @@ class Why:
                          f"row at epoch {E_to:,}. Top by stake weight: {top}.")
             else:
                 small = lambda x: "<0.1%" if 0 < x < 0.0005 else _pct(x)
-                top = "; ".join(f"UID {v['uid']} ({_pct(v['stake_share'])} of stake, {small(v['w_on_uid'])} of its row)" for v in w[:4])
+                top = "; ".join(f"UID {v['uid']} ({_pct(v['stake_share'])} of stake weight, {small(v['w_on_uid'])} of its row)" for v in w[:4])
                 L.append(f"{len(w)} of {len(vs)} validators, holding {_pct(share)} of stake weight, have UID {uid} in their stored "
                          f"Weights row at epoch {E_to:,}: {top}.")
+                f["stake_note"] = STAKE_NOTE
             if pair:
                 E1, E2 = pair
                 i1, i2 = A.incentive(n, E1), A.incentive(n, E2)
@@ -1041,8 +1135,15 @@ class Why:
         except CacheMiss:  # offline without these reads cached: the miner question, as before
             return "miner"
         g = lambda v: (v[uid] or 0) if v and uid < len(v) else 0
+        try:
+            sw = A.vec("StakeWeight", [n], to)
+            share = g(sw) / float(sum(sw)) if sw and sum(sw) else 0.0
+        except CacheMiss:  # offline without the read cached: the rule without the stake test
+            share = None
         d, i = max(g(d_to), g(d_fr)), max(g(i_to), g(i_fr))
-        return "validator" if d > i or (g(perm) and i == 0) else "miner"
+        self.res["role_facts"] = {"block": to, "permit": bool(g(perm)), "stake_weight_share": share, "dividends_u16": d,
+                                  "incentive_u16": i, "material_stake": MATERIAL_STAKE}
+        return role_rule(bool(g(perm)), share, d, i)
 
     def validator_first_read(self, uid, hk, E_to, pair, t_all) -> dict:
         """Phase 1 for a validator: its stored Dividends, ValidatorTrust, permit and stake weight, no replay."""
@@ -1057,6 +1158,7 @@ class Why:
             f["lines"].append(f"Validator UID {uid} at epoch {E_to:,} (stored): dividends {_fmt(g(dv))}/65,535 (u16), validator trust "
                               f"{_fmt(g(vt))}/65,535 (u16), {'validator permit' if g(pm) else 'NO validator permit'}, "
                               f"{_pct(g(sw) / tot)} of stake weight.")
+            f["stake_note"] = STAKE_NOTE
             if pair:
                 E1, E2 = pair
                 d1, d2 = A.vec("Dividends", [n], E1), A.vec("Dividends", [n], E2)
@@ -1072,7 +1174,7 @@ class Why:
     def run_validator(self, uid, hk, frm, to, E_to, t_all) -> dict:
         A, n = self.arch, self.netuid
         t0 = time.time()
-        pair, bis = (self.bisect(uid, frm, to, which="Dividends", min_rel=VAL_MIN_DROP) if frm < E_to
+        pair, bis = (self.bisect(uid, frm, to, which="Dividends", min_rel=VAL_MIN_DROP) if frm < E_to or self.pin is not None
                      else (None, {"from": frm, "to": to}))
         bis["series"] = "Dividends"
         self._tick("bisect_s", t0)
@@ -1083,6 +1185,7 @@ class Why:
             self.on_first(first)
         if self.first_only:
             return self.finish(t_all)
+        self.self_weight_check(uid, E_to)
         if self.validator_ghost(uid, hk, E_to):
             return self.finish(t_all)
         self.res["bisect"] = bis
@@ -1152,6 +1255,30 @@ class Why:
         self._tick("counterfactual_s", t0)
         return self.finish(t_all)
 
+    def self_weight_check(self, uid, E):
+        """A validator's UID can also carry stored incentive, usually from weighting itself. Say where it comes from, so
+        it is never read as miner pay."""
+        try:
+            inc = self.arch.incentive(self.netuid, E)
+            vs = self.stored_rows(E, uid)
+        except CacheMiss:
+            return
+        i = (inc[uid] or 0) if inc and uid < len(inc) else 0
+        if not i:
+            return
+        on = [v for v in vs if v["w_on_uid"] > 0]
+        own = [v for v in on if v["uid"] == uid]
+        if own and len(on) == 1:
+            txt = (f"UID {uid}'s stored incentive at epoch {E:,} ({_fmt(i)}/65,535 u16) comes only from its own weight row: it "
+                   f"weights itself ({_pct(own[0]['w_on_uid'])} of its row) and no other validator weights it. That is self-weight, "
+                   f"not miner pay; a validator's pay is its dividends.")
+            self.res["self_weight"] = {"epoch": E, "incentive_u16": i, "w_on_self": own[0]["w_on_uid"]}
+        else:
+            txt = (f"UID {uid} also has stored incentive {_fmt(i)}/65,535 u16 at epoch {E:,}, from {len(on)} validator row(s) that "
+                   f"weight it" + (" (its own row among them)" if own else "") + "; a validator's pay is its dividends, so this page "
+                   f"explains its dividends.")
+        self.check("v-self", "info", txt)
+
     def validator_checks(self, uid, me1, me2, v2):
         src = v2.get("src", {})
         cite = lambda k: f" ({src[k]})" if src.get(k) else ""
@@ -1185,6 +1312,9 @@ class Why:
         frm, to = bis.get("from"), bis.get("to")
         rng = (f" Dividends did not fall by {_pct(VAL_MIN_DROP)} or more from one epoch to the next between blocks {frm:,} and "
                f"{to:,} ({bis.get('n_probes', '?')} epochs read)." if bis.get("u16_from") is not None else "")
+        if bis.get("method") == "pinned":
+            rng = (f" At the pinned epoch {E2:,} its stored dividends went {_fmt(bis['u16_from'])} -> {_fmt(bis['u16_to'])} u16 from "
+                   f"the epoch before, less than a {_pct(VAL_MIN_DROP)} fall.")
         u = lambda m: _fmt(m["vtrust_u16"]) if m.get("vtrust_u16") is not None else _fmt(round((m.get("vtrust") or 0) * 65535))
         if div_u16 > 0:
             txt = (f"UID {uid} is a validator on SN{n} ({_pct(me.get('stake_share'))} of active stake): it is paid in dividends, not miner "
@@ -1236,7 +1366,7 @@ class Why:
             if inp[0] in ("row", "stake", "bonds"):
                 if inp[1] == uid:
                     return {"row": "Your own validator row", "stake": "Your own", "bonds": "Your own"}[inp[0]]
-                return f"Validator UID {inp[1]} ({_pct(s.get('stake_share_E2') or s.get('stake_share_E1'))} of stake)"
+                return f"Validator UID {inp[1]} ({_pct(s.get('stake_share_E2') or s.get('stake_share_E1'))} of active stake)"
             return "The subnet" if inp[0] == "hyper" else "The chain"
 
         def phrase(s):
@@ -1291,6 +1421,8 @@ class Why:
         answer is the UID's latest drop, as on the hosted page), else the largest one (_falls)."""
         A, n = self.arch, self.netuid
         min_rel = MIN_REL_DROP if min_rel is None else min_rel
+        if self.pin is not None:
+            return self.pinned(uid, to, which, min_rel)
         reg = self.res.get("registered_at") or 0
         # when the window starts at this hotkey's registration, the value stored at frm was the previous holder's
         baseline = not (reg and frm <= reg)
@@ -1326,6 +1458,37 @@ class Why:
         self.check("d", "info", bis["text"])
         return (E1, E2), bis
 
+    def pinned(self, uid, to, which: str, min_rel: float):
+        """The drop "search" when the epoch is given (--epoch, the page's ?e=): no search. The stored value at the pinned
+        epoch E2 and at the block before it (which still holds the epoch before, E1), so the pair is E1 -> E2 whether or
+        not it fell; a fall of at least min_rel (and MIN_U16_DROP) is replayed, anything else is said as it is."""
+        A, n = self.arch, self.netuid
+        E2 = A.last_epoch(n, to)
+        pts = A.pay_points(n, uid, E2 - 1, E2, which, baseline=True)
+        a, b = pts[0][1], pts[-1][1]
+        try:
+            E1 = A.last_epoch(n, E2 - 1)
+        except CacheMiss:
+            E1 = None
+        nidx = sum(1 for p in pts if p[2] == "index")
+        what = "dividends" if which == "Dividends" else "incentive"
+        d = a - b
+        fell = bool(E1) and d > 0 and d >= MIN_U16_DROP and d >= min_rel * a
+        fall = {"from_block": E1, "to_block": E2, "u16_from": a, "u16_to": b, "fall": d}
+        if fell:
+            fall["major"] = _major(fall)
+        bis = {"from": E1 or E2 - 1, "to": E2, "method": "pinned", "pinned": E2, "pin_source": self.pin_source, "which": which,
+               "u16_from": a, "u16_to": b, "probes": [[E1 or E2 - 1, a], [E2, b]], "n_probes": 2, "index_reads": nidx,
+               "archive_reads": len(pts) - nidx, "min_rel_drop": min_rel, "min_u16_drop": MIN_U16_DROP,
+               "falls": [fall] if fell else [],
+               "text": pin_text(E1, E2, a, b, what, self.pin_source, min_rel)}
+        if not fell:
+            self.check("d", "pass", bis["text"])
+            return None, bis
+        bis["drop"] = {"E1": E1, "E2": E2, "u16_E1": a, "u16_E2": b}
+        self.check("d", "info", bis["text"])
+        return (E1, E2), bis
+
     # ------------------------------------------------------------------ run
     def run(self) -> dict:
         t_all = time.time()
@@ -1340,7 +1503,7 @@ class Why:
         if self.res["role"] == "validator":
             return self.run_validator(uid, hk, frm, to, E_to, t_all)
         t0 = time.time()
-        pair, bis = self.bisect(uid, frm, to) if frm < E_to else (None, {"from": frm, "to": to})
+        pair, bis = self.bisect(uid, frm, to) if frm < E_to or self.pin is not None else (None, {"from": frm, "to": to})
         self._tick("bisect_s", t0)
         # ---- phase 1: the first read from storage, out before any replay
         t0 = time.time()
@@ -1428,7 +1591,7 @@ class Why:
             nb = len(facts["history"][str(top[0])]["sampled_blocks"]) if top else 0
             if never and cls_c == "nobody_weights_you" and len(never) == len(top):
                 share = sum(t["stake_share"] for t in facts["top_validators"] if t["uid"] in never)
-                extra = (f" None of the top {len(never)} validators ({_pct(share)} of stake) weighted UID {uid} at any of "
+                extra = (f" None of the top {len(never)} validators ({_pct(share)} of active stake) weighted UID {uid} at any of "
                          f"{nb} sampled blocks from {lo:,} to {E2:,}.")
             else:
                 parts = []
@@ -1452,9 +1615,19 @@ class Why:
             return self.finish(t_all)
         if not E1:
             u = c2
-            self.verdict("no_drop", f"No pay drop for UID {uid} between blocks {frm:,} and {to:,}: its stored incentive did not "
-                         f"fall by {_pct(bis.get('min_rel_drop') or MIN_REL_DROP)} or more from one epoch to the next "
-                         f"({bis.get('n_probes', '?')} epochs read). At epoch {E2:,} it is {_fmt(u) if u is not None else '?'} u16.")
+            rel = _pct(bis.get('min_rel_drop') or MIN_REL_DROP)
+            if bis.get("drop"):  # it fell, but the epoch before belonged to the UID's previous holder
+                txt = (f"UID {uid}'s hotkey registered at block {self.res.get('registered_at') or 0:,}, after epoch "
+                       f"{bis['drop']['E1']:,}: the pay stored there was the previous holder's, so there is no earlier pay of "
+                       f"this hotkey to compare. At epoch {E2:,} it is {_fmt(u) if u is not None else '?'} u16.")
+            elif bis.get("method") == "pinned":
+                txt = (f"No pay drop for UID {uid} at the pinned epoch {E2:,}: its stored incentive went {_fmt(bis['u16_from'])} -> "
+                       f"{_fmt(bis['u16_to'])} u16 from the epoch before, less than a {rel} fall.")
+            else:
+                txt = (f"No pay drop for UID {uid} between blocks {frm:,} and {to:,}: its stored incentive did not fall by {rel} or "
+                       f"more from one epoch to the next ({bis.get('n_probes', '?')} epochs read). At epoch {E2:,} it is "
+                       f"{_fmt(u) if u is not None else '?'} u16.")
+            self.verdict("no_drop", txt)
             return self.finish(t_all)
         # ---- (d) counterfactuals
         t0 = time.time()
@@ -1638,8 +1811,10 @@ class Why:
 
         def who(s):
             inp = s["input"]
+            if inp[0] == "row" and inp[1] == uid:
+                return f"UID {uid}'s own validator row (self-weight)"
             if inp[0] in ("row", "stake"):
-                return f"Validator UID {inp[1]} ({_pct(s.get('stake_share_E2') or s.get('stake_share_E1'))} of stake)"
+                return f"Validator UID {inp[1]} ({_pct(s.get('stake_share_E2') or s.get('stake_share_E1'))} of active stake)"
             return "The subnet" if inp[0] == "hyper" else "The chain"
 
         rao_txt = lambda r: f", {_fmt(r['rao'])} rao" if r.get("rao") is not None else ""
@@ -1653,6 +1828,11 @@ class Why:
                 cls = "ghost_commit"; txt += " " + ghost["text"] + "."
             if top["input"][0] == "row" and top.get("active_E1") and top.get("active_E2") is False:
                 cls = "activity_cutoff"
+            if top["input"][0] == "row" and top["input"][1] == uid:
+                cls = "self_weight"
+                txt = (f"UID {uid}'s stored incentive fell at epoch {E2:,} ({drop_txt}) because its own weight row on itself changed: "
+                       f"that incentive was self-weight (a validator weighting its own UID), not miner pay. Undoing its own row "
+                       f"brings back {_pct(top['restored'])} ({_fmt(top['u16'])} u16{rao_txt(top)}). A validator's pay is its dividends.")
             self.verdict(cls, txt, single_cause=True)
         elif steps and cur >= TARGET:
             ss = {tuple(s["input"]): s for s in singles}
@@ -1696,13 +1876,22 @@ class Why:
         E = (self.res.get("epochs") or {}).get("E2")
         cmd = f"yuma why {self.who} --netuid {self.netuid}"
         q = self.res["query"]
-        if q.get("from_resolved") is not None:
+        if self.pin is not None:
+            cmd += f" --epoch {self.pin}"
+        elif q.get("from_resolved") is not None:
             cmd += f" --from {q['from_resolved']} --to {q['to_resolved']}"
+        v = self.res.get("verdict")
+        if v and (v.get("class", "").endswith("_set") or v.get("class") == "mixed"):
+            wt = together_text(self.res)
+            if wt:
+                v["why_together"] = wt
         self.res["reproduce"] = cmd
         self.res["link"] = "{base_url}" + f"/why/{self.netuid}/{uid}" + (f"?e={E}" if E else "")
         return self.res
 
 
 def why(netuid: int, who: str, frm: int | None = None, to: int | None = None, engine: str = "auto",
-        arch: Archive | None = None, on_first=None, first_only: bool = False) -> dict:
-    return Why(netuid, who, frm, to, engine, arch, on_first=on_first, first_only=first_only).run()
+        arch: Archive | None = None, on_first=None, first_only: bool = False, pin: int | None = None,
+        pin_source: str = "--epoch", role: str | None = None) -> dict:
+    return Why(netuid, who, frm, to, engine, arch, on_first=on_first, first_only=first_only, role=role,
+               pin=pin, pin_source=pin_source).run()

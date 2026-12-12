@@ -6,7 +6,7 @@ reads cached on disk. Pay history (bisect) is read from the bundled pay index (d
 """
 from __future__ import annotations
 
-import json, os, queue, re, threading, time, uuid
+import collections, json, os, queue, re, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -555,24 +555,179 @@ def _auto_result(n: int, u: int) -> dict | None:
     return r
 
 
+def role_of(n: int, u: int) -> str | None:
+    """"validator" or "miner" for SN n UID u at the chain head (yumareplay.why.role_rule on the head's permit, stake
+    weight, dividends and incentive); None when the head does not answer."""
+    from . import why as W
+    r = HEAD.roles(n)
+    if not r:
+        return None
+    g = lambda k: (r[k][u] or 0) if u < len(r[k]) else 0
+    tot = float(sum(r["stake_weight"]))
+    return W.role_rule(bool(g("permit")), g("stake_weight") / tot if tot else 0.0, g("dividends"), g("incentive"))
+
+
 def default_answer(n: int, u: int) -> tuple[dict | None, int | None, dict | None]:
     """What /why/n/u shows without ?e=: (verdict or None, epoch to explain or None, the search that picked it).
     The search is yuma why's default over the last ~7 days (index_search). With the index fresh it is answered at once
     and the verdict of that epoch is served (bundled or computed before) or computed; otherwise a default-window job
-    (key "auto") runs the same search with the index for what it covers and the archive for the rest."""
+    (key "auto") runs the same search with the index for what it covers and the archive for the rest.
+    A validator is asked about its dividends, which the pay index does not hold: its answer is always the
+    default-window job, which searches the stored dividends at every epoch of the window."""
+    def validator():
+        r = _auto_result(n, u)
+        return (present(normalise(r)) if r is not None and r.get("role") == "validator" else None), None, None
+    if role_of(n, u) == "validator":
+        return validator()
     s = index_search(n, u)
     if s is not None and s.get("drop"):
         E2 = s["drop"]["E2"]
-        r = find_result(n, u, E2)
-        return (({**r, "search": s} if r is not None else None), E2, s)
+        r = _load_result(n, u, E2)
+        if r is not None and r.get("role") == "validator":  # the incentive search found a validator's self-weight
+            return validator()
+        return (present(r, s) if r is not None else None), E2, s
     r = _auto_result(n, u)
-    return r, None, s
+    return (present(normalise(r)) if r is not None else None), None, s
+
+
+_BETWEEN_N = re.compile(r"between blocks [\d,]+ and ([\d,]+): (its stored \w+) did not fall by ([\d.]+%) or more from one epoch to "
+                        r"the next \([12] epochs? read\)")
+_DIV_BETWEEN = re.compile(r"Dividends did not fall by ([\d.]+%) or more from one epoch to the next between blocks [\d,]+ and "
+                          r"([\d,]+) \([12] epochs? read\)")
+_SPAN = re.compile(r"(?:the searched |searched )?blocks ([\d,]+)\.\.([\d,]+)")
+_STAKE = re.compile(r"(\d+(?:\.\d+)?%) of stake([),])")
+
+
+def _num(s: str) -> int:
+    return int(s.replace(",", ""))
+
+
+def _walk_str(o, f):
+    if isinstance(o, str):
+        return f(o)
+    if isinstance(o, dict):
+        return {k: (v if k in ("trace", "series", "probes") else _walk_str(v, f)) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_walk_str(x, f) for x in o]
+    return o
+
+
+def _window(r: dict):
+    q = r.get("query") or {}
+    if q.get("epoch") is not None:
+        return q["epoch"] - 1, q["epoch"]
+    f, t = q.get("from_resolved"), q.get("to_resolved")
+    if f is None or t is None:
+        b = r.get("bisect") or {}
+        f, t = b.get("from"), b.get("to")
+    return f, t
+
+
+def _set_d(checks: list, status: str, text: str) -> list:
+    out = [c for c in checks if c.get("code") != "d"]
+    at = next((i for i, c in enumerate(checks) if c.get("code") == "d"), None)
+    at = len([c for c in checks[:at] if c.get("code") != "d"]) if at is not None else 0
+    out.insert(at, {"code": "d", "status": status, "text": text})
+    return out
+
+
+def present(r: dict | None, search: dict | None = None) -> dict | None:
+    """One story of how the epoch was found, whatever engine version wrote the verdict.
+
+    - The default search (index_search) picked this epoch: the search is shown everywhere (How the epoch was found,
+      the Checks line, the reproduce command over the same blocks).
+    - The epoch was given (?e=, --epoch) or the run read only the epoch and the one before it (verdicts saved before
+      the engine said so): "epoch pinned by the link", never a one- or two-epoch "search", and the reproduce command
+      is `--epoch E`.
+    Also labels every stake share by what it is: active stake in the proof (the epoch's own stake, run_epoch.rs), stake
+    weight in the first read (StakeWeight as stored), and adds the plain-words "why it takes N" to a multi-input set."""
+    from . import why as W
+    if not r or not isinstance(r, dict) or r.get("schema") is None and r.get("netuid") is None:
+        return r
+    r = dict(r)
+    n, who = r.get("netuid"), (r.get("query") or {}).get("who", r.get("uid"))
+    base = f"yuma why {who} --netuid {n}"
+    E = r.get("epochs") or {}
+    checks = [dict(c) for c in r.get("checks") or []]
+    val = r.get("role") == "validator"
+    if val and (r.get("search") or {}).get("which") == "Incentive":
+        r.pop("search")   # an incentive search says nothing about a validator's dividends
+    if search is not None and search.get("drop") and E.get("E2") and search["drop"]["E2"] == E["E2"] and not val:
+        r["search"] = search
+        r["bisect"] = dict(search)
+        checks = _set_d(checks, "info", search.get("text") or "")
+        r["reproduce"] = f"{base} --from {search['from']} --to {search['to']}"
+    else:
+        f, t = _window(r)
+        b = dict(r.get("bisect") or {})
+        if b.get("method") == "pinned":
+            r.pop("search", None)
+            t = b.get("pinned") or t
+            r["reproduce"] = f"{base} --epoch {t}"
+        elif f is not None and t is not None and 0 < t - f <= 2:
+            which = b.get("which") or ("Dividends" if val else "Incentive")
+            what = "dividends" if which == "Dividends" else "incentive"
+            pay = r.get("pay") or {}
+            a, z = b.get("u16_from"), b.get("u16_to")
+            if a is None or z is None:
+                a, z = (pay.get("E1") or {}).get("chain_u16"), (pay.get("E2") or {}).get("chain_u16")
+            E1 = E.get("E1") or (b.get("drop") or {}).get("E1")
+            rel = W.VAL_MIN_DROP if which == "Dividends" else W.MIN_REL_DROP
+            if a is not None and z is not None:
+                text = W.pin_text(E1, t, a, z, what, "link", rel)
+                probes = [[E1 or t - 1, a], [t, z]]
+            else:
+                text = (f"Epoch {t:,} {W.PIN_WORDS['link']}. No search was run; without ?e= the page searches the last ~7 days "
+                        f"for the newest drop.")
+                probes = []
+            fell = bool(E.get("E1")) and a is not None and z is not None and a > z
+            r["bisect"] = {**{k: v for k, v in b.items() if k not in ("probes", "text", "falls")}, "from": E1 or t - 1, "to": t,
+                           "method": "pinned", "pinned": t, "pin_source": "link", "which": which, "u16_from": a, "u16_to": z,
+                           "probes": probes, "n_probes": len(probes), "text": text}
+            r.pop("search", None)
+            checks = _set_d(checks, "info" if fell else "pass", text)
+            r["reproduce"] = f"{base} --epoch {t}"
+
+            def pin_words(s: str) -> str:
+                s = _BETWEEN_N.sub(lambda m: f"at the pinned epoch {m.group(1)}: {m.group(2)} did not fall by {m.group(3)} or more "
+                                   f"from the epoch before", s)
+                s = _DIV_BETWEEN.sub(lambda m: f"At the pinned epoch {m.group(2)} its stored dividends did not fall by {m.group(1)} "
+                                     f"or more from the epoch before", s)
+                return _SPAN.sub(lambda m: (f"the pinned epoch {m.group(2)}" if 0 <= _num(m.group(2)) - _num(m.group(1)) <= 2
+                                            else m.group(0)), s)
+            r = _walk_str(r, pin_words)
+            checks = _walk_str(checks, pin_words)
+    r["checks"] = [{**c, "text": _STAKE.sub(r"\1 of active stake\2", c["text"])} if isinstance(c.get("text"), str) else c
+                   for c in checks]
+    v = r.get("verdict")
+    if isinstance(v, dict):
+        v = dict(v)
+        if isinstance(v.get("text"), str):
+            v["text"] = _STAKE.sub(r"\1 of active stake\2", v["text"])
+        if not v.get("why_together") and (str(v.get("class", "")).endswith("_set") or v.get("class") == "mixed"):
+            wt = W.together_text(r)
+            if wt:
+                v["why_together"] = wt
+        r["verdict"] = v
+    fr = r.get("first_read")
+    if isinstance(fr, dict):
+        fr = dict(fr)
+        fr["lines"] = [_STAKE.sub(r"\1 of stake weight\2", x) if isinstance(x, str) else x for x in fr.get("lines") or []]
+        fr.setdefault("stake_note", W.STAKE_NOTE)
+        r["first_read"] = fr
+    return r
+
 
 
 def find_result(n: int, u: int, e: int | None) -> dict | None:
     """The verdict for epoch e (bundled, or computed here before); e None: the default answer (default_answer)."""
     if e is None:
         return default_answer(n, u)[0]
+    return present(_load_result(n, u, e))
+
+
+def _load_result(n: int, u: int, e: int) -> dict | None:
+    """The saved verdict for epoch e as stored (normalised, not yet presented), None when there is none or it is stale."""
     for d in _results_dirs():
         p = d / f"{_key(n, u, e)}.json"
         if p.exists():
@@ -583,12 +738,16 @@ def find_result(n: int, u: int, e: int | None) -> dict | None:
 
 
 def _stale_miner_answer(r: dict) -> bool:
-    """A verdict from before validator UIDs were asked about their dividends: the miner question on a UID that is itself
-    a staked validator (it listed itself among the validators that do not weight it)."""
-    if r.get("role"):
+    """A verdict that asked the miner question of a UID that is itself a staked validator: from before validator UIDs
+    were asked about their dividends (no role: it listed itself among the validators), or from before a permitted UID
+    with material stake counted as a validator whatever its self-weight brings it (role "miner", yet it holds
+    MATERIAL_STAKE or more of active stake itself)."""
+    from . import why as W
+    if r.get("role") == "validator" or (r.get("query") or {}).get("role"):
         return False
     tv = (r.get("who_weights") or {}).get("top_validators") or []
-    return any(t.get("uid") == r.get("uid") and (t.get("stake_share") or 0) > 0 for t in tv)
+    least = W.MATERIAL_STAKE if r.get("role") == "miner" else 0.0
+    return any(t.get("uid") == r.get("uid") and (t.get("stake_share") or 0) > least for t in tv)
 
 
 def save_result(res: dict, n: int, u: int, e_req: int | None):
@@ -605,6 +764,8 @@ def save_result(res: dict, n: int, u: int, e_req: int | None):
 JOBS: dict[str, dict] = {}
 BY_KEY: dict[str, str] = {}
 Q: "queue.Queue[str]" = queue.Queue()
+DURATIONS: "collections.deque[float]" = collections.deque(maxlen=20)   # seconds the last jobs took, for the wait estimate
+TYPICAL_JOB_S = 40.0   # before any job ran here: a replay with its archive reads usually takes 20-60 s
 _worker = None
 _wlock = threading.Lock()
 
@@ -653,6 +814,7 @@ def _run_job(job, arch):
     W.attribute_row = attribute_row
     try:
         frm, to = window_for(n, u, e)
+        pin = e if e is not None and frm is None else None
         if e is not None:  # the index names both epochs already: start their dumps now, beside the identity checks
             E2 = INDEX.last_epoch(n, e)
             E1 = INDEX.last_epoch(n, E2 - 1) if E2 else None
@@ -660,16 +822,16 @@ def _run_job(job, arch):
         def on_first(f):
             job["first"] = f
             push(f"First read ready ({f['elapsed_s']:.1f} s); proof running")
-        res = WebWhy(n, str(u), frm, to, "auto", arch, on_first=on_first).run()
+        res = WebWhy(n, str(u), frm, to, "auto", arch, on_first=on_first, pin=pin, pin_source="link").run()
     finally:
         W.attribute_row = orig
     return res
 
 
 def window_for(n: int, u: int, e: int | None):
-    """Blocks the engine searches. With an epoch E: [E-1, E], so the bisect lands on E at once (the block before an
-    epoch still holds the previous epoch's stored pay). Without: the CLI's default (the last ~7 days to the head)."""
-    return (e - 1, e) if e is not None else (None, None)
+    """Blocks the engine searches: (None, None), the CLI's default (the last ~7 days to the head). With an epoch E
+    there is no search: the job pins E (yuma why --epoch E reads E and the epoch before it)."""
+    return None, None
 
 
 def _worker_loop():
@@ -691,9 +853,9 @@ def _worker_loop():
             res = _run_job(job, arch)
             res.setdefault("timings", {})["server_wall_s"] = round(time.time() - job["started"], 2)
             save_result(res, job["netuid"], job["uid"], job["e"])
-            if job.get("search"):  # the default search that picked this epoch (not saved: it moves with the index)
-                res = {**res, "search": job["search"]}
-            job.update(status="done", result=holder_note(res))   # the note is read at the head, never saved
+            DURATIONS.append(time.time() - job["started"])
+            # the default search that picked this epoch is shown, not saved: it moves with the index
+            job.update(status="done", result=holder_note(present(res, job.get("search"))))   # the note is read at the head
             _push(job, "Done")
         except BaseException as ex:  # noqa: BLE001 - a failed job reports, the worker lives on
             job.update(status="error", error=f"{type(ex).__name__}: {str(ex)[:300]}")
@@ -725,10 +887,23 @@ def submit(n: int, u: int, e: int | None, search: dict | None = None) -> dict:
         return job
 
 
+def wait_estimate(ahead: list[dict]) -> int:
+    """Seconds until a queued job starts: what the running job has left and a typical job for each one queued before
+    it, a typical job being the median of the last ones here. Jobs run one at a time: the machine has 512 MB, and a
+    replay's native dumps and archive reads use most of it."""
+    ds = sorted(DURATIONS)
+    typ = ds[len(ds) // 2] if ds else TYPICAL_JOB_S
+    now = time.time()
+    left = sum(max(5.0, typ - (now - j["started"])) if j["status"] == "running" else typ for j in ahead)
+    return int(round(left))
+
+
 def _job_view(job: dict) -> dict:
     out = {k: job[k] for k in ("id", "netuid", "uid", "e", "status", "steps", "first") if k in job}
     if job["status"] == "queued":
-        out["ahead"] = sum(1 for j in JOBS.values() if j["status"] in ("queued", "running") and j["queued_at"] < job["queued_at"])
+        ahead = [j for j in JOBS.values() if j["status"] in ("queued", "running") and j["queued_at"] < job["queued_at"]]
+        out["ahead"] = len(ahead)
+        out["wait_s"] = wait_estimate(ahead)
     out["elapsed_s"] = round((job.get("finished") or time.time()) - job["started"], 1)
     if job["status"] == "done":
         out["result"] = job["result"]
@@ -779,7 +954,9 @@ def holder_note(res: dict) -> dict:
 
 
 def _pct(x) -> str:
-    return f"{max(0.0, float(x or 0)) * 100:.0f}%"
+    """A share as the page writes it (why.js pct): one decimal, a trailing .0 dropped, so 0.996 is 99.6% here as in the
+    verdict and only 0.9995 or more reads 100%."""
+    return f"{max(0.0, float(x or 0)) * 100:.1f}".removesuffix(".0") + "%"
 
 
 def short_line(r: dict) -> str:
@@ -788,7 +965,7 @@ def short_line(r: dict) -> str:
     c, s0, ms = v.get("class"), (r.get("singles") or [None])[0], r.get("minimal_set") or {}
     if c in ("validator_weights", "activity_cutoff", "ghost_commit") and s0 and s0.get("input", [None])[0] == "row":
         share = s0.get("stake_share_E2") if s0.get("stake_share_E2") is not None else s0.get("stake_share_E1")
-        return (f"Validator UID {s0['input'][1]} ({_pct(share)} of stake) changed its weights; "
+        return (f"Validator UID {s0['input'][1]} ({_pct(share)} of active stake) changed its weights; "
                 f"undoing that alone brings back {_pct(s0.get('restored'))}.")
     if c == "validator_weights_set" and ms.get("steps"):
         ids = [f"UID {s['input'][1]}" if s["input"][0] in ("row", "stake") else str(s["input"][1]) for s in ms["steps"]]
@@ -945,6 +1122,18 @@ def api_job(jid: str):
     return _job_view(j)
 
 
+def public_base(request: Request) -> str:
+    """The page's own address as the visitor sees it: behind Fly's proxy the app is reached over plain http, so the
+    scheme comes from X-Forwarded-Proto (https on the public address)."""
+    base = str(request.base_url).rstrip("/")
+    proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip()
+    if proto in ("http", "https"):
+        base = re.sub(r"^https?://", proto + "://", base)
+    elif not re.match(r"^https?://(localhost|127\.|testserver)", base):
+        base = re.sub(r"^http://", "https://", base)
+    return base
+
+
 @router.get("/api/why/{netuid}/{uid}/issue.md", response_class=PlainTextResponse)
 def api_issue(request: Request, netuid: int, uid: int, e: int | None = Query(None, ge=1)):
     """The verdict as GitHub issue markdown (the CLI's --md), linking back to this page."""
@@ -952,7 +1141,7 @@ def api_issue(request: Request, netuid: int, uid: int, e: int | None = Query(Non
     r = _answer(netuid, uid, e)[0]
     if r is None:
         raise HTTPException(404, "No verdict yet for this UID; open its page to run one.")
-    return V.to_markdown(r, str(request.base_url).rstrip("/"))
+    return V.to_markdown(r, public_base(request))
 
 
 @router.get("/api/drops")

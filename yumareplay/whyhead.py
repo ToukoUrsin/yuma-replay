@@ -126,5 +126,16 @@ class Head:
             return {"head": h, "owned": len(owned), "hotkeys": [{"hotkey": k, "owned": k in owned, "uids": self._uids_of(v, k)} for k in hks]}
         return self._read(("ck", ck), fn)
 
+    def roles(self, n: int) -> dict | None:
+        """{"head", "permit", "stake_weight", "dividends", "incentive"}: SN n's per-UID vectors at the head, what
+        yumareplay.why.role_rule needs to tell a validator (asked about its dividends) from a miner. Cached 5 minutes."""
+        def fn(v, h):
+            from .chain import _vec
+            M = self._q()
+            got = {k: _vec(v.query_batch(getattr(M, item), [[n]])[0]) for k, item in
+                   (("permit", "ValidatorPermit"), ("stake_weight", "StakeWeight"), ("dividends", "Dividends"), ("incentive", "Incentive"))}
+            return {"head": h, **got}
+        return self._read(("roles", n), fn, ttl=300.0)
+
 
 HEAD = Head()

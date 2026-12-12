@@ -115,6 +115,8 @@ def top_validator_rows(res: dict) -> list[dict]:
 def to_markdown(res: dict, base_url: str = "{base_url}") -> str:
     v = res.get("verdict") or {}
     L = [f"### yuma why: SN{res['netuid']} UID {res.get('uid', res['query']['who'])}", "", f"**Verdict:** {v.get('text', 'no verdict')}", ""]
+    if v.get("why_together"):
+        L += [v["why_together"], ""]
     ml = match_line(res)
     if ml:
         L += [f"*{ml}*", ""]
@@ -133,7 +135,7 @@ def to_markdown(res: dict, base_url: str = "{base_url}") -> str:
     if rows:
         L += ["Each row: epoch E2 replayed with only that input set back to its E1 value. Weight on you: share of the validator's row "
               "(normalised). Restored: share of the drop brought back. u16: the stored value out of 65,535.", "",
-              "| Input undone | Hotkey | Stake (E2) | Weight on you E1 -> E2 | Restored | u16 | rao |", "|---|---|---|---|---|---|---|"]
+              "| Input undone | Hotkey | Active stake (E2) | Weight on you E1 -> E2 | Restored | u16 | rao |", "|---|---|---|---|---|---|---|"]
         L += [f"| {r['input']} | {r['hotkey']} | {r['stake']} | {r['w_on_you']} | **{r['restored']}** | {r['u16']} | {r['rao']} |" for r in rows]
         L.append("")
     ms = res.get("minimal_set")
@@ -176,7 +178,7 @@ def to_terminal(res: dict, console=None) -> None:
     from rich.table import Table
     con = console or Console()
     v = res.get("verdict") or {}
-    con.print(Panel(escape(v.get("text", "no verdict")), title=f"yuma why: SN{res['netuid']} UID {res.get('uid', res['query']['who'])}",
+    con.print(Panel(escape(v.get("text", "no verdict") + ("\n\n" + v["why_together"] if v.get("why_together") else "")), title=f"yuma why: SN{res['netuid']} UID {res.get('uid', res['query']['who'])}",
                     subtitle=v.get("class", ""), border_style="bold"))
     ml = match_line(res)
     if ml:

@@ -1,4 +1,4 @@
-"""yuma command line: yuma why <hotkey|uid> --netuid N [--from BLOCK] [--to BLOCK] [--md|--json]."""
+"""yuma command line: yuma why <hotkey|uid> --netuid N [--from BLOCK] [--to BLOCK | --epoch BLOCK] [--md|--json]."""
 from __future__ import annotations
 
 import argparse
@@ -24,6 +24,7 @@ def main(argv=None):
     w.add_argument("--netuid", type=int, required=True)
     w.add_argument("--from", dest="frm", type=int, help="start block (default: --to minus about 7 days)")
     w.add_argument("--to", type=int, help="end block (default: the finalized head)")
+    w.add_argument("--epoch", type=int, help="explain this epoch (and the one before it) without searching: the hosted page's ?e=")
     w.add_argument("--engine", choices=("auto", "native", "python"), default="auto",
                    help="auto: subtensor's own epoch when a runner exists for the runtime, else the python port")
     g = w.add_mutually_exclusive_group()
@@ -38,6 +39,8 @@ def main(argv=None):
     w.add_argument("--first", action="store_true",
                    help="stop after the first read (phase 1: storage only, no replay); --json prints it as JSON")
     a = ap.parse_args(argv)
+    if a.epoch is not None and (a.frm is not None or a.to is not None):
+        ap.error("--epoch names the epoch itself: leave out --from/--to")
     from .whydata import Archive
     from .why import why
     from . import verdict as V
@@ -49,7 +52,7 @@ def main(argv=None):
             if not a.first:
                 sys.stdout.write("Proof running: replaying the epoch in subtensor's own code...\n\n")
                 sys.stdout.flush()
-    res = why(a.netuid, a.who, a.frm, a.to, a.engine, arch, on_first=on_first, first_only=a.first)
+    res = why(a.netuid, a.who, a.frm, a.to, a.engine, arch, on_first=on_first, first_only=a.first, pin=a.epoch)
     if a.first:
         if a.json:
             f = res.get("first_read")
