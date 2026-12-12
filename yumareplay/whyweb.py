@@ -891,8 +891,12 @@ def _run_job(job, arch):
                     E = self.arch.last_epoch(self.netuid, to)
                 except Exception:  # noqa: BLE001 - the step line only; pinned() reads it again and reports a failure
                     E = None
-                push(f"Epoch pinned: reading the stored {what} at epoch {E:,} and the one before" if E else
-                     f"Epoch pinned: reading the stored {what} at the pinned epoch and the one before")
+                if job.get("search") and E:  # the default search picked the epoch from the pay index
+                    push(f"The pay index puts the newest drop at epoch {E:,}: reading the stored {what} there and at the "
+                         f"epoch before")
+                else:
+                    push(f"Epoch pinned: reading the stored {what} at epoch {E:,} and the one before" if E else
+                         f"Epoch pinned: reading the stored {what} at the pinned epoch and the one before")
             else:
                 push(f"Reading the stored {what} at every epoch of blocks {frm:,} to {to:,}, to find where it dropped")
             return super().bisect(uid, frm, to, *a, **kw)

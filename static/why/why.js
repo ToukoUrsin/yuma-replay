@@ -173,7 +173,7 @@ function evidence(res) {
       ? pct(s.stake_share_E1) + " → " + pct(s.stake_share_E2) : s.stake_share_E2 != null ? pct(s.stake_share_E2) : "";
     h += `<tr><td>${esc(inputName(s.input, me))}${s.hotkey ? `<br><span class="hk">${esc(short(s.hotkey))}</span>` : ""}${stk ? `<span class="show-s muted">${stk} of active stake</span>` : ""}</td>
       <td class="r hide-s">${stk}</td>${val ? "" : `<td class="r">${w}</td>`}
-      <td class="r"><span class="big">${pct(s.restored)}</span><br><span class="muted">${fmt(s.u16)} u16</span>${raoGap(res, s) ? `<br><span class="muted rao-gap">${raoGap(res, s).short}, rounding</span>` : ""}</td></tr>`;
+      <td class="r"><span class="big">${pct(s.restored)}</span><br><span class="muted">${fmt(s.u16)} u16</span>${raoGap(res, s) ? `<br><span class="muted rao-gap">${raoGap(res, s).short}</span>` : ""}</td></tr>`;
   }
   const span = val ? 2 : 3;
   if (ms.size > 1) {
