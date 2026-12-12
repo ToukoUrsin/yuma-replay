@@ -31,8 +31,7 @@ P = "SubtensorModule"
 MECH_STRIDE = 4096  # NetUidStorageIndex = mech_id * 4096 + netuid
 TEST_NAME = "tests::replay_harness::replay_harness"
 REPO = Path(__file__).resolve().parent.parent
-BIN_DIR = Path(os.environ.get("YUMA_NATIVE_BIN_DIR",
-                              "/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/native-bin"))
+BIN_DIR = Path(os.environ.get("YUMA_NATIVE_BIN_DIR", str(REPO / "native-bin")))
 
 # Outputs the epoch writes (compared against the chain at E)
 OUT_NETUID = ("Dividends", "Emission", "ValidatorTrust", "Consensus", "ValidatorPermit", "Active", "StakeWeight")

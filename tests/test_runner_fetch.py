@@ -11,7 +11,7 @@ import pytest
 from yumareplay import native as N
 from yumareplay import why as W
 
-ASSETS = Path("/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/release-assets")
+ASSETS = Path(os.environ.get("YUMA_RELEASE_ASSETS", Path(__file__).resolve().parent.parent / "release-assets"))
 
 
 @pytest.fixture

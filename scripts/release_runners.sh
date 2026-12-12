@@ -3,14 +3,14 @@
 # `yuma why` on a pip install can fetch the runner for the runtime that ran an epoch (yumareplay/native.py,
 # ensure_runner) and check it against the sha256 pinned in native/runners.json.
 #
-#   scripts/release_runners.sh [ASSET_DIR]     # default: the pipeline's release-assets folder
+#   scripts/release_runners.sh [ASSET_DIR]     # default: ./release-assets
 #
 # ASSET_DIR holds replay-runner-<tag>-linux-x86_64.gz and SHA256SUMS (gzip -9 -n of native-bin/<tag>/replay-runner).
 # Needs gh logged in with write access to the repo named in native/runners.json. Refuses to upload when a file's sha256
 # differs from native/runners.json. Idempotent: an existing release gets missing assets added (--clobber replaces).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-DIR=${1:-/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/release-assets}
+DIR=${1:-release-assets}
 read -r REPO REL < <(python3 -c 'import json; m=json.load(open("native/runners.json")); print(m["repo"], m["release"])')
 mapfile -t ASSETS < <(python3 -c 'import json; m=json.load(open("native/runners.json")); [print(r["asset"]) for r in m["runners"].values()]')
 

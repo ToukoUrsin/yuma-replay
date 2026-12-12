@@ -1,6 +1,6 @@
 {
  "format": "yuma-native-validation/3",
- "source": "/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/native-work/final/all.json",
+ "source": "native-work/final/all.json",
  "shards": [
   {
    "shard": "0/4",
@@ -8,7 +8,7 @@
    "started": "2026-12-11T09:15:41Z",
    "finished": "2026-12-11T09:55:19Z",
    "included_total": 126,
-   "file": "/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/native-work/all1/a/results/s0/w.json"
+   "file": "native-work/all1/a/results/s0/w.json"
   },
   {
    "shard": "1/4",
@@ -16,7 +16,7 @@
    "started": "2026-12-11T09:16:00Z",
    "finished": "2026-12-11T09:58:19Z",
    "included_total": 126,
-   "file": "/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/native-work/all1/a/results/s1/w.json"
+   "file": "native-work/all1/a/results/s1/w.json"
   },
   {
    "shard": "2/4",
@@ -24,7 +24,7 @@
    "started": "2026-12-11T09:16:11Z",
    "finished": "2026-12-11T09:49:53Z",
    "included_total": 126,
-   "file": "/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/native-work/all1/b/results/s2/w.json"
+   "file": "native-work/all1/b/results/s2/w.json"
   },
   {
    "shard": "3/4",
@@ -32,19 +32,19 @@
    "started": "2026-12-11T09:16:33Z",
    "finished": "2026-12-11T09:55:26Z",
    "included_total": 126,
-   "file": "/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/native-work/all1/b/results/s3/w.json"
+   "file": "native-work/all1/b/results/s3/w.json"
   },
   {
    "shard": "retry-failed",
    "started": "2026-12-11T10:02:09Z",
    "finished": "2026-12-11T10:14:43Z",
-   "file": "/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/native-work/retry7/results/retry/all.json"
+   "file": "native-work/retry7/results/retry/all.json"
   },
   {
    "shard": "retry-lite",
    "started": "2026-12-11T10:13:14Z",
    "finished": "2026-12-11T10:43:21Z",
-   "file": "/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/native-work/retry8/results/retry/all.json"
+   "file": "native-work/retry8/results/retry/all.json"
   }
  ],
  "summary": {

@@ -22,7 +22,7 @@ glibc symbol). Several tags in one run share `CARGO_TARGET_DIR`, so the second t
 
 ## Binaries (outside git)
 
-`/bulk2/runs/hackathons-pipeline/events/hackquest-2026-bittensor-global-hackathon/native-bin/<tag>/replay-runner`
+`native-bin/<tag>/replay-runner` (or the folder in `YUMA_NATIVE_BIN_DIR`)
 (plus `info.txt` and the cargo log). Built 11.12.2026 on a drun Fly machine (p16-32g, 4 CPUs reported, Debian 13 trixie).
 
 | Tag | Spec | Commit | sha256 | Size | Build time | Needs glibc |
