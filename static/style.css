@@ -29,8 +29,8 @@ a{color:var(--you);text-underline-offset:3px}
 .dbg-nav{display:flex;gap:18px;font:400 15px/1.4 var(--sans)}
 .dbg-nav a{color:var(--ink2);text-decoration:none}
 .dbg-nav a:hover,.dbg-nav a[aria-current]{color:var(--ink);text-decoration:underline}
-.dbg-sect{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;padding-top:10px;padding-bottom:10px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font:500 14px/1 var(--sans)}
-.dbg-sect a{color:var(--ink3,var(--ink2));text-decoration:none}
+.dbg-sect{display:flex;gap:4px 18px;flex-wrap:wrap;margin-top:14px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font:500 14px/1 var(--sans)}
+.dbg-sect a{color:var(--ink3,var(--ink2));text-decoration:none;padding:10px 0}
 .dbg-sect a:hover{color:var(--you)}
 .acc{font-size:.95rem;color:var(--ink2);max-width:64ch;margin:-16px 0 28px}
 .top-row{display:flex;align-items:baseline;gap:24px;padding-top:18px;padding-bottom:16px;flex-wrap:wrap}
