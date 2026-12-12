@@ -265,11 +265,15 @@ function searchView(res) {
     const at = rows.findIndex(r => fall && r[0] === fall.to_block);
     const want = new Set([0, 1, rows.length - 2, rows.length - 1]);
     for (let k = at - 3; k <= at + 2; k++) if (at >= 0 && k >= 0 && k < rows.length) want.add(k);
+    for (const f of s.falls || []) {  // the other falls the search saw, each as its pair of epochs
+      const j = rows.findIndex(r => r[0] === f.to_block);
+      if (j > 0) { want.add(j - 1); want.add(j); }
+    }
     keep = [...want].sort((a, b) => a - b);
   }
   let li = "", prev = -1;
   for (const i of keep) {
-    if (prev >= 0 && i > prev + 1) li += `<li class="gap">… ${i - prev - 1} more epoch${i - prev - 1 > 1 ? "s" : ""}, no bigger fall</li>`;
+    if (prev >= 0 && i > prev + 1) li += `<li class="gap">… ${i - prev - 1} more epoch${i - prev - 1 > 1 ? "s" : ""} read</li>`;
     const [b, v] = rows[i];
     li += `<li${hot.has(b) ? ' class="hit"' : ""}><span class="mono">${fmt(b)}</span><span>${fmt(v)}</span></li>`;
     prev = i;
