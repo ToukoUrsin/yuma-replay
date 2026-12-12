@@ -87,10 +87,18 @@ def attrib_lines(res: dict) -> list[str]:
             w = a.get("w_on_uid_u16_before_after") or [None, None]
             who = "your own row" if val and a["validator"] == res.get("uid") else f"UID {a['validator']}"
             s = f"{who} ({_short(a['hotkey'])}): row changed at block {a['row_change_block']:,} ({a.get('kind')})"
-            if not val:  # a weight on the UID is what a miner is paid by; a validator's dividends come from its bonds
+            if not val and not (a.get("history") or {}).get("changes"):  # a miner is paid by weights on it; a validator by its bonds
                 s += f"; its weight on you {w[0]} -> {w[1]} (u16, row sum {a['row_sum_before_after'][0]:,} -> {a['row_sum_before_after'][1]:,})"
             if a.get("extrinsics"):
                 s += f"; extrinsic {', '.join(a['extrinsics'])}"
+            h = a.get("history")
+            if h and h.get("changes"):
+                E = res.get("epochs") or {}
+                s += (f"; at epoch {E.get('E1', 0):,} its row" + (f" (set at block {h['e1_row_set_at']:,})" if h.get("e1_row_set_at") else "")
+                      + (f" gave you {h['e1_w_u16']:,} of {h['e1_row_sum']:,}" if not val else f" summed {h['e1_row_sum']:,}")
+                      + "; every update between the epochs: " + ", ".join(
+                          f"block {c['block']:,} {c['kind']}" + (f" ({', '.join(c['extrinsics'])})" if c.get("extrinsics") else "")
+                          + ("" if val else f" {c['w_u16_before']:,} -> {c['w_u16_after']:,}") for c in h["changes"]))
             ev = sorted({e["event"] for e in a.get("events") or []})
             if ev:
                 s += f"; events {', '.join(ev)}"
@@ -134,6 +142,8 @@ def to_markdown(res: dict, base_url: str = "{base_url}") -> str:
     L = [f"### yuma why: SN{res['netuid']} UID {res.get('uid', res['query']['who'])}", "", f"**Verdict:** {v.get('text', 'no verdict')}", ""]
     if v.get("why_together"):
         L += [v["why_together"], ""]
+    if v.get("what_you_can_do"):
+        L += [f"**What you can do:** {v['what_you_can_do']}", ""]
     ml = match_line(res)
     if ml:
         L += [f"*{ml}*", ""]
@@ -203,7 +213,8 @@ def to_terminal(res: dict, console=None) -> None:
     from rich.table import Table
     con = console or Console()
     v = res.get("verdict") or {}
-    con.print(Panel(escape(v.get("text", "no verdict") + ("\n\n" + v["why_together"] if v.get("why_together") else "")), title=f"yuma why: SN{res['netuid']} UID {res.get('uid', res['query']['who'])}",
+    con.print(Panel(escape(v.get("text", "no verdict") + ("\n\n" + v["why_together"] if v.get("why_together") else "")
+                           + ("\n\nWhat you can do: " + v["what_you_can_do"] if v.get("what_you_can_do") else "")), title=f"yuma why: SN{res['netuid']} UID {res.get('uid', res['query']['who'])}",
                     subtitle=v.get("class", ""), border_style="bold"))
     ml = match_line(res)
     if ml:

@@ -625,11 +625,96 @@ def commit_extrinsic(arch: Archive, netuid: int, hk: str, cb: int) -> list[str]:
             and (f", {netuid}," in e["attrs"] or f"({netuid}," in e["attrs"] or f"'netuid': {netuid}" in e["attrs"])]
 
 
+MAX_ROW_CHANGES = 8   # set_weights / reveals listed per validator between E1 and E2
+
+
+def _row_events(arch: Archive, netuid: int, v: int, hk: str, blk: int) -> list[dict]:
+    return [e for e in arch.events(blk) if e["module"] == "SubtensorModule" and e["event"] in
+            ("WeightsSet", "TimelockedWeightsRevealed", "CRV3WeightsRevealed", "WeightsRevealed")
+            and (e["attrs"] == str((netuid, v)) or (e["attrs"].startswith(f"({netuid}, ") and hk in e["attrs"]))]
+
+
+def _epoch_read_block(arch: Archive, netuid: int, v: int, E: int, cr: bool) -> int:
+    """The block whose stored Weights row the epoch at block E used for validator v: the epoch runs at the start of
+    block E, so a set_weights extrinsic inside block E comes after it (read E - 1); a commit-reveal reveal runs at
+    the start of the block, before the epoch (read E)."""
+    if cr:
+        return E
+    try:
+        lu = arch.vec("LastUpdate", [netuid], E)
+        return E - 1 if v < len(lu) and int(lu[v]) == E else E
+    except Exception:  # noqa: BLE001
+        return E
+
+
+def row_changes(arch: Archive, netuid: int, v: int, hk: str, uid: int, E1: int, E2: int, cr: bool) -> dict:
+    """Every block between the epochs where validator v's stored weight row changed (each set_weights or reveal), newest
+    found first and listed oldest first, with its raw u16 weight on `uid` before -> after, the row sum after and the
+    extrinsic, plus where the row the epoch E1 used came from (its LastUpdate block). The rows are read where each
+    epoch read them (_epoch_read_block: a set_weights inside the epoch's own block comes after the epoch), so the
+    values the evidence table shows at E1 and E2 are the first change's "before" and the last change's "after"."""
+    row = lambda b: weights_row(arch, netuid, v, b)
+    lo, end = _epoch_read_block(arch, netuid, v, E1, cr), _epoch_read_block(arch, netuid, v, E2, cr)
+    r1 = row(lo)
+    try:
+        lu = arch.vec("LastUpdate", [netuid], lo)
+        set_at = int(lu[v]) if v < len(lu) else None
+    except Exception:  # noqa: BLE001
+        set_at = None
+    d1 = dict(r1)
+    out = {"E1": E1, "E2": E2, "E1_read_at": lo, "E2_read_at": end, "e1_row_set_at": set_at or None, "e1_w_u16": d1.get(uid, 0),
+           "e1_row_sum": sum(d1.values()), "changes": [], "complete": True}
+    hi = end
+    while hi > lo:
+        rh = row(hi)
+        try:  # LastUpdate names the newest set_weights up to hi, even one that sent the same row again
+            lu = arch.vec("LastUpdate", [netuid], hi)
+            lb = int(lu[v]) if v < len(lu) else 0
+        except Exception:  # noqa: BLE001
+            lb = 0
+        if lo < lb <= hi and row(lb) == rh:
+            blk = lb
+        elif rh != r1:  # a change LastUpdate does not show (a reveal): find it by bisection
+            blk, _ = find_change(lambda b, rh=rh: row(b) == rh, lo, hi)
+        else:
+            break
+        if len(out["changes"]) >= MAX_ROW_CHANGES:
+            out["complete"] = False
+            break
+        before = row(blk - 1)
+        db, da = dict(before), dict(rh)
+        if db.get(uid, 0) != da.get(uid, 0):  # a change that moved the weight on you: its events name the extrinsic
+            evs = _row_events(arch, netuid, v, hk, blk)
+            kind = "set_weights"
+            if any(e["event"] != "WeightsSet" for e in evs) or (cr and evs and all(e["xt"] in (None, "None") for e in evs)) or (cr and not evs):
+                kind = "reveal"
+            xts = sorted({e["xt"] for e in evs if e["xt"] not in (None, "None")}) if kind == "set_weights" else []
+        else:  # same weight on you: no event read (on a commit-reveal subnet every row change is a reveal)
+            kind, xts = ("reveal" if cr else "set_weights"), []
+        out["changes"].append({"block": blk, "kind": kind, "w_u16_before": db.get(uid, 0), "w_u16_after": da.get(uid, 0),
+                               "row_sum_before": sum(db.values()), "row_sum_after": sum(da.values()),
+                               "extrinsics": [f"{blk}-{x}" for x in xts]})
+        hi = blk - 1
+    out["changes"].reverse()
+    d2 = dict(row(end))
+    out["e2_w_u16"], out["e2_row_sum"] = d2.get(uid, 0), sum(d2.values())
+    return out
+
+
 def attribute_row(arch: Archive, netuid: int, v: int, hk: str, uid: int, E1: int, E2: int, cr: bool) -> dict:
     """The block and extrinsic that gave validator v its E2 weight row (set_weights, or a commit-reveal reveal and the
-    commits it consumed), plus a ghost-commit check (an older commit revealed after a newer one)."""
+    commits it consumed), plus a ghost-commit check (an older commit revealed after a newer one), and every row change
+    between E1 and E2 (row_changes), so the weight the evidence table shows at E1 is traced to E2 call by call."""
     out = {"validator": v, "hotkey": hk}
     r1, r2 = weights_row(arch, netuid, v, E1), weights_row(arch, netuid, v, E2)
+    try:
+        out["history"] = h = row_changes(arch, netuid, v, hk, uid, E1, E2, cr)
+        mv = [c for c in h["changes"] if c["w_u16_before"] != c["w_u16_after"]]
+        if mv:  # the call that moved the weight on you most (ties: the newer one)
+            m = max(reversed(mv), key=lambda c: abs(c["w_u16_before"] - c["w_u16_after"]))
+            out["moved_at"] = {k: m[k] for k in ("block", "kind", "w_u16_before", "w_u16_after", "extrinsics")}
+    except CacheMiss:
+        pass
     if r1 == r2:
         out["row_change_block"] = None
         out["note"] = "weight row identical at E1 and E2 (only its last_update / activity changed)"
@@ -639,9 +724,7 @@ def attribute_row(arch: Archive, netuid: int, v: int, hk: str, uid: int, E1: int
     out.update(row_change_block=blk, storage_probes=probes + 2,
                w_on_uid_u16_before_after=[before.get(uid, 0), after.get(uid, 0)],
                row_sum_before_after=[sum(before.values()), sum(after.values())])
-    evs = [e for e in arch.events(blk) if e["module"] == "SubtensorModule" and e["event"] in
-           ("WeightsSet", "TimelockedWeightsRevealed", "CRV3WeightsRevealed", "WeightsRevealed")
-           and (e["attrs"] == str((netuid, v)) or (e["attrs"].startswith(f"({netuid}, ") and hk in e["attrs"]))]
+    evs = _row_events(arch, netuid, v, hk, blk)
     seen: dict = {}
     for e in evs:
         k = (e["phase"], e["xt"], e["event"], e["attrs"][:120])
@@ -788,6 +871,14 @@ def pin_text(E1: int | None, E2: int, a: int, b: int, what: str = "incentive", s
             f"to {E2:,}{tail}. No search was run; {other} searches the last ~7 days for the newest drop.")
 
 
+def table_rows(singles: list, ms: dict | None, k: int = 5) -> list[dict]:
+    """The inputs the evidence table shows (why.js evidence): in the smallest set, or bringing back at least 1% alone;
+    at most k; the best single one when none qualifies."""
+    inset = {tuple(s["input"]) for s in (ms or {}).get("steps") or []}
+    rows = [s for s in singles if tuple(s["input"]) in inset or abs(s.get("restored") or 0) >= 0.01][:k]
+    return rows or singles[:1]
+
+
 def _input_name(inp, uid, val: bool) -> str:
     k, v = inp[0], inp[1]
     if k == "row":
@@ -820,6 +911,8 @@ def together_text(res: dict) -> str | None:
         return None
     names = [_input_name(st["input"], uid, val) for st in steps]
     k = len(steps)
+    alts = [a for a in ms.get("last_step_alternatives") or [] if a.get("restored", 0) >= TARGET]
+    swap = set_members(res)
     ww = res.get("who_weights") or {}
     kappa, base = ww.get("kappa"), ww.get("stake_weighting_uid")
     if (not val and kappa and base is not None and ww.get("consensus_uid") == 0 and E2
@@ -829,18 +922,139 @@ def together_text(res: dict) -> str | None:
         tot = sum(shares)
         if base < kappa <= base + tot and base + tot - min(shares) < kappa:
             src = (ww.get("src") or {}).get("clipped")
-            alone = "either one alone leaves it under" if k == 2 else "leaving out any one of them leaves it under"
-            return (f"Why it takes {k}: at epoch {E2:,} the validators still weighting UID {uid} held {_pct(base)} of active stake, "
-                    f"under kappa ({_pct(kappa)}), so its consensus was 0 and every weight on it was clipped"
-                    + (f" ({src})" if src else "") + f". {_and(names)} together hold {_pct(tot)}: with their earlier weights back, "
-                    f"{_pct(base + tot)} weights it, over kappa; {alone}.")
+            e1 = stake_weighting_E1(res)
+            E1 = (res.get("epochs") or {}).get("E1")
+            fell = (f"{_pct(e1)} of active stake weighted UID {uid} at epoch {E1:,} and {_pct(base)} at {E2:,}" if e1 is not None and E1
+                    else f"at epoch {E2:,} the validators still weighting UID {uid} held {_pct(base)} of active stake")
+            undo = (f"undoing {swap}" if alts else f"undoing {_and(names)} together")
+            alone = ("no one of them alone does" if all((singles.get(tuple(x["input"])) or {}).get("restored", 0) < TARGET
+                                                        for x in steps + alts) else "")
+            return (f"Why it takes {k}: {fell}; kappa is {_pct(kappa)}, so its consensus was 0 and every weight on it was "
+                    f"clipped" + (f" ({src})" if src else "") + f". The stake weighting it fell below kappa: {undo} lifts it "
+                    f"back over ({_and(names)}: {_pct(base + tot)})" + (f"; {alone}" if alone else "") + ".")
     alone = [s.get("restored") or 0.0 for s in rows]
     cur = ms.get("restored") or 0.0
     txt = (f"Why it takes {k}: no input brings back {_pct(TARGET)} alone ("
            + "; ".join(f"{n} alone {_pct(a)}" for n, a in zip(names, alone)) + f"); together they bring back {_pct(cur)}")
     if cur > sum(alone) + 0.01:
         txt += f", more than their shares alone add up to ({_pct(sum(alone))}): they act together, not one by one"
+    if alts:
+        txt += f". The set is not unique: {swap} brings it back too"
     return txt + "."
+
+
+def _change_block(res: dict, v: int) -> int | None:
+    a = next((x for x in res.get("attribution") or [] if x.get("validator") == v), {})
+    return (a.get("moved_at") or {}).get("block") or a.get("row_change_block")
+
+
+def what_to_do(res: dict) -> str | None:
+    """One plain "What you can do" line for the verdict's class, from the verdict's own facts."""
+    v = res.get("verdict") or {}
+    c, uid = v.get("class"), res.get("uid")
+    s0 = (res.get("singles") or [None])[0] or {}
+    inp = s0.get("input") or [None, None]
+    E2 = (res.get("epochs") or {}).get("E2")
+    at = lambda b: f" at block {b:,}" if b else (f" around epoch {E2:,}" if E2 else "")
+    if c in ("validator_weights", "ghost_commit") and inp[0] == "row":
+        b = _change_block(res, inp[1])
+        return (f"Ask validator UID {inp[1]}'s owner why its weights on you changed{at(b)}, or check whether your miner's "
+                f"answers changed then.")
+    if c == "activity_cutoff" and inp[0] == "row":
+        return (f"Validator UID {inp[1]} stopped setting weights; nothing on your side caused that. Ask its owner, or wait "
+                f"until it sets weights again.")
+    if c in ("validator_weights_set", "mixed"):
+        return ("Several validators lowered your weight at once, which usually means their scoring of your miner changed: "
+                f"check your miner's answers and logs{at(None)}.")
+    if c == "nobody_weights_you":
+        return "Validators are not scoring you: check that your axon is served on chain (IP and port) and answering requests."
+    if c == "consensus_clipped":
+        return ("Too little validator stake weights you to clear kappa: make sure every validator can reach your axon, so "
+                "more of them score you.")
+    if c == "weights_masked":
+        return ("Wait: weights set before you registered, or by validators past the activity cutoff, do not count; they do "
+                "once those validators set weights again.")
+    if c == "commit_reveal_mask":
+        return ("Nothing to fix on your side: these validators' weights on you count once their older commits are revealed.")
+    if c == "self_weight":
+        return f"Nothing to fix: this was UID {uid}'s own self-weight. Its validator pay is its dividends; ask about those."
+    if c == "validator_stake" and inp[0] == "stake":
+        return f"Validator UID {inp[1]}'s stake changed; nothing on your side caused that."
+    if c == "hyperparameter":
+        return f"The subnet owner changed {inp[1]}: ask them, or read the subnet's announcements."
+    if c == "runtime":
+        return "A chain runtime upgrade changed the epoch code; nothing on your side caused it."
+    if c in ("unexplained", "validator_dividends_unexplained"):
+        return "No tested input explains it: compare the two epochs in the trace, or file the issue with this page's link."
+    if c == "no_drop":
+        return "Nothing to fix: no drop here. To replay a smaller fall, pin its epoch with ?e= (or --epoch)."
+    if c == "validator_steady":
+        return "Nothing to fix: your dividends held."
+    if c == "validator_no_dividends":
+        t = v.get("text") or ""
+        if "inactive" in t:
+            return "Set weights again: a validator past the activity cutoff earns no dividends."
+        if "no validator permit" in t:
+            return "Hold more stake: permits go to the largest stakes, and only permitted validators earn dividends."
+        return "Keep setting weights: dividends come from bonds, which build up over epochs."
+    if c == "validator_dividends_weights" and inp[0] == "row":
+        if inp[1] == uid:
+            b = _change_block(res, uid)
+            return f"Your own weight change{at(b)} moved your dividends: compare the weights you sent before and after it."
+        return (f"Validator UID {inp[1]}'s weight change moved your dividends; nothing on your side caused it unless your "
+                f"weights drifted from consensus.")
+    if c == "validator_dividends_bonds":
+        return "Your bonds changed: keep weighting the same miners steadily; bonds follow your weights over epochs."
+    if c == "validator_dividends_stake":
+        return "A stake change moved your dividends; check your own stake and the other validators' stake at those epochs."
+    if c == "validator_dividends_set":
+        return "Several inputs moved your dividends together; the table shows which, and how much each brings back."
+    if c == "ghost_commit_validator":
+        return "Wait for each weight commit to be revealed before you commit again, so two commits are never in flight."
+    if c == "deregistered":
+        return "Register again: a new UID starts from zero, in its immunity period."
+    if c == "just_registered":
+        return "Wait for the subnet's next epoch."
+    if c == "not_registered":
+        return "Check the hotkey and the subnet number."
+    return None
+
+
+def stake_weighting_E1(res: dict) -> float | None:
+    """The share of active stake that weighted the UID at epoch E1: the replay's own E1 number when the run kept it
+    (who_weights_E1), else the E2 share plus the E1 stake of every changed validator row that weighted it at E1 and
+    not at E2 (validators whose row did not change weighted it at both epochs)."""
+    w1 = (res.get("who_weights_E1") or {}).get("stake_weighting_uid")
+    if w1 is not None:
+        return w1
+    base = (res.get("who_weights") or {}).get("stake_weighting_uid")
+    if base is None:
+        return None
+    gone = [s for s in res.get("singles") or [] if s["input"][0] == "row" and (s.get("w_uid_E1") or 0) > 0
+            and not (s.get("w_uid_E2") or 0) and s["input"][1] != res.get("uid")]
+    return base + sum(s.get("stake_share_E1") or s.get("stake_share_E2") or 0.0 for s in gone)
+
+
+def set_members(res: dict) -> str | None:
+    """The smallest set in words, with the members that can stand in for its last one: "UID 251 plus any one of
+    UID 42, 199, 2 or 230" (each of those completes the set), else "UID 251 and UID 42". None without a set."""
+    ms = res.get("minimal_set") or {}
+    steps = ms.get("steps") or []
+    if len(steps) < 2:
+        return None
+    uid, val = res.get("uid"), res.get("role") == "validator"
+    names = [_input_name(st["input"], uid, val) for st in steps]
+    alts = [a for a in ms.get("last_step_alternatives") or [] if a.get("restored", 0) >= TARGET]
+    if not alts:
+        return _and(names)
+    last = [steps[-1]["input"]] + [a["input"] for a in alts]
+    ids = [str(i[1]) for i in last]
+    if all(i[0] == "row" for i in last):
+        pick = "UID " + ", ".join(ids[:-1]) + " or " + ids[-1]
+    else:
+        pick = _and([_input_name(i, uid, val) for i in last]).replace(" and ", " or ")
+    head = _and(names[:-1])
+    return f"{head} plus any one of {pick}"
 
 
 # ================================================================================================ main analysis
@@ -1203,11 +1417,54 @@ class Why:
         f["elapsed_s"] = round(time.time() - t_all, 2)
         return f
 
-    def run_validator(self, uid, hk, frm, to, E_to, t_all) -> dict:
+    def route_validator(self, uid, frm, to, E_to):
+        """A validator is asked about its dividends only when they dropped. When they did not and its stored Incentive
+        did (a drop by the one rule; at a pinned epoch, any fall), the incentive drop is what happened, so it is
+        explained as one, whatever the permit: role becomes "miner" (routed) and the incentive search's (pair, bis)
+        is returned. Otherwise the dividends search's (pair, bis), for run_validator."""
+        if self.role_req is not None:
+            return None
+        t0 = time.time()
+        can = frm < E_to or self.pin is not None
+        pair, bis = (self.bisect(uid, frm, to, which="Dividends", min_rel=VAL_MIN_DROP) if can else (None, {"from": frm, "to": to}))
+        bis["series"] = "Dividends"
+        real = pair is not None and (bis.get("method") != "pinned" or bool((bis.get("falls") or [{}])[0].get("major")))
+        if real or not can:
+            self._tick("bisect_s", t0)
+            return pair, bis
+        div_d = next((c for c in reversed(self.res["checks"]) if c["code"] == "d"), None)
+        try:
+            ipair, ibis = self.bisect(uid, frm, to)
+        except CacheMiss:
+            ipair, ibis = None, None
+        self._tick("bisect_s", t0)
+        if ipair is None or (pair is not None and not (ibis.get("falls") or [{}])[0].get("major")):
+            # no incentive drop either (or two small falls at a pinned epoch): the validator question, with its
+            # dividends search line only
+            self.res["checks"] = [c for c in self.res["checks"] if c["code"] != "d" or c is div_d]
+            return pair, bis
+        self.res["checks"] = [c for c in self.res["checks"] if c is not div_d]
+        rf = self.res.setdefault("role_facts", {})
+        rf["routed"] = "incentive_drop"
+        rf["dividends_search"] = {k: bis.get(k) for k in ("from", "to", "method", "u16_from", "u16_to", "n_probes", "text")}
+        self.res["role"] = "miner"
+        E1, E2 = ipair
+        holds = "holds a validator permit" if rf.get("permit", True) else "earns dividends"
+        self.check("role", "info", f"UID {uid} {holds}, but its dividends did not drop "
+                   f"({_fmt(bis.get('u16_from') or 0)} -> {_fmt(bis.get('u16_to') or 0)} u16"
+                   + (" at the pinned epoch" if self.pin is not None else " over the searched blocks")
+                   + f"); its stored incentive did ({_fmt(ibis['drop']['u16_E1'])} -> {_fmt(ibis['drop']['u16_E2'])} u16 at epoch "
+                   f"{E2:,}), so this answer explains the incentive drop.")
+        return ipair, ibis
+
+    def run_validator(self, uid, hk, frm, to, E_to, t_all, pre=None) -> dict:
         A, n = self.arch, self.netuid
         t0 = time.time()
-        pair, bis = (self.bisect(uid, frm, to, which="Dividends", min_rel=VAL_MIN_DROP) if frm < E_to or self.pin is not None
-                     else (None, {"from": frm, "to": to}))
+        if pre is not None:
+            pair, bis = pre
+        else:
+            pair, bis = (self.bisect(uid, frm, to, which="Dividends", min_rel=VAL_MIN_DROP) if frm < E_to or self.pin is not None
+                         else (None, {"from": frm, "to": to}))
         bis["series"] = "Dividends"
         self._tick("bisect_s", t0)
         first = self.validator_first_read(uid, hk, E_to, pair, t_all)
@@ -1535,10 +1792,16 @@ class Why:
         uid, hk, frm, to, E_to = ident
         n = self.netuid
         self.res["role"] = self.detect_role(uid, frm, to)
+        pre = None
         if self.res["role"] == "validator":
-            return self.run_validator(uid, hk, frm, to, E_to, t_all)
+            pre = self.route_validator(uid, frm, to, E_to)
+            if self.res["role"] == "validator":
+                return self.run_validator(uid, hk, frm, to, E_to, t_all, pre=pre)
         t0 = time.time()
-        pair, bis = self.bisect(uid, frm, to) if frm < E_to or self.pin is not None else (None, {"from": frm, "to": to})
+        if pre is not None:
+            pair, bis = pre
+        else:
+            pair, bis = self.bisect(uid, frm, to) if frm < E_to or self.pin is not None else (None, {"from": frm, "to": to})
         self._tick("bisect_s", t0)
         # ---- phase 1: the first read from storage, out before any replay
         t0 = time.time()
@@ -1550,7 +1813,8 @@ class Why:
             self.on_first(first)
         if self.first_only:
             return self.finish(t_all)
-        if self.validator_ghost(uid, hk, E_to):
+        # a validator's own reveal order is its dividends' story; a routed incentive drop is asked about its incentive
+        if not (self.res.get("role_facts") or {}).get("routed") and self.validator_ghost(uid, hk, E_to):
             return self.finish(t_all)
         self.res["bisect"] = bis
         E2 = pair[1] if pair else E_to
@@ -1709,6 +1973,9 @@ class Why:
                   (N.vec(eng.d1["chain_at_E"].get(f"Incentive[{eng.idx}]"), 2) or [0] * (uid + 1))[uid])
             self.res["pay"]["E1"] = {"block": E1, "chain_u16": c1, "chain_rao": rao_a}
             self.res["pay"]["replay"] = {"E1_u16": a, "E2_u16": b, "E1_rao": rao_a, "E2_rao": rao_b}
+        if not val and v1 and v1.get("validators"):  # the share of active stake that weighted the UID at E1 (together_text)
+            self.res["who_weights_E1"] = {"epoch": E1, "stake_weighting_uid": sum(
+                v["stake_share"] for v in v1["validators"] if v["stake_share"] > 0 and v["w_on_uid"] > 0)}
         delta = a - b
         self.res["commit_reveal"] = cr
         if delta <= 0:
@@ -1763,10 +2030,19 @@ class Why:
         # attribution
         attrib = []
         named = [tuple(s["input"]) for s in steps] or ([tuple(singles[0]["input"])] if singles else [])
-        for inp in named[:6]:
+        # every validator the evidence table lists (in the set, or bringing back 1% or more alone; at most 5, as the
+        # page shows them) gets its row changes traced, so the table's E1 -> E2 weights match the On chain section
+        for t in table_rows(singles, self.res["minimal_set"]):
+            if tuple(t["input"]) not in named and t["input"][0] in ("row", "hyper", "runtime"):
+                named.append(tuple(t["input"]))
+        for i, inp in enumerate(named[:8]):
             s = next(x for x in singles if tuple(x["input"]) == inp)
             if inp[0] == "row":
-                attrib.append(attribute_row(self.arch, n, inp[1], s["hotkey"], uid, E1, E2, cr))
+                try:
+                    attrib.append(attribute_row(self.arch, n, inp[1], s["hotkey"], uid, E1, E2, cr))
+                except CacheMiss:
+                    if i < len(steps) or (not steps and i == 0):  # the set's own rows were always traced: still required
+                        raise
             elif inp[0] == "hyper":
                 attrib.append(attribute_hyper(self.arch, n, inp[1], E1, E2))
             elif inp[0] == "runtime":
@@ -1831,6 +2107,12 @@ class Why:
             if inp[0] == "row":
                 x = at.get((inp[1], None)) or {}
                 blk = x.get("row_change_block")
+                m, k = x.get("moved_at"), len((x.get("history") or {}).get("changes") or [])
+                if m and k > 1:  # several updates between the epochs: name the one that moved the weight on you most
+                    xt = ", ".join(m.get("extrinsics") or [])
+                    i = next((j for j, c in enumerate(x["history"]["changes"]) if c["block"] == m["block"]), 0) + 1
+                    return (f"{'revealed' if m['kind'] == 'reveal' else 'set'} weights at block {m['block']:,} ("
+                            + (f"extrinsic {xt}; " if xt else "") + f"update {i} of {k} between the epochs)")
                 if x.get("kind") == "reveal" and blk:
                     cm = x.get("commits_consumed") or []
                     cs = ", ".join("/".join(c["extrinsics"]) or f"{c['commit_block']:,}" for c in cm[:3])
@@ -1924,6 +2206,10 @@ class Why:
             wt = together_text(self.res)
             if wt:
                 v["why_together"] = wt
+        if v:
+            td = what_to_do(self.res)
+            if td:
+                v["what_you_can_do"] = td
         self.res["reproduce"] = cmd
         self.res["link"] = "{base_url}" + f"/why/{self.netuid}/{uid}" + (f"?e={E}" if E else "")
         return self.res

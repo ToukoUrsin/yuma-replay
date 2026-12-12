@@ -64,10 +64,13 @@ h2{font:600 1.05rem/1.3 var(--sans);margin:56px 0 14px;letter-spacing:.005em}
 .who b{color:var(--ink);font-weight:600}
 .who .mono{overflow-wrap:anywhere}
 .detail{color:var(--ink2);font-size:1rem;line-height:1.55;max-width:44em;margin:-6px 0 22px}
-.side{display:flex;gap:6px;margin:0 0 20px;flex-wrap:wrap}
-.side span{font:600 .95rem/1 var(--sans);padding:9px 14px;border-radius:999px;color:var(--faint);border:1.5px solid var(--rule2)}
-.side span.on{color:var(--paper);background:var(--ink);border-color:var(--ink)}
-.side span.on.you{background:var(--you);border-color:var(--you)}
+/* where the cause sits: a static label, not tabs (no borders, no pointer) */
+.side{display:flex;align-items:baseline;gap:4px 10px;margin:0 0 14px;flex-wrap:wrap;font-size:.95rem;color:var(--faint);cursor:default;user-select:none}
+.side .side-k{font:600 .78rem/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.side span span{font-weight:500}
+.side .sep{margin:0 6px;color:var(--rule)}
+.side span.on{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.side span.on.you{color:var(--you)}
 .side-note{color:var(--ink2);font-size:1rem;margin:-8px 0 18px}
 .verdict{font:500 clamp(1.3rem,3.2vw,1.72rem)/1.38 var(--sans);letter-spacing:-.005em;margin:0 0 22px;max-width:34em;text-wrap:pretty}
 .proof{display:flex;gap:10px 22px;flex-wrap:wrap;color:var(--ink2);font-size:.97rem;margin:0 0 6px}
@@ -81,10 +84,15 @@ h2{font:600 1.05rem/1.3 var(--sans);margin:56px 0 14px;letter-spacing:.005em}
 .t td{padding:11px 10px 11px 0;border-bottom:1px solid var(--rule2);vertical-align:baseline}
 .t .r{text-align:right}
 .t td.r{font-family:var(--mono);font-size:.9rem}
-.t .big{font:600 1.05rem/1.2 var(--sans);color:var(--ink)}
+.t .big{font:600 1.05rem/1.2 var(--sans);color:var(--ink);white-space:nowrap}
+.t td.r .muted{white-space:nowrap}
 .t .hk{font-family:var(--mono);font-size:.82rem;color:var(--ink3);white-space:nowrap}
 .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .chain p{margin:0 0 10px;max-width:42em}
+.chain ol.calls{list-style:none;padding:0;margin:0 0 10px;max-width:42em;font-size:.9rem}
+.chain ol.calls li{display:grid;grid-template-columns:9.5rem 12rem 1fr;gap:2px 12px;padding:5px 0;border-bottom:1px solid var(--rule2);font-family:var(--mono);font-size:.84rem;color:var(--ink2)}
+.todo{max-width:44em;margin:-8px 0 22px;padding:10px 14px;border-left:3px solid var(--ink);background:var(--sheet);font-size:1rem}
+.stake-note{max-width:44em;margin:0 0 8px}
 .chain .links a{font-family:var(--mono);font-size:.88rem;margin-right:12px;white-space:nowrap}
 .checks{list-style:none;padding:0;margin:0}
 .checks li{display:grid;grid-template-columns:6.4rem 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule2)}
@@ -138,7 +146,9 @@ pre.repro{background:var(--sheet);border:1px solid var(--rule);border-radius:12p
   .t .hide-s{display:none}
   .t .show-s{display:block;font-size:12px;margin-top:2px}
   .t td.tog{white-space:normal;overflow-wrap:anywhere}
-  .t td,.t th{overflow-wrap:anywhere}
+  .t td{overflow-wrap:anywhere}
+  .t th{overflow-wrap:normal;word-break:normal;hyphens:none}
+  .chain ol.calls li{grid-template-columns:1fr}
   h2{margin-top:44px}
 }
 

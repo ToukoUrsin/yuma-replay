@@ -359,3 +359,8 @@ button.copy:hover{background:var(--you-tint);border-color:var(--you);color:var(-
 .cw-key .cw{display:inline-block;cursor:default}
 @media (max-width:600px){.clip-wall button.cw,.clip-wall .cw{flex:0 0 auto;width:7px;height:7px}}
 #pf.blank .vt-nums, #pf.blank .vt-scale, #pf.blank .vt-legend { display: none; }
+
+/* /replay reads at the verdict pages' width (static/why/why.css .wrap): one column */
+.wrap{max-width:820px;padding:0 22px}
+.pf-body{grid-template-columns:1fr;grid-template-areas:"gauge" "edit" "clip" "out";gap:34px}
+.pf-code,.result{grid-template-columns:1fr}

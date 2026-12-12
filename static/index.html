@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Replay &amp; pre-flight · Yuma Debugger</title>
-<meta name="description" content="Pre-flight for Bittensor validators: see your validator trust, clipped weights and dividends at the next epoch before you send set_weights. Plus a replay of any subnet's last Yuma epoch that explains what each UID earned.">
+<title>Epoch math and pre-flight · Yuma Debugger</title>
+<meta name="description" content="The Yuma epoch math for a Bittensor subnet now: consensus, clipped weights, validator trust and dividends per validator, with an editable row. Plus a replay of any subnet's last epoch that explains what each UID earned.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='18' width='6' height='10' fill='%2316181d'/%3E%3Crect x='13' y='10' width='6' height='18' fill='%2316181d'/%3E%3Crect x='22' y='14' width='6' height='14' fill='%232846c8'/%3E%3Crect x='2' y='13' width='28' height='1.5' fill='%23b4362b'/%3E%3C/svg%3E">
 <link rel="preload" href="/static/fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/static/fonts/BarlowCondensed-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/static/style.css?v=13">
+<link rel="stylesheet" href="/static/style.css?v=14">
 </head>
 <body>
 <header class="dbg-top">
   <div class="wrap dbg-row">
     <a class="dbg-mark" href="/">Yuma Debugger</a>
     <nav class="dbg-nav" aria-label="Pages">
+      <a href="/">Why did my pay drop?</a>
       <a href="/drops">Recent drops</a>
-      <a href="/replay" aria-current="page">Replay &amp; pre-flight</a>
     </nav>
   </div>
   <nav class="wrap dbg-sect" aria-label="On this page">
-    <a href="#preflight">Pre-flight</a>
+    <a href="#preflight">Epoch math</a>
     <a href="#explain">Explain a UID</a>
     <a href="#how">How it works</a>
     <a href="https://github.com/ToukoUrsin/yuma-replay">Source</a>
@@ -29,8 +29,8 @@
 
 <main class="wrap">
   <section id="preflight" class="hero" aria-labelledby="hero-h">
-    <h1 id="hero-h" class="hero-h">See what consensus clips from your weights before you send&nbsp;them.</h1>
-    <p class="lede">Edit the weights you are about to send. We run the subnet's next epoch with your row swapped in and show what consensus will clip before it costs you dividends.</p>
+    <h1 id="hero-h" class="hero-h">The epoch math for a subnet, right&nbsp;now.</h1>
+    <p class="lede">Pick a subnet and a validator. This page runs the subnet's next epoch on the weights stored now and shows the math: what consensus clips from that validator's row, and its validator trust and dividends. Edit the row to see how the same math treats a different one. It is not a forecast: the backtest below says so.</p>
     <p class="acc">Engine: this page runs the Python port of the epoch (it matched the chain on 118 of 121 subnets, 3 Dec); the verdict pages run subtensor's own epoch code.</p>
     <p class="lede-stat" id="clip-stat" hidden></p>
     <div class="clip-wall" id="clip-wall" hidden role="group" aria-label="Every active validator, coloured by how much of its row consensus clipped away. Pick one to pre-flight it."></div>

@@ -127,6 +127,10 @@ def parse(raw: str) -> dict:
     if s[:1] == "5" and len(compact) >= 20:
         raise AskError(f"{short(compact)} is {len(compact)} characters long; a Bittensor address is 48. "
                        "Copy it again from your wallet or explorer.")
+    if re.fullmatch(r"5[A-Za-z0-9]{3,}", compact) and re.search(r"[A-Za-z]", compact):
+        # one word starting with 5, with letters: an attempt at a hotkey, not a subnet and UID
+        raise AskError(f'"{compact}" is not a valid hotkey (bad SS58 address: it {ss58_problem(compact)}). Copy it again from '
+                       'your wallet or explorer, or type a subnet and UID like "SN34 86".')
     shown = s if len(s) <= 40 else s[:37] + "…"
     nums = re.findall(r"\d+", t)
     if nums:

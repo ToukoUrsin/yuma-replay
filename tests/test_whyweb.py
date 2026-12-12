@@ -589,3 +589,103 @@ def test_one_drop_rule_everywhere():
     assert "no drop (" + W.DROP_RULE in W.search_text("blocks 1..2", [], None, None, 5, 5, [[1, 5], [2, 5]])
     old = "its stored incentive did not fall by 10.0% or more from one epoch to the next (510 epochs read); 4 other falls of 5.0% or more"
     assert whyweb.one_rule(old) == f"no drop in its stored incentive ({W.DROP_RULE}) (510 epochs read)"
+
+
+# ---- build 15
+def test_stored_validator_answer_under_an_incentive_drop_is_asked_again(env, monkeypatch):
+    """Fix 1: a validator answer with no dividends drop, saved for an epoch where /drops lists an incentive drop, is
+    stale: the page runs the question again and the engine explains the incentive drop."""
+    ww = env["ww"]
+    r = {"role": "validator", "verdict": {"class": "validator_no_dividends"}, "epochs": {"E1": None, "E2": 9707074},
+         "query": {"from_resolved": 9656907, "to_resolved": 9707307, "epoch": None}}
+    monkeypatch.setattr(ww.INDEX, "drops_for", lambda n, u: [{"E2": 9707074}] if (n, u) == (73, 58) else [])
+    assert ww._missed_incentive_drop(r, 73, 58)
+    assert not ww._missed_incentive_drop(r, 73, 59)
+    assert not ww._missed_incentive_drop({**r, "verdict": {"class": "validator_dividends_weights"}}, 73, 58)
+    routed = {"role": "miner", "role_facts": {"routed": "incentive_drop"}, "uid": 58,
+              "who_weights": {"top_validators": [{"uid": 58, "stake_share": 0.2}]}}
+    assert not ww._stale_miner_answer(routed)
+
+
+def test_list_lines_say_when_a_restore_overshoots():
+    """Fix 4: a list row never says "brings back 201.6%" bare."""
+    from yumareplay import whyweb as WW
+    r = {"verdict": {"class": "validator_weights_set"}, "uid": 138, "singles": [{"input": ["row", 3], "restored": 0.3}],
+         "minimal_set": {"steps": [{"input": ["row", 3], "restored": 0.3}, {"input": ["row", 18], "restored": 2.016}],
+                         "restored": 2.016}}
+    line = WW.short_line(r)
+    assert "201.6%: more than the drop" in line
+    assert WW.restored_words(0.936) == "93.6%"
+
+
+def test_cause_label_is_not_tabs_and_headers_do_not_break_words():
+    """Fixes 5 and 8: the You / Them / Subnet / Chain row is a static label; table headers wrap only between words."""
+    from yumareplay import whyweb as WW
+    js = (WW.STATIC / "why" / "why.js").read_text()
+    css = (WW.STATIC / "why" / "why.css").read_text()
+    assert 'class="side" role="note"' in js and 'role="img"' not in js and "aria-current" not in js.split("function sideHtml")[1].split("function ")[0]
+    assert ".side span{font:600 .95rem/1 var(--sans);padding:9px 14px;border-radius:999px" not in css
+    assert ".t th{overflow-wrap:normal;word-break:normal;hyphens:none}" in css and ".t td,.t th{overflow-wrap:anywhere}" not in css
+
+
+def test_fake_hotkey_is_named_a_bad_hotkey(env):
+    """Fix 9: "5Fakehotkey123" is a bad SS58 hotkey, not "the numbers 5, 123"."""
+    r = env["client"].get("/api/lookup", params={"q": "5Fakehotkey123"})
+    assert r.status_code == 400
+    d = r.json()["detail"]
+    assert d.startswith('"5Fakehotkey123" is not a valid hotkey (bad SS58 address') and "numbers" not in d
+
+
+def test_every_verdict_class_has_what_you_can_do():
+    """Fix 10: one plain line per verdict class."""
+    from yumareplay import why as W
+    classes = ["validator_weights", "validator_weights_set", "nobody_weights_you", "consensus_clipped", "weights_masked",
+               "commit_reveal_mask", "self_weight", "hyperparameter", "runtime", "unexplained", "no_drop", "validator_steady",
+               "validator_no_dividends", "validator_dividends_set", "ghost_commit_validator", "deregistered", "activity_cutoff"]
+    for c in classes:
+        inp = ["hyper", "Kappa"] if c == "hyperparameter" else ["row", 135]
+        t = W.what_to_do({"uid": 7, "verdict": {"class": c, "text": ""}, "epochs": {"E2": 100}, "singles": [{"input": inp}],
+                          "attribution": [{"validator": 135, "row_change_block": 90}]})
+        assert t and len(t) < 200, c
+    t = W.what_to_do({"uid": 7, "verdict": {"class": "validator_weights"}, "singles": [{"input": ["row", 135]}],
+                      "attribution": [{"validator": 135, "row_change_block": 90, "moved_at": {"block": 88}}]})
+    assert t == "Ask validator UID 135's owner why its weights on you changed at block 88, or check whether your miner's answers changed then."
+    js = (Path(W.__file__).parents[1] / "static" / "why" / "why.js").read_text()
+    assert "What you can do:" in js
+
+
+def test_pay_in_alpha_only_when_exact(env):
+    """Fix 11: alpha per epoch from the chain's paid emission, per day from the epoch spacing; skipped otherwise."""
+    ww = env["ww"]
+    r = {"netuid": 34, "pay": {"E1": {"chain_rao": 125_460_700_338}, "E2": {"chain_rao": 0}}, "epochs": {"E1": 9686593, "E2": 9686953}}
+    a = ww.pay_alpha(r)
+    assert a["blocks_per_epoch"] == 360 and a["epochs_per_day"] == 20
+    assert abs(a["E1_alpha_per_epoch"] - 125.460700338) < 1e-9 and abs(a["E1_alpha_per_day"] - 2509.21400676) < 1e-6
+    assert ww.pay_alpha({**r, "pay": {"E1": {"chain_rao": None}, "E2": {"chain_rao": 0}}}) is None
+    assert ww.pay_alpha({**r, "pay": {**r["pay"], "metric": "dividends"}}) is None
+
+
+def test_replay_headline_says_what_it_does_and_is_out_of_the_nav(env):
+    """Fix 12: /replay promises the epoch math now, not a forecast; the main nav no longer links it."""
+    c = env["client"]
+    t = c.get("/replay").text
+    assert "The epoch math for a subnet, right&nbsp;now." in t and "before it costs you dividends" not in t
+    assert "It is not a forecast" in t
+    for p in ("/", "/drops", "/why/34/86"):
+        assert 'href="/replay"' not in c.get(p).text
+    css = (env["ww"].STATIC / "style.css").read_text()
+    assert ".wrap{max-width:820px;padding:0 22px}" in css
+
+
+def test_validator_hotkey_without_drops_is_labelled(env, monkeypatch):
+    """Fix 6: a validator hotkey on several subnets with no incentive drop says the index holds incentive only."""
+    ww = env["ww"]
+    hk = env["hks"][86]
+    monkeypatch.setattr(ww.HEAD, "hotkey_uids", lambda a: {"head": 9687000, "uids": [[34, 86, 1], [34, 87, 1]]})
+    monkeypatch.setattr(ww.HEAD, "roles_many", lambda nets: {34: {"permit": [True] * 256, "stake_weight": [100] * 256,
+                                                                  "dividends": [5] * 256, "incentive": [0] * 256}})
+    monkeypatch.setattr(ww.HEAD, "uid_holder", lambda n, u: None)
+    r = env["client"].get("/api/lookup", params={"q": hk}).json()
+    m = {x["uid"]: x for x in r["matches"]}
+    assert m[87]["role"] == "validator" and m[87]["no_drop_text"] == "no incentive drop (dividends not indexed: open the subnet to check)"
+    assert m[86]["drops"] and "no_drop_text" not in m[86]

@@ -241,8 +241,84 @@ def test_pinned_set_explains_the_kappa_crossing(arch):
     need_runner("v498")
     r = W.why(17, "43", arch=arch, pin=9654930)
     wt = r["verdict"]["why_together"]
-    assert "6.1% of active stake" in wt and "kappa (50.0%)" in wt and "(run_epoch.rs:1012)" in wt
-    assert "UID 251 and UID 42 together hold 51.1%" in wt and "either one alone leaves it under" in wt
+    assert "100.0% of active stake weighted UID 43 at epoch 9,654,570 and 6.1% at 9,654,930; kappa is 50.0%" in wt
+    assert "(run_epoch.rs:1012)" in wt and "The stake weighting it fell below kappa" in wt
+    assert "(UID 251 and UID 42: 57.1%)" in wt and "no one of them alone does" in wt
+
+
+# ---- build 15
+def test_sn17_uid43_set_is_not_unique_and_says_so(arch):
+    """Fix 3: the smallest set is not unique (UID 42 can be swapped for 199, 2 or 230). The verdict, the page's
+    list line and the issue name every interchangeable member, and frame the drop as stake falling under kappa."""
+    need_runner("v498")
+    from yumareplay import whyweb as WW
+    r = W.why(17, "43", arch=arch, pin=9654930)
+    assert W.set_members(r) == "UID 251 plus any one of UID 42, 199, 2 or 230"
+    wt = r["verdict"]["why_together"]
+    assert "undoing UID 251 plus any one of UID 42, 199, 2 or 230 lifts it back over" in wt
+    assert r["who_weights_E1"]["stake_weighting_uid"] > 0.99   # every validator weighted UID 43 at E1
+    p = WW.present(r)
+    assert p["verdict"]["set_members"] == "UID 251 plus any one of UID 42, 199, 2 or 230"
+    line = WW.short_line(p)
+    assert line == ("100% → 6.1% of active stake weighted UID 43; kappa is 50%. Undoing UID 251 plus any one of UID 42, "
+                    "199, 2 or 230 lifts it back over.")
+    md = V.to_markdown(p, "https://x")
+    assert "any one of UID 42, 199, 2 or 230" in md and "**What you can do:**" in md
+    js = (Path(W.__file__).parents[1] / "static" / "why" / "why.js").read_text()
+    assert "in place of" in js and "the set is not unique" in js
+
+
+def test_sn50_uid38_on_chain_traces_every_update(arch):
+    """Fix 2: the table credits validator UID 1 with 0.087 -> 0.024 of its row on UID 38. Its row changed four times
+    between the epochs (set_weights at 9,706,779 moved 20,052 -> 5,723 raw; 9,707,083 only 5,723 -> 5,694): the On
+    chain section lists every update, and its first "before" and last "after" are the table's E1 and E2 values."""
+    need_runner("v502")
+    r = W.why(50, "38", arch=arch, pin=9707097)
+    assert r["epochs"] == {"E1": 9706737, "E2": 9707097}
+    by = {a["validator"]: a for a in r["attribution"] if a.get("validator") is not None}
+    h = by[1]["history"]
+    assert [c["block"] for c in h["changes"]] == [9706779, 9706881, 9706982, 9707083]
+    assert [(c["w_u16_before"], c["w_u16_after"]) for c in h["changes"]] == [(20052, 5723), (5723, 5723), (5723, 5723), (5723, 5694)]
+    assert h["e1_row_set_at"] == 9706678 and h["changes"][0]["extrinsics"] == ["9706779-11"]
+    assert by[1]["moved_at"]["block"] == 9706779
+    assert "set weights at block 9,706,779 (extrinsic 9706779-11; update 1 of 4 between the epochs)" in r["verdict"]["text"]
+    # every table row is traced, and the trace agrees with the table
+    for s in W.table_rows(r["singles"], r["minimal_set"]):
+        a = by[s["input"][1]]["history"]
+        assert a["e1_w_u16"] == s["w_uid_u16_E1"] and a["e2_w_u16"] == s["w_uid_u16_E2"]
+        assert a["changes"][0]["w_u16_before"] == a["e1_w_u16"] and a["changes"][-1]["w_u16_after"] == a["e2_w_u16"]
+        assert abs(a["e1_w_u16"] / a["e1_row_sum"] - s["w_uid_E1"]) < 1e-9
+    md = V.to_markdown(r, "https://x")
+    assert "every update between the epochs: block 9,706,779 set_weights (9706779-11) 20,052 -> 5,723" in md
+
+
+def test_sn73_uid58_permit_holder_gets_its_incentive_drop_explained(arch):
+    """Fix 1: SN73 UID 58 holds a validator permit (inactive, no stake, no dividends) and its stored Incentive fell
+    65,535 -> 0 at epoch 9,707,074. The answer explains that incentive drop, not "dividends never fell"."""
+    need_runner("v502")
+    # the default window the staging page asked (the head sees permit, no incentive, no dividends: a validator)
+    r = W.why(73, "58", 9656907, 9707307, "auto", arch)
+    assert r["role"] == "miner" and r["role_facts"]["routed"] == "incentive_drop" and r["role_facts"]["permit"]
+    assert r["role_facts"]["dividends_search"]["n_probes"] == 141 and r["role_facts"]["dividends_search"]["u16_to"] == 0
+    assert r["epochs"] == {"E1": 9706714, "E2": 9707074}
+    assert r["pay"]["E1"]["chain_u16"] == 65535 and r["pay"]["E2"]["chain_u16"] == 0
+    assert r["verdict"]["class"] == "validator_weights" and r["singles"][0]["input"] == ["row", 0]
+    role = [c for c in r["checks"] if c["code"] == "role"]
+    assert len(role) == 1 and "holds a validator permit, but its dividends did not drop (0 -> 0 u16 over the searched blocks)" in role[0]["text"]
+    d = [c for c in r["checks"] if c["code"] == "d"]
+    assert len(d) == 1 and "stored incentive read at 141 epochs" in d[0]["text"] and "65,535 -> 0 u16" in d[0]["text"]
+    assert "dividends" not in r["verdict"]["text"]
+    # the /drops link (?e=) pins the epoch: the same incentive answer
+    p = W.why(73, "58", arch=arch, pin=9707074)
+    assert p["role"] == "miner" and p["verdict"]["class"] == "validator_weights" and p["singles"][0]["input"] == ["row", 0]
+
+
+def test_validator_with_no_dividend_drop_keeps_the_validator_question(arch):
+    """A real dividends answer is not rerouted: SN64 UID 252 has no dividends drop and no incentive drop."""
+    need_runner("v502")
+    r = W.why(64, "252", 9645976, 9696376, "auto", arch)
+    assert r["role"] == "validator" and "routed" not in r.get("role_facts", {})
+    assert len([c for c in r["checks"] if c["code"] == "d"]) == 1
 
 
 def test_pin_text_never_calls_two_epochs_a_search():

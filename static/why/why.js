@@ -93,7 +93,7 @@ const SIDE = {
   validator_dividends_unreplayed: [null, "Dividends fell; no native runner for this runtime, so causes were not replayed."],
   unexplained: [null, "No tested input explains the drop."],
 };
-const CHECK = {d: "Drop search", a: "Registration", b: "Immunity", c: "Who weights you", g: "Your reveals", "e-hyper": "Hyperparameters", "e-runtime": "Runtime",
+const CHECK = {role: "Which pay", d: "Drop search", a: "Registration", b: "Immunity", c: "Who weights you", g: "Your reveals", "e-hyper": "Hyperparameters", "e-runtime": "Runtime",
   "e-activity": "Activity cutoff", "e-clipping": "Consensus clipping", honesty: "Weight history",
   "v-active": "Permit and activity", "v-trust": "Validator trust", "v-stake": "Stake", "v-self": "Self-weight"};
 const isVal = res => res.role === "validator";
@@ -126,11 +126,12 @@ function engineLine(res) {
   return s;
 }
 
+// Where the cause sits, as a static label (not tabs): "Cause: You · Them · Subnet · Chain" with the one that applies marked.
 function sideHtml(cls, res) {
   const note = (SIDE[cls] || [null, ""])[1], on = res ? sideOf(res) : (SIDE[cls] || [])[0];
   const items = [["you", "You"], ["them", "Them"], ["subnet", "Subnet"], ["chain", "Chain"]];
-  const pills = items.map(([k, l]) => `<span class="${k === on ? "on" + (k === "you" ? " you" : "") : ""}" ${k === on ? 'aria-current="true"' : ""}>${l}</span>`).join("");
-  return `<div class="side" role="img" aria-label="Cause: ${on ? items.find(i => i[0] === on)[1] : "none found"}">${pills}</div><p class="side-note">${esc(note)}</p>`;
+  const words = items.map(([k, l]) => `<span class="${k === on ? "on" + (k === "you" ? " you" : "") : ""}">${l}</span>`).join('<span class="sep" aria-hidden="true">·</span>');
+  return `<p class="side" role="note" aria-label="Cause: ${on ? items.find(i => i[0] === on)[1] : "none found"}"><span class="side-k" aria-hidden="true">Cause</span><span aria-hidden="true">${words}</span></p><p class="side-note">${esc(note)}</p>`;
 }
 
 function evidence(res) {
@@ -157,7 +158,12 @@ function evidence(res) {
   const span = val ? 2 : 3;
   if (ms.size > 1) {
     const last = ms.steps[ms.steps.length - 1];
-    h += `<tr><td colspan="${span}" class="tog"><b>Together:</b> ${ms.steps.map(s => esc(inputName(s.input, me))).join(" + ")}</td><td class="r"><span class="big">${pct(ms.restored)}</span><br><span class="muted">${fmt(last.u16)} u16</span></td></tr>`;
+    const alts = (ms.last_step_alternatives || []).filter(a => a.restored >= 0.9);
+    const lastIn = ms.steps[ms.steps.length - 1].input;
+    const allRows = alts.every(a => a.input[0] === "row") && lastIn[0] === "row";
+    const altNames = allRows ? "UID " + alts.map(a => a.input[1]).join(", ").replace(/, (\d+)$/, " or $1") : alts.map(a => esc(inputName(a.input, me))).join(" or ");
+    const swap = alts.length ? ` <span class="muted">(or ${altNames} in place of ${allRows ? "UID " + lastIn[1] : esc(inputName(lastIn, me))}: the set is not unique)</span>` : "";
+    h += `<tr><td colspan="${span}" class="tog"><b>Together:</b> ${ms.steps.map(s => esc(inputName(s.input, me))).join(" + ")}${swap}</td><td class="r"><span class="big">${pct(ms.restored)}</span><br><span class="muted">${fmt(last.u16)} u16</span></td></tr>`;
   }
   const restTxt = [restBig ? `${restBig} more changed input${restBig === 1 ? "" : "s"}, not listed, bring${restBig === 1 ? "s" : ""} back 1% or more alone (the JSON has every one)` : "",
     restSmall ? `${restSmall} other changed input${restSmall === 1 ? "" : "s"}, not listed, each bring${restSmall === 1 ? "s" : ""} back less than 1% alone` : ""].filter(Boolean).join("; ");
@@ -206,10 +212,40 @@ function chain(res) {
   const at = res.attribution || [];
   if (!at.length) return "";
   let h = '<h2>On chain</h2><div class="chain">';
+  if (at.some(a => a.history)) h += `<p class="muted">Raw u16 weights as stored in each validator's Weights row (the table above shows them normalised: weight ÷ row sum).</p>`;
+  const E = res.epochs || {};
+  const share = (w, s) => s ? " (" + (w / s).toFixed(3) + " of its row)" : "";
   for (const a of at) {
-    if (a.validator != null) {
+    const hs = a.history;
+    if (a.validator != null && hs && hs.changes) {
+      // every set_weights / reveal between the two epochs, so the table's E1 -> E2 weight is traced call by call
+      const val = isVal(res), who = val && a.validator === res.uid ? "You (validator UID " + a.validator + ")" : "Validator UID " + a.validator;
+      const k = hs.changes.length;
+      const from = hs.e1_row_set_at ? `, from the row it set at block ${blk(hs.e1_row_set_at)}` : "";
+      h += `<p><b>${who}</b> <span class="hk mono">${esc(short(a.hotkey))}</span>: ${val ? `at epoch ${fmt(E.E1)} its row${from} summed ${fmt(hs.e1_row_sum)} (raw u16)`
+        : `weight on you at epoch ${fmt(E.E1)}: ${fmt(hs.e1_w_u16)} of ${fmt(hs.e1_row_sum)} raw u16${share(hs.e1_w_u16, hs.e1_row_sum)}${from}`}. ${k ? `Between epochs ${fmt(E.E1)} and ${fmt(E.E2)} it ${k === 1 ? "changed its row once" : "sent " + k + " weight updates"}${hs.complete === false ? " (the newest " + k + " listed)" : ""}:` : "Its row did not change between the epochs."}</p>`;
+      if (k) h += '<ol class="calls">' + hs.changes.map(c => {
+        const what = c.kind === "reveal" ? "reveal" : "set_weights";
+        const id = (c.extrinsics || []).map(xt).join(" ");
+        const move = val ? `row sum ${fmt(c.row_sum_before)} → ${fmt(c.row_sum_after)}`
+          : `on you ${fmt(c.w_u16_before)} → ${fmt(c.w_u16_after)}${c.w_u16_before === c.w_u16_after ? " (unchanged)" : ""}, row sum ${fmt(c.row_sum_after)}`;
+        return `<li><span>Block ${blk(c.block)}</span><span>${what}${id ? " " + id : ""}</span><span>${move}</span></li>`;
+      }).join("") + "</ol>";
+      if (!val) h += `<p class="muted">In force at epoch ${fmt(E.E2)}: ${fmt(hs.e2_w_u16)} of ${fmt(hs.e2_row_sum)}${share(hs.e2_w_u16, hs.e2_row_sum)}.</p>`;
+      const links = [];
+      for (const c of a.commits_consumed || []) for (const x of c.extrinsics || []) links.push(`commit ${xt(x)}`);
+      if (links.length) h += `<p class="links">${links.join(" ")}</p>`;
+      if (a.ghost_check && a.ghost_check.text) h += `<p class="muted">${esc(a.ghost_check.text)}.</p>`;
+    } else if (a.validator != null) {
       const verb = a.kind === "reveal" ? "revealed weights" : "set weights";
       const wb = isVal(res) ? [] : (a.w_on_uid_u16_before_after || []);
+      // a verdict stored before every update was traced: when its one change does not start from the table's E1
+      // value, say the row changed more than once instead of showing two numbers that disagree
+      const s1 = (res.singles || []).find(s => s.input[0] === "row" && s.input[1] === a.validator);
+      if (!isVal(res) && wb.length && s1 && s1.w_uid_u16_E1 != null && s1.w_uid_u16_E1 !== wb[0]) {
+        h += `<p><b>Validator UID ${a.validator}</b> <span class="hk mono">${esc(short(a.hotkey))}</span>: its weight on you was ${fmt(s1.w_uid_u16_E1)} raw u16 at epoch ${fmt(E.E1)} and ${fmt(s1.w_uid_u16_E2)} at epoch ${fmt(E.E2)}. Its row changed more than once between the epochs; this stored verdict traced only the last change, ${verb} at block ${a.row_change_block ? blk(a.row_change_block) : "?"} (${fmt(wb[0])} → ${fmt(wb[1])}). Rerun it with <code>yuma why ${res.uid} --netuid ${res.netuid} --epoch ${E.E2}</code> to list every update.</p>`;
+        continue;
+      }
       h += `<p><b>${isVal(res) && a.validator === res.uid ? "You (validator UID " + a.validator + ")" : "Validator UID " + a.validator}</b> <span class="hk mono">${esc(short(a.hotkey))}</span> ${verb} at block ${a.row_change_block ? blk(a.row_change_block) : "?"}${wb.length ? `: its weight on you went ${fmt(wb[0])} → ${fmt(wb[1])} (raw u16 in its row of ${fmt((a.row_sum_before_after || [])[1])})` : ""}.</p>`;
       const links = [];
       for (const c of a.commits_consumed || []) for (const x of c.extrinsics || []) links.push(`commit ${xt(x)}`);
@@ -355,6 +391,8 @@ function headline(res) {
   const fell = a1 != null && a2 != null ? (a2 === 0 ? "fell to zero" : `fell from ${fmt(a1)} to ${fmt(a2)}`) : "fell";
   const act = (vu, s) => {
     const a = at.find(x => x.validator === vu) || {};
+    const m = a.moved_at, k = ((a.history || {}).changes || []).length;
+    if (m) return `${m.kind === "reveal" ? "revealed" : "set"} new weights at block ${fmt(m.block)}${k > 1 ? ` (one of ${k} updates between the epochs)` : ""}`;
     if (a.kind === "reveal" && a.row_change_block) return `revealed new weights at block ${fmt(a.row_change_block)}`;
     if (a.row_change_block) return `set new weights at block ${fmt(a.row_change_block)}`;
     if (s && s.active_E1 && s.active_E2 === false) return "stopped setting weights";
@@ -371,8 +409,10 @@ function headline(res) {
   if ((c === "validator_weights_set" || c === "mixed") && ms.steps) {
     const ids = ms.steps.map(s => s.input[0] === "row" || s.input[0] === "stake" ? "UID " + s.input[1] : s.input[1]);
     const list = ids.length > 1 ? ids.slice(0, -1).join(", ") + " and " + ids[ids.length - 1] : ids[0];
+    const sm = v.set_members, alts = (ms.last_step_alternatives || []).filter(a => a.restored >= 0.9).length;
+    const undo = alts && sm ? `Undoing ${sm} brings back ${pct(ms.restored)}: the set is not unique.` : `Validators ${list} changed their weights at or before epoch ${fmt(E2)}; undoing those ${ids.length} changes brings back ${pct(ms.restored)}${ms.restored > 1.0005 ? " (more than the drop)" : ""}.`;
     return [`${ids.length} validators changed their weights together, and your pay ${fell}.`,
-      `No single validator explains it: undoing any one change brings back at most ${pct(s0 ? s0.restored : 0)}. Validators ${list} changed their weights at or before epoch ${fmt(E2)}; undoing those ${ids.length} changes brings back ${pct(ms.restored)}.`];
+      `No single validator explains it: undoing any one change brings back at most ${pct(s0 ? s0.restored : 0)}. ${undo}`];
   }
   if (c === "hyperparameter" && s0) return [`The subnet changed ${s0.name}, and your pay ${fell}.`,
     `${s0.name} went ${s0.E1} → ${s0.E2}. Undoing that change in the replay of epoch ${fmt(E2)} brings back ${pct(s0.restored)} of your pay.`];
@@ -414,6 +454,29 @@ function splitText(t) {
 }
 const words = s => (s.trim().match(/\S+/g) || []).length;
 
+// pay in alpha, only when the chain gives it exactly (whyweb.pay_alpha): per epoch from the chain's emission, per day at
+// that rate (7,200 blocks a day / blocks per epoch)
+function alphaLine(a) {
+  if (!a) return "";
+  const n = x => x >= 100 ? x.toLocaleString("en-US", {maximumFractionDigits: 1}) : x.toLocaleString("en-US", {maximumFractionDigits: 3});
+  return `<p class="paychg">Pay in alpha: ${n(a.E1_alpha_per_epoch)} → ${n(a.E2_alpha_per_epoch)} α per epoch (paid on chain) · ${n(a.E1_alpha_per_day)} → ${n(a.E2_alpha_per_day)} α per day at that rate (${fmt(7200)} blocks a day ÷ ${fmt(a.blocks_per_epoch)} per epoch)</p>`;
+}
+
+// the first read (shown while the proof runs) gives stake as stored StakeWeight; the proof gives active stake. When both
+// were shown and differ, say why right where the proof's number is.
+function stakeNote(res) {
+  const f = res.first_read || {};
+  let first = null, proof = null, who = null;
+  if (isVal(res)) {
+    first = (f.stored || {}).stake_weight_share; proof = ((res.validator || {}).E2 || {}).stake_share; who = "UID " + res.uid;
+  } else {
+    const c = f.candidate, s = c && (res.singles || []).find(x => x.input[0] === "row" && x.input[1] === c.uid);
+    if (c && s) { first = c.stake_share_E2; proof = s.stake_share_E2; who = "validator UID " + c.uid; }
+  }
+  if (first == null || proof == null || pct(first) === pct(proof)) return "";
+  return `<p class="hint stake-note">Stake: ${who} holds ${pct(proof)} of active stake in this proof; the first read showed ${pct(first)} of stake weight. The first read uses StakeWeight as stored, shared over permitted validators; the proof uses the epoch's active stake, which leaves out validators past the activity cutoff.</p>`;
+}
+
 function renderVerdict(res, el, extra = {}) {
   const v = res.verdict || {cls: "unexplained", text: "No verdict."};
   const [head, more] = headline(res);
@@ -427,9 +490,11 @@ function renderVerdict(res, el, extra = {}) {
     ${res.holder_change ? `<p class="err holder">${esc(res.holder_change.text)}</p>` : ""}
     ${sideHtml(v.class, res)}
     <p class="verdict">${esc(head)}</p>${more ? `<p class="detail verdict-more">${esc(more)}</p>` : ""}${v.why_together ? `<p class="detail verdict-more why-together">${esc(v.why_together)}</p>` : ""}
+    ${v.what_you_can_do ? `<p class="todo"><b>What you can do:</b> ${esc(v.what_you_can_do)}</p>` : ""}
     ${pay.E1 && pay.E2 ? (isVal(res)
       ? `<p class="paychg">Dividends ${fmt(pay.E1.chain_u16)} → ${fmt(pay.E2.chain_u16)} (u16 of 65,535, on chain)${pay.E1.replay_rao != null && pay.E2.replay_rao != null ? ` · ${fmt(pay.E1.replay_rao)} → ${fmt(pay.E2.replay_rao)} rao validator emission per epoch (replay)` : ""}</p>`
-      : `<p class="paychg">Incentive ${fmt(pay.E1.chain_u16)} → ${fmt(pay.E2.chain_u16)} (u16 of 65,535, on chain)${pay.E1.chain_rao != null && pay.E2.chain_rao != null ? ` · ${fmt(pay.E1.chain_rao)} → ${fmt(pay.E2.chain_rao)} rao per epoch` : ""}</p>`) : ""}
+      : `<p class="paychg">Incentive ${fmt(pay.E1.chain_u16)} → ${fmt(pay.E2.chain_u16)} (u16 of 65,535, on chain)${pay.E1.chain_rao != null && pay.E2.chain_rao != null ? ` · ${fmt(pay.E1.chain_rao)} → ${fmt(pay.E2.chain_rao)} rao per epoch` : ""}</p>${alphaLine(res.pay_alpha)}`) : ""}
+    ${stakeNote(res)}
     <p class="proof">${engineLine(res)}</p>
     ${took ? `<p class="proof muted">${took}</p>` : ""}
     <div class="actions"><button class="btn quiet" id="copy-md" type="button">Copy as GitHub issue</button><button class="btn quiet" id="open-trace" type="button" aria-controls="trace" aria-expanded="false">Show the trace</button></div>
@@ -508,7 +573,7 @@ async function frontPage() {
       if (r.go) { location.href = r.go; return; }
       if (r.matches.length === 1 && !former.length) { const m = r.matches[0]; location.href = `/why/${m.netuid}/${m.uid}`; return; }
       const row = (n, u, note) => `<li><a href="/why/${n}/${u}"><span><b>SN${n}</b> UID ${u}</span><span class="muted">${note}</span></a></li>`;
-      const drops = m => m.drops.length ? m.drops.length + " recent drop" + (m.drops.length > 1 ? "s" : "") : "no recent drop";
+      const drops = m => m.drops.length ? m.drops.length + " recent drop" + (m.drops.length > 1 ? "s" : "") : esc(m.no_drop_text || "no recent drop");
       if (r.coldkey) {
         const us = r.coldkey.uids, cap = 24;
         ch.innerHTML = `<p class="hint">${esc(r.message)}</p>` + us.slice(0, cap).map(x => row(x.netuid, x.uid, esc(short(x.hotkey)))).join("")

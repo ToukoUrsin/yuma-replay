@@ -580,7 +580,8 @@ def default_answer(n: int, u: int) -> tuple[dict | None, int | None, dict | None
     default-window job, which searches the stored dividends at every epoch of the window."""
     def validator():
         r = _auto_result(n, u)
-        return (present(normalise(r)) if r is not None and r.get("role") == "validator" else None), None, None
+        ok = r is not None and (r.get("role") == "validator" or (r.get("role_facts") or {}).get("routed"))
+        return (present(normalise(r)) if ok and not _missed_incentive_drop(r, n, u) else None), None, None
     if role_of(n, u) == "validator":
         return validator()
     s = index_search(n, u)
@@ -729,11 +730,20 @@ def present(r: dict | None, search: dict | None = None) -> dict | None:
         v = dict(v)
         if isinstance(v.get("text"), str):
             v["text"] = _STAKE.sub(r"\1 of active stake\2", v["text"])
-        if not v.get("why_together") and (str(v.get("class", "")).endswith("_set") or v.get("class") == "mixed"):
+        if str(v.get("class", "")).endswith("_set") or v.get("class") == "mixed":  # always in today's words
             wt = W.together_text(r)
             if wt:
                 v["why_together"] = wt
+            sm = W.set_members(r)
+            if sm:
+                v["set_members"] = sm
+        td = W.what_to_do({**r, "verdict": v})
+        if td:
+            v["what_you_can_do"] = td
         r["verdict"] = v
+    pa = pay_alpha(r)
+    if pa:
+        r["pay_alpha"] = pa
     fr = r.get("first_read")
     if isinstance(fr, dict):
         fr = dict(fr)
@@ -742,6 +752,30 @@ def present(r: dict | None, search: dict | None = None) -> dict | None:
         r["first_read"] = fr
     return r
 
+
+
+BLOCKS_PER_DAY = 7200   # 12 s blocks
+
+
+def pay_alpha(r: dict) -> dict | None:
+    """A miner's pay in alpha, when the chain gives it exactly: the incentive emission the chain paid the UID at E1 and
+    at E2 (rao, from the epoch's emission events; 1 alpha = 10^9 rao), and per day at that rate: one epoch every
+    E2 - E1 blocks (the subnet's epoch spacing in the pay index must agree), 7,200 blocks a day. None otherwise."""
+    p, E = r.get("pay") or {}, r.get("epochs") or {}
+    if p.get("metric") == "dividends" or not p.get("E1") or not p.get("E2"):
+        return None
+    a, b, E1, E2 = p["E1"].get("chain_rao"), p["E2"].get("chain_rao"), E.get("E1"), E.get("E2")
+    if a is None or b is None or not E1 or not E2:
+        return None
+    gap = E2 - E1
+    t = (INDEX.meta.get("tempo") or {}).get(str(r.get("netuid")))
+    if not gap or (t is not None and int(t) != gap):
+        return None
+    per_day = BLOCKS_PER_DAY / gap
+    return {"E1_alpha_per_epoch": a / 1e9, "E2_alpha_per_epoch": b / 1e9, "blocks_per_epoch": gap, "epochs_per_day": per_day,
+            "E1_alpha_per_day": a / 1e9 * per_day, "E2_alpha_per_day": b / 1e9 * per_day,
+            "source": "the incentive emission the chain paid this UID at each epoch (rao, 10^9 per alpha)",
+            "per_day": f"x {BLOCKS_PER_DAY:,} blocks a day / {gap} blocks per epoch"}
 
 
 def find_result(n: int, u: int, e: int | None) -> dict | None:
@@ -757,9 +791,27 @@ def _load_result(n: int, u: int, e: int) -> dict | None:
         p = d / f"{_key(n, u, e)}.json"
         if p.exists():
             r = json.loads(p.read_text())
-            if not _stale_miner_answer(r):
+            if not _stale_miner_answer(r) and not _missed_incentive_drop(r, n, u):
                 return normalise(r)
     return None
+
+
+VALIDATOR_NO_DROP = ("validator_steady", "validator_no_dividends")
+
+
+def _missed_incentive_drop(r: dict, n: int, u: int) -> bool:
+    """A validator answer saved before incentive drops were routed (why.Why.route_validator): it found no dividends
+    drop, yet the pay index lists an incentive drop of this UID inside its window. Such an answer is about the wrong
+    thing (the list row is an incentive drop), so it is asked again and the engine now explains the incentive drop."""
+    if r.get("role") != "validator" or (r.get("verdict") or {}).get("class") not in VALIDATOR_NO_DROP:
+        return False
+    E2 = (r.get("epochs") or {}).get("E2")
+    q = r.get("query") or {}
+    lo = q.get("from_effective") or q.get("from_resolved") or ((E2 or 0) - 1)
+    hi = q.get("to_resolved") or E2 or 0
+    if q.get("epoch") is not None or (r.get("bisect") or {}).get("method") == "pinned":
+        lo, hi = (E2 or 0) - 1, E2 or 0
+    return any(lo < d["E2"] <= hi for d in INDEX.drops_for(n, u))
 
 
 def _stale_miner_answer(r: dict) -> bool:
@@ -768,7 +820,7 @@ def _stale_miner_answer(r: dict) -> bool:
     with material stake counted as a validator whatever its self-weight brings it (role "miner", yet it holds
     MATERIAL_STAKE or more of active stake itself)."""
     from . import why as W
-    if r.get("role") == "validator" or (r.get("query") or {}).get("role"):
+    if r.get("role") == "validator" or (r.get("query") or {}).get("role") or (r.get("role_facts") or {}).get("routed"):
         return False
     tv = (r.get("who_weights") or {}).get("top_validators") or []
     least = W.MATERIAL_STAKE if r.get("role") == "miner" else 0.0
@@ -984,25 +1036,53 @@ def _pct(x) -> str:
     return f"{max(0.0, float(x or 0)) * 100:.1f}".removesuffix(".0") + "%"
 
 
+def restored_words(x) -> str:
+    """A restored share for a list row: over 100% is said to be more than the drop (the verdict page keeps the exact
+    number with its legend)."""
+    return f"{_pct(x)}: more than the drop" if (x or 0) >= 1.0005 else _pct(x)
+
+
+def kappa_words(r: dict) -> str | None:
+    """"57% -> 6% of stake weighted it; kappa is 50%": the plain words for a set of validators whose stake fell
+    below kappa (why.together_text's kappa case), None for any other set."""
+    from . import why as W
+    wt = (r.get("verdict") or {}).get("why_together") or W.together_text(r) or ""
+    if "fell below kappa" not in wt:
+        return None
+    ww, uid = r.get("who_weights") or {}, r.get("uid")
+    e1, e2, k = W.stake_weighting_E1(r), ww.get("stake_weighting_uid"), ww.get("kappa")
+    if e1 is None or e2 is None or k is None:
+        return None
+    return f"{_pct(e1)} → {_pct(e2)} of active stake weighted UID {uid}; kappa is {_pct(k)}"
+
+
 def short_line(r: dict) -> str:
     """One plain sentence for a list row, from the verdict's structured fields (the verdict text is the long form)."""
+    from . import why as W
     v = r.get("verdict") or {}
     c, s0, ms = v.get("class"), (r.get("singles") or [None])[0], r.get("minimal_set") or {}
+    if (r.get("role_facts") or {}).get("routed") and c == "self_weight":
+        return f"Its incentive was self-weight (it holds a validator permit); undoing its own row brings back {restored_words(s0.get('restored') if s0 else 0)}."
     if c in ("validator_weights", "activity_cutoff", "ghost_commit") and s0 and s0.get("input", [None])[0] == "row":
         share = s0.get("stake_share_E2") if s0.get("stake_share_E2") is not None else s0.get("stake_share_E1")
         return (f"Validator UID {s0['input'][1]} ({_pct(share)} of active stake) changed its weights; "
-                f"undoing that alone brings back {_pct(s0.get('restored'))}.")
+                f"undoing that alone brings back {restored_words(s0.get('restored'))}.")
     if c == "validator_weights_set" and ms.get("steps"):
+        kw = kappa_words(r)
+        sm = W.set_members(r)
+        if kw and sm:
+            return f"{kw}. Undoing {sm} lifts it back over."
         ids = [f"UID {s['input'][1]}" if s["input"][0] in ("row", "stake") else str(s["input"][1]) for s in ms["steps"]]
-        names = ids[0] if len(ids) == 1 else ", ".join(ids[:-1]) + " and " + ids[-1]
-        return f"Validators {names} changed their weights together; undoing {'both' if len(ids) == 2 else f'all {len(ids)}'} brings back {_pct(ms.get('restored'))}."
+        names = sm or (ids[0] if len(ids) == 1 else ", ".join(ids[:-1]) + " and " + ids[-1])
+        how = "both" if len(ids) == 2 and "any one of" not in names else "them" if "any one of" in names else f"all {len(ids)}"
+        return f"Validators {names} changed their weights together; undoing {how} brings back {restored_words(ms.get('restored'))}."
     if c == "nobody_weights_you":
         return "No validator puts weight on this UID."
     if c and c.startswith("validator_dividends") or c in ("validator_steady", "validator_no_dividends"):
         t = v.get("text") or ""
         return t if len(t) <= 150 else t[:147].rsplit(" ", 1)[0] + "…"
     if c == "unexplained":
-        return f"No tested input explains it: the best set of changes brings back {_pct(ms.get('restored'))}."
+        return f"No tested input explains it: the best set of changes brings back {restored_words(ms.get('restored'))}."
     t = re.sub(r"\s*\(commit[^)]*\)", "", v.get("text") or "")
     t = re.sub(r"\s*\([\d,]+ -> [\d,]+ u16 \([^)]*\)\)", "", t).replace(" -> ", " → ")
     return t if len(t) <= 150 else t[:147].rsplit(" ", 1)[0] + "…"
@@ -1056,6 +1136,24 @@ def _lookup_uid(n: int, u: int, block: int | None) -> dict:
     return {"matches": [_match_view(n, u)], "index_head": INDEX.meta.get("head"), "go": go}
 
 
+def _label_roles(matches: list[dict]):
+    """Each match's role at the head ("validator" / "miner", why.role_rule), and for a validator with no drop listed
+    the plain reason: the pay index holds incentive only, so its dividends were not searched."""
+    from . import why as W
+    rs = HEAD.roles_many([m["netuid"] for m in matches]) if matches else None
+    for m in matches:
+        r = (rs or {}).get(m["netuid"])
+        if not r:
+            continue
+        u = m["uid"]
+        g = lambda k: (r[k][u] or 0) if r.get(k) and u < len(r[k]) else 0
+        tot = float(sum(r.get("stake_weight") or [])) or 0.0
+        m["role"] = W.role_rule(bool(g("permit")), g("stake_weight") / tot if tot else 0.0, g("dividends"), g("incentive"))
+        if not m["drops"]:
+            m["no_drop_text"] = ("no incentive drop (dividends not indexed: open the subnet to check)" if m["role"] == "validator"
+                                 else "no incentive drop in the last 14 days")
+
+
 def _lookup_key(addr: str, netuid: int | None) -> dict:
     live = HEAD.hotkey_uids(addr)
     idx = [m for m in INDEX.by_hotkey(addr) if netuid is None or m[0] == netuid]
@@ -1064,7 +1162,11 @@ def _lookup_key(addr: str, netuid: int | None) -> dict:
         if not idx:
             raise HTTPException(404, f"That hotkey holds no UID {'on SN%d ' % netuid if netuid is not None else ''}at the index head "
                                      f"(block {INDEX.meta.get('head', 0):,}). If it was deregistered, type its old UID and subnet.")
-        return {**base, "source": "index", "matches": [_match_view(n, u) for n, u in idx]}
+        ms = [_match_view(n, u) for n, u in idx]
+        for m in ms:
+            if not m["drops"]:
+                m["no_drop_text"] = "no incentive drop in the index (dividends are not indexed: open it to check)"
+        return {**base, "source": "index", "matches": ms}
     head = live["head"]
     cur = [(n, u) for n, u, _ in live["uids"] if n != 0 and (netuid is None or n == netuid)]
     former = []
@@ -1078,6 +1180,7 @@ def _lookup_key(addr: str, netuid: int | None) -> dict:
         former.append({"netuid": n, "uid": u, "hotkey": nh, "since": since, "text": text})
     out = {**base, "source": "chain", "head": head, "matches": [_match_view(n, u, addr) for n, u in cur], "former": former}
     if cur:
+        _label_roles(out["matches"])
         return out
     if former:
         out["message"] = (f"{whyask.short(addr)} holds no UID at the chain head (block {head:,}): it was deregistered. "

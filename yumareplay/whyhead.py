@@ -137,5 +137,20 @@ class Head:
             return {"head": h, **got}
         return self._read(("roles", n), fn, ttl=300.0)
 
+    def roles_many(self, nets: list[int]) -> dict | None:
+        """{netuid: roles(netuid) without "head"} for several subnets in one batched read per item (a hotkey on many
+        subnets: the front door labels each match as a validator or a miner). Cached 5 minutes."""
+        nets = sorted(set(int(n) for n in nets))
+        if not nets:
+            return {}
+
+        def fn(v, h):
+            from .chain import _vec
+            M = self._q()
+            got = {k: v.query_batch(getattr(M, item), [[n] for n in nets]) for k, item in
+                   (("permit", "ValidatorPermit"), ("stake_weight", "StakeWeight"), ("dividends", "Dividends"), ("incentive", "Incentive"))}
+            return {n: {k: _vec(got[k][i]) for k in got} for i, n in enumerate(nets)}
+        return self._read(("roles_many", tuple(nets)), fn, ttl=300.0)
+
 
 HEAD = Head()
