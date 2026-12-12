@@ -40,10 +40,13 @@ DEFAULT_WINDOW = 7 * 7200          # blocks searched back from --to when --from 
 TARGET = 0.9                       # greedy set stops at this restored share
 GREEDY_POOL = 24
 GREEDY_STEPS = 8
-VAL_MIN_DROP = 0.05                # a validator's dividends count as dropped when they fall by at least this share
-MIN_REL_DROP = 0.10
-MAJOR_REL, MAJOR_MIN_U16 = 0.30, 1000   # the pay index's drop rule: the newest such fall is the one explained                # a miner's incentive counts as dropped when it falls by at least this share in one epoch
-MIN_U16_DROP = 10                  # ... and by at least this many u16 (65,535 = all of it): rounding jitter is no drop
+# One drop rule everywhere (search, pinned epochs, verdicts, pages, API, CLI, README; scripts/index/merge.py's rule): a
+# stored value (Incentive, or Dividends for a validator) counts as dropped when it falls by more than MAJOR_REL from one
+# epoch to the next, from at least MAJOR_MIN_U16. DROP_RULE is the one sentence every text uses for it.
+MAJOR_REL, MAJOR_MIN_U16 = 0.30, 1000
+DROP_RULE = "a fall of more than 30% from one epoch to the next, from at least 1,000 u16"
+MIN_REL_DROP = VAL_MIN_DROP = MAJOR_REL   # kept as names for callers: both are the one rule now
+MIN_U16_DROP = 10                  # a pinned epoch whose value fell by less than this (u16 of 65,535) did not fall: rounding
 TINY_W = 5e-5                      # a weight below this share of a validator's row (about 3/65,535) does not count
 MATERIAL_STAKE = 0.01              # a UID with a validator permit and at least this share of stored stake weight is asked
                                    # about as a validator (its dividends), whatever incentive its own self-weight brings it
@@ -703,30 +706,49 @@ def _major(f: dict) -> bool:
     return f["u16_from"] >= MAJOR_MIN_U16 and f["u16_to"] < (1 - MAJOR_REL) * f["u16_from"]
 
 
-def search_text(span: str, falls: list, min_rel: float, E2: int | None, u16_from=None, u16_to=None) -> str:
-    """The drop search's one line (CLI check "d", hosted page's "How the epoch was found")."""
-    if not falls:
-        return (f"Searched {span}; no fall of {_pct(min_rel)} or more from one epoch to the next "
-                f"({_fmt(u16_from or 0)} at the start, {_fmt(u16_to or 0)} at the end, u16).")
-    f, k = falls[0], len(falls) - 1
-    more = f"; {k} other fall{'s' if k != 1 else ''} of {_pct(min_rel)} or more" if k else ""
-    why_this = ("the newest fall of more than 30% (from at least 1,000 u16)" if f.get("major")
-                else "the largest fall (none fell more than 30% from at least 1,000 u16)")
-    return f"Searched {span}; the drop is at epoch {E2:,}: {_fmt(f['u16_from'])} -> {_fmt(f['u16_to'])} u16, {why_this}{more}."
-
-
-def _falls(pts: list, min_rel: float) -> list[dict]:
-    """Falls between consecutive points [[block, u16, ...]] of at least min_rel and MIN_U16_DROP, the pick first: the
-    newest drop by the index's rule (_major) when there is one, so the answer is about the UID's latest drop, the one the
-    hosted page shows; else the largest fall (ties: the newer one)."""
-    out = []
+def largest_fall(pts: list) -> dict | None:
+    """The largest fall between consecutive points (ties: the newer one), drop or not; None when nothing fell."""
+    best = None
     for a, b in zip(pts, pts[1:]):
         d = a[1] - b[1]
-        if d > 0 and d >= MIN_U16_DROP and d >= min_rel * a[1]:
-            out.append({"from_block": a[0], "to_block": b[0], "u16_from": a[1], "u16_to": b[1], "fall": d})
-    for f in out:
-        f["major"] = _major(f)
-    return sorted(out, key=lambda f: (0, -f["to_block"], 0) if f["major"] else (1, -f["fall"], -f["to_block"]))
+        if d > 0 and (best is None or d >= best["fall"]):
+            best = {"from_block": a[0], "to_block": b[0], "u16_from": a[1], "u16_to": b[1], "fall": d}
+    return best
+
+
+def no_drop_tail(pts: list) -> str:
+    """What the window held when it held no drop: its largest fall and the epoch to pin to replay it anyway."""
+    f = largest_fall(pts)
+    if not f:
+        return "it never fell"
+    return (f"its largest fall was {_fmt(f['u16_from'])} -> {_fmt(f['u16_to'])} u16 at block {f['to_block']:,} "
+            f"({_pct(f['fall'] / f['u16_from'])}; pin that epoch with ?e= or --epoch to replay it anyway)")
+
+
+def search_text(span: str, falls: list, min_rel: float | None, E2: int | None, u16_from=None, u16_to=None,
+                pts: list | None = None) -> str:
+    """The drop search's one line (CLI check "d", hosted page's "How the epoch was found"). min_rel is unused: there is
+    one drop rule (DROP_RULE)."""
+    if not falls:
+        tail = f"; {no_drop_tail(pts)}" if pts else ""
+        return (f"Searched {span}; no drop ({DROP_RULE}){tail}. {_fmt(u16_from or 0)} u16 at the start, "
+                f"{_fmt(u16_to or 0)} at the end.")
+    f, k = falls[0], len(falls) - 1
+    more = f"; {k} older drop{'s' if k != 1 else ''} in the window" if k else ""
+    return (f"Searched {span}; the drop is at epoch {E2:,}: {_fmt(f['u16_from'])} -> {_fmt(f['u16_to'])} u16, the newest "
+            f"drop ({DROP_RULE}){more}.")
+
+
+def _falls(pts: list, min_rel: float | None = None) -> list[dict]:
+    """The drops between consecutive points [[block, u16, ...]] by the one rule (_major: DROP_RULE), newest first, so
+    the answer is about the UID's latest drop, the one the hosted page and /drops show. min_rel is unused."""
+    out = []
+    for a, b in zip(pts, pts[1:]):
+        f = {"from_block": a[0], "to_block": b[0], "u16_from": a[1], "u16_to": b[1], "fall": a[1] - b[1]}
+        if f["fall"] > 0 and _major(f):
+            f["major"] = True
+            out.append(f)
+    return sorted(out, key=lambda f: -f["to_block"])
 
 
 def role_rule(permit: bool, stake_share: float | None, dividends: int, incentive: int) -> str:
@@ -743,14 +765,24 @@ def role_rule(permit: bool, stake_share: float | None, dividends: int, incentive
 PIN_WORDS = {"link": "pinned by the link (?e=)", "--epoch": "pinned by --epoch"}
 
 
+def pin_fell(a: int, b: int) -> bool:
+    """A pinned epoch is replayed when its value fell at all (MIN_U16_DROP or more): the epoch was asked for by name."""
+    return a - b > 0 and a - b >= MIN_U16_DROP
+
+
 def pin_text(E1: int | None, E2: int, a: int, b: int, what: str = "incentive", source: str = "--epoch",
-             min_rel: float = MIN_REL_DROP) -> str:
+             min_rel: float | None = None) -> str:
     """The drop-search line when the epoch was given (a page link's ?e=, the CLI's --epoch): no search ran, so it says
-    which epoch was pinned and what the stored value did there, never a 1-2 epoch "search"."""
+    which epoch was pinned and what the stored value did there, never a 1-2 epoch "search"; whether that is a drop is
+    said by the one rule (DROP_RULE). min_rel is unused."""
     d = a - b
-    fell = d > 0 and d >= MIN_U16_DROP and d >= min_rel * a
     prev = f"epoch {E1:,}" if E1 else "the epoch before"
-    tail = f", a fall of {_pct(d / a)}" if fell else f"; no fall of {_pct(min_rel)} or more"
+    if pin_fell(a, b) and _major({"u16_from": a, "u16_to": b}):
+        tail = f", a fall of {_pct(d / a)}: a drop ({DROP_RULE})"
+    elif pin_fell(a, b):
+        tail = f", a fall of {_pct(d / a)}: smaller than a drop ({DROP_RULE}), replayed because the epoch is pinned"
+    else:
+        tail = "; it did not fall"
     other = "without ?e= the page" if source == "link" else "without --epoch, yuma why"
     return (f"Epoch {E2:,} {PIN_WORDS.get(source, 'pinned by ' + source)}: stored {what} {_fmt(a)} -> {_fmt(b)} u16 from {prev} "
             f"to {E2:,}{tail}. No search was run; {other} searches the last ~7 days for the newest drop.")
@@ -1216,7 +1248,7 @@ class Why:
                              f"runner for this runtime, so the causes were not replayed.", single_cause=False)
             else:
                 self.verdict("validator_steady", f"Validator UID {uid}: dividends {_fmt(g(d2v))}/65,535 u16 and validator trust "
-                             f"{_fmt(g(t2v))}/65,535 u16 at epoch {E2:,} (stored); no drop of {_pct(VAL_MIN_DROP)} or more in the window.")
+                             f"{_fmt(g(t2v))}/65,535 u16 at epoch {E2:,} (stored); no drop ({DROP_RULE}) in the window.")
             return self.finish(t_all)
         d2 = A.native_dump(n, E2)
         d1 = A.native_dump(n, E1) if E1 else None
@@ -1310,11 +1342,14 @@ class Why:
     def validator_state_verdict(self, uid, E2, me, div_u16, rao, bis, v2):
         n = self.netuid
         frm, to = bis.get("from"), bis.get("to")
-        rng = (f" Dividends did not fall by {_pct(VAL_MIN_DROP)} or more from one epoch to the next between blocks {frm:,} and "
-               f"{to:,} ({bis.get('n_probes', '?')} epochs read)." if bis.get("u16_from") is not None else "")
+        lf = bis.get("largest_fall")
+        lft = (f"; its largest fall was {_fmt(lf['u16_from'])} -> {_fmt(lf['u16_to'])} u16 at block {lf['to_block']:,}"
+               if lf else "")
+        rng = (f" No drop in its dividends ({DROP_RULE}) between blocks {frm:,} and {to:,} ({bis.get('n_probes', '?')} "
+               f"epochs read){lft}." if bis.get("u16_from") is not None else "")
         if bis.get("method") == "pinned":
             rng = (f" At the pinned epoch {E2:,} its stored dividends went {_fmt(bis['u16_from'])} -> {_fmt(bis['u16_to'])} u16 from "
-                   f"the epoch before, less than a {_pct(VAL_MIN_DROP)} fall.")
+                   f"the epoch before: no fall.")
         u = lambda m: _fmt(m["vtrust_u16"]) if m.get("vtrust_u16") is not None else _fmt(round((m.get("vtrust") or 0) * 65535))
         if div_u16 > 0:
             txt = (f"UID {uid} is a validator on SN{n} ({_pct(me.get('stake_share'))} of active stake): it is paid in dividends, not miner "
@@ -1416,9 +1451,9 @@ class Why:
         drop in the middle of the window is found even when the value at the end is higher than at the start. The pay
         index answers the epochs it covers (on the hosted page in memory; from the CLI one request to the hosted index,
         and the pair it picks is then read again from the archive); the archive answers the rest. A fall counts when it
-        is at least min_rel of the value before it (MIN_REL_DROP; VAL_MIN_DROP for dividends) and at least MIN_U16_DROP
-        u16; the drop is the newest of those that fell more than 30% from at least 1,000 u16 (the pay index's rule, so the
-        answer is the UID's latest drop, as on the hosted page), else the largest one (_falls)."""
+        is a drop by the one rule (DROP_RULE: more than 30% from at least 1,000 u16, the pay index's rule); the newest
+        drop is explained, so the answer is the UID's latest drop, as on the hosted page and /drops (_falls). No drop:
+        none is replayed, and the search line names the window's largest fall and how to pin it."""
         A, n = self.arch, self.netuid
         min_rel = MIN_REL_DROP if min_rel is None else min_rel
         if self.pin is not None:
@@ -1441,13 +1476,13 @@ class Why:
         nidx = sum(1 for p in pts if p[2] == "index")
         bis = {"from": frm, "to": to, "method": "scan", "which": which, "u16_from": pts[0][1] if pts else None,
                "u16_to": pts[-1][1] if pts else None, "probes": [[p[0], p[1]] for p in pts], "n_probes": len(pts),
-               "index_reads": nidx, "archive_reads": len(pts) - nidx, "min_rel_drop": min_rel, "min_u16_drop": MIN_U16_DROP,
-               "falls": falls[:5]}
+               "index_reads": nidx, "archive_reads": len(pts) - nidx, "rule": DROP_RULE, "falls": falls[:5]}
         src = ("the pay index" if nidx == len(pts) else "the archive" if not nidx else f"the pay index ({nidx}) and the archive ({len(pts) - nidx})")
         what = "dividends" if which == "Dividends" else "incentive"
         span = f"blocks {frm:,}..{to:,}: stored {what} read at {len(pts)} epoch{'s' if len(pts) != 1 else ''} from {src}"
         if not falls:
-            bis["text"] = search_text(span, falls, min_rel, None, bis["u16_from"], bis["u16_to"])
+            bis["largest_fall"] = largest_fall(pts)
+            bis["text"] = search_text(span, falls, min_rel, None, bis["u16_from"], bis["u16_to"], pts)
             self.check("d", "pass", bis["text"])
             return None, bis
         f = falls[0]
@@ -1473,13 +1508,13 @@ class Why:
         nidx = sum(1 for p in pts if p[2] == "index")
         what = "dividends" if which == "Dividends" else "incentive"
         d = a - b
-        fell = bool(E1) and d > 0 and d >= MIN_U16_DROP and d >= min_rel * a
+        fell = bool(E1) and pin_fell(a, b)
         fall = {"from_block": E1, "to_block": E2, "u16_from": a, "u16_to": b, "fall": d}
         if fell:
             fall["major"] = _major(fall)
         bis = {"from": E1 or E2 - 1, "to": E2, "method": "pinned", "pinned": E2, "pin_source": self.pin_source, "which": which,
                "u16_from": a, "u16_to": b, "probes": [[E1 or E2 - 1, a], [E2, b]], "n_probes": 2, "index_reads": nidx,
-               "archive_reads": len(pts) - nidx, "min_rel_drop": min_rel, "min_u16_drop": MIN_U16_DROP,
+               "archive_reads": len(pts) - nidx, "rule": DROP_RULE,
                "falls": [fall] if fell else [],
                "text": pin_text(E1, E2, a, b, what, self.pin_source, min_rel)}
         if not fell:
@@ -1617,17 +1652,19 @@ class Why:
             return self.finish(t_all)
         if not E1:
             u = c2
-            rel = _pct(bis.get('min_rel_drop') or MIN_REL_DROP)
             if bis.get("drop"):  # it fell, but the epoch before belonged to the UID's previous holder
                 txt = (f"UID {uid}'s hotkey registered at block {self.res.get('registered_at') or 0:,}, after epoch "
                        f"{bis['drop']['E1']:,}: the pay stored there was the previous holder's, so there is no earlier pay of "
                        f"this hotkey to compare. At epoch {E2:,} it is {_fmt(u) if u is not None else '?'} u16.")
             elif bis.get("method") == "pinned":
                 txt = (f"No pay drop for UID {uid} at the pinned epoch {E2:,}: its stored incentive went {_fmt(bis['u16_from'])} -> "
-                       f"{_fmt(bis['u16_to'])} u16 from the epoch before, less than a {rel} fall.")
+                       f"{_fmt(bis['u16_to'])} u16 from the epoch before: it did not fall.")
             else:
-                txt = (f"No pay drop for UID {uid} between blocks {frm:,} and {to:,}: its stored incentive did not fall by {rel} or "
-                       f"more from one epoch to the next ({bis.get('n_probes', '?')} epochs read). At epoch {E2:,} it is "
+                lf = bis.get("largest_fall")
+                lft = (f"; its largest fall was {_fmt(lf['u16_from'])} -> {_fmt(lf['u16_to'])} u16 at block {lf['to_block']:,}"
+                       if lf else "")
+                txt = (f"No pay drop for UID {uid} between blocks {frm:,} and {to:,}: no drop ({DROP_RULE}) in its stored "
+                       f"incentive ({bis.get('n_probes', '?')} epochs read){lft}. At epoch {E2:,} it is "
                        f"{_fmt(u) if u is not None else '?'} u16.")
             self.verdict("no_drop", txt)
             return self.finish(t_all)

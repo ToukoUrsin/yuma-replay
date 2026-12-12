@@ -469,7 +469,7 @@ def index_age_blocks() -> int | None:
 
 def index_search(n: int, u: int) -> dict | None:
     """`yuma why`'s search without --from/--to (the stored Incentive at every epoch of the last ~7 days, and the drop
-    yumareplay.why._falls picks: the newest fall of more than 30%, else the largest), answered from the pay index alone. None when the index cannot answer it: the subnet is not
+    yumareplay.why._falls picks: the newest drop by the one rule, why.DROP_RULE), answered from the pay index alone. None when the index cannot answer it: the subnet is not
     indexed, or the index is more than FRESH_BLOCKS behind."""
     from . import why as W
     s = INDEX.series(n, u)
@@ -496,7 +496,7 @@ def index_search(n: int, u: int) -> dict | None:
         pts.insert(0, [frm, s["u16"][i], "index"])
     falls = W._falls(pts, W.MIN_REL_DROP)
     out = {"from": frm, "to": to, "method": "scan", "which": "Incentive", "probes": [p[:2] for p in pts], "n_probes": len(pts),
-           "index_reads": len(pts), "archive_reads": 0, "min_rel_drop": W.MIN_REL_DROP, "min_u16_drop": W.MIN_U16_DROP,
+           "index_reads": len(pts), "archive_reads": 0, "rule": W.DROP_RULE,
            "falls": falls[:5], "u16_from": pts[0][1] if pts else None, "u16_to": pts[-1][1] if pts else None,
            "hotkey": hs[u], "registered_at": reg or None}
     span = f"blocks {frm:,}..{to:,}: stored incentive read at {len(pts)} epochs from the pay index"
@@ -507,7 +507,8 @@ def index_search(n: int, u: int) -> dict | None:
         out["drop"] = {"E1": s["blocks"][i - 1] if i else f["from_block"], "E2": E2, "u16_E1": f["u16_from"], "u16_E2": f["u16_to"]}
         out["text"] = W.search_text(span, falls, W.MIN_REL_DROP, E2)
     else:
-        out["text"] = W.search_text(span, falls, W.MIN_REL_DROP, None, out["u16_from"], out["u16_to"])
+        out["largest_fall"] = W.largest_fall(pts)
+        out["text"] = W.search_text(span, falls, None, None, out["u16_from"], out["u16_to"], pts)
     return out
 
 
@@ -549,6 +550,9 @@ def _auto_result(n: int, u: int) -> dict | None:
         return None
     r = json.loads(p.read_text())
     to = (r.get("window") or {}).get("to") or (r.get("bisect") or {}).get("to") or 0
+    f0 = ((r.get("bisect") or {}).get("falls") or [None])[0]
+    if f0 and not f0.get("major"):  # picked by the rule before the one drop rule (a fall smaller than a drop): ask again
+        return None
     hk = INDEX.hotkey(n, u)
     if (INDEX.meta.get("last_point") or 0) - to > FRESH_BLOCKS or (hk and r.get("hotkey") and hk != r.get("hotkey")):
         return None
@@ -595,6 +599,27 @@ _BETWEEN_N = re.compile(r"between blocks [\d,]+ and ([\d,]+): (its stored \w+) d
 _DIV_BETWEEN = re.compile(r"Dividends did not fall by ([\d.]+%) or more from one epoch to the next between blocks [\d,]+ and "
                           r"([\d,]+) \([12] epochs? read\)")
 _SPAN = re.compile(r"(?:the searched |searched )?blocks ([\d,]+)\.\.([\d,]+)")
+# verdicts written before the one drop rule (why.DROP_RULE) name other thresholds: say them by the one rule
+_OLD_RULE = [
+    (re.compile(r"; \d+ other falls? of [\d.]+% or more"), lambda W: ""),
+    (re.compile(r"(its stored \w+) did not fall by [\d.]+% or more from one epoch to the next"), lambda W: r"no drop in \1 (" + W.DROP_RULE + ")"),
+    (re.compile(r"Dividends did not fall by [\d.]+% or more from one epoch to the next"), lambda W: "No drop in its dividends (" + W.DROP_RULE + ")"),
+    (re.compile(r"no (?:fall|drop) of [\d.]+% or more(?: from one epoch to the next)?"), lambda W: "no drop (" + W.DROP_RULE + ")"),
+    (re.compile(r"the newest fall of more than 30% \(from at least 1,000 u16\)"), lambda W: "the newest drop (" + W.DROP_RULE + ")"),
+    (re.compile(r"the largest fall \(none fell more than 30% from at least 1,000 u16\)"),
+     lambda W: "the largest fall in the window, smaller than a drop (" + W.DROP_RULE + ")"),
+    (re.compile(r"less than a [\d.]+% fall"), lambda W: "not a drop (" + W.DROP_RULE + ")"),
+]
+
+
+def one_rule(s: str) -> str:
+    """A stored text in the words of the one drop rule (why.DROP_RULE)."""
+    from . import why as W
+    if "%" not in s:
+        return s
+    for rx, rep in _OLD_RULE:
+        s = rx.sub(rep(W), s)
+    return s
 _STAKE = re.compile(r"(\d+(?:\.\d+)?%) of stake([),])")
 
 
@@ -644,7 +669,7 @@ def present(r: dict | None, search: dict | None = None) -> dict | None:
     from . import why as W
     if not r or not isinstance(r, dict) or r.get("schema") is None and r.get("netuid") is None:
         return r
-    r = dict(r)
+    r = _walk_str(dict(r), one_rule)
     n, who = r.get("netuid"), (r.get("query") or {}).get("who", r.get("uid"))
     base = f"yuma why {who} --netuid {n}"
     E = r.get("epochs") or {}
@@ -680,7 +705,7 @@ def present(r: dict | None, search: dict | None = None) -> dict | None:
                 text = (f"Epoch {t:,} {W.PIN_WORDS['link']}. No search was run; without ?e= the page searches the last ~7 days "
                         f"for the newest drop.")
                 probes = []
-            fell = bool(E.get("E1")) and a is not None and z is not None and a > z
+            fell = bool(E.get("E1")) and a is not None and z is not None and W.pin_fell(a, z)
             r["bisect"] = {**{k: v for k, v in b.items() if k not in ("probes", "text", "falls")}, "from": E1 or t - 1, "to": t,
                            "method": "pinned", "pinned": t, "pin_source": "link", "which": which, "u16_from": a, "u16_to": z,
                            "probes": probes, "n_probes": len(probes), "text": text}
@@ -689,10 +714,10 @@ def present(r: dict | None, search: dict | None = None) -> dict | None:
             r["reproduce"] = f"{base} --epoch {t}"
 
             def pin_words(s: str) -> str:
-                s = _BETWEEN_N.sub(lambda m: f"at the pinned epoch {m.group(1)}: {m.group(2)} did not fall by {m.group(3)} or more "
-                                   f"from the epoch before", s)
-                s = _DIV_BETWEEN.sub(lambda m: f"At the pinned epoch {m.group(2)} its stored dividends did not fall by {m.group(1)} "
-                                     f"or more from the epoch before", s)
+                s = _BETWEEN_N.sub(lambda m: f"at the pinned epoch {m.group(1)}: no drop in {m.group(2)} from the epoch before "
+                                   f"({W.DROP_RULE})", s)
+                s = _DIV_BETWEEN.sub(lambda m: f"At the pinned epoch {m.group(2)}: no drop in its stored dividends from the epoch "
+                                     f"before ({W.DROP_RULE})", s)
                 return _SPAN.sub(lambda m: (f"the pinned epoch {m.group(2)}" if 0 <= _num(m.group(2)) - _num(m.group(1)) <= 2
                                             else m.group(0)), s)
             r = _walk_str(r, pin_words)
@@ -1083,43 +1108,66 @@ def _answer(n: int, u: int, e: int | None):
     return default_answer(n, u)
 
 
+def with_link(out: dict, base: str) -> dict:
+    """Fill the verdict's "link" (stored as "{base_url}/why/n/u?e=E") with this site's address as the visitor reaches
+    it, in a result or a job view that carries one."""
+    for k in ("result",):
+        r = out.get(k)
+        if isinstance(r, dict) and isinstance(r.get("link"), str) and "{base_url}" in r["link"]:
+            out = {**out, k: {**r, "link": r["link"].replace("{base_url}", base)}}
+    j = out.get("job")
+    if isinstance(j, dict):
+        out = {**out, "job": with_link(j, base)}
+    return out
+
+
 @router.get("/api/why/{netuid}/{uid}")
-def api_why(netuid: int, uid: int, e: int | None = Query(None, ge=1)):
-    """A verdict if one is ready (bundled or computed here before); else {status: "none"} and the page starts a job.
-    Without ?e= the answer is about the newest blocks: yuma why's default search over the last ~7 days (index_search)."""
+def api_why(request: Request, netuid: int, uid: int, e: int | None = Query(None, ge=1)):
+    """The verdict when one is ready (status "done": bundled, or computed on this machine before); "running" with the
+    job when one is under way; else status "none" with the POST address that starts it (nothing is computed by a GET).
+    Without ?e= the answer is about the newest blocks: yuma why's default search over the last ~7 days (index_search).
+    The UID's stored pay series is at /api/series/{netuid}/{uid}."""
     if netuid == 0:
         raise HTTPException(404, whyask.ROOT_MSG)
     REFRESH.kick()
     r, target, s = _answer(netuid, uid, e)
-    base = {"series": INDEX.series(netuid, uid), "index": REFRESH.view()}
-    if s is not None:
+    base = {"index": REFRESH.view()}
+    if s is not None and r is not None:
         base["search"] = s
+    site = public_base(request)
     if r is not None:
-        return {**base, "status": "done", "result": holder_note(r)}
+        return with_link({**base, "status": "done", "result": holder_note(r)}, site)
     _check_uid(netuid, uid)
     k = _key(netuid, uid, target)
     if k in BY_KEY:
-        return {**base, "status": "running", "job": _job_view(JOBS[BY_KEY[k]])}
-    return {**base, "status": "none", "target": target}
+        return with_link({**base, "status": "running", "job": _job_view(JOBS[BY_KEY[k]])}, site)
+    q = f"?e={e}" if e is not None else ""
+    post = f"{site}/api/why/{netuid}/{uid}{q}"
+    return {"status": "none", "netuid": netuid, "uid": uid, "e": e, "target": target, "post": post,
+            "message": (f"No verdict is stored for SN{netuid} UID {uid}" + (f" at epoch {e:,}" if e is not None else "")
+                        + f". POST {post} to start one (about a minute), then poll /api/job/{{id}} with the id it returns. "
+                          f"Opening {site}/why/{netuid}/{uid}{q} does the same.")}
 
 
 @router.post("/api/why/{netuid}/{uid}")
-def api_why_run(netuid: int, uid: int, e: int | None = Query(None, ge=1)):
+def api_why_run(request: Request, netuid: int, uid: int, e: int | None = Query(None, ge=1)):
     """Start (or join) a server-side `yuma why` job for this UID; poll /api/job/{id}. Without ?e=: the epoch the default
     search picks (index_search) when the index is fresh, else a job over the whole default window."""
     r, target, s = _answer(netuid, uid, e)
+    site = public_base(request)
     if r is not None:  # answered already (bundled or earlier on this machine): no new archive reads
-        return {"id": None, "netuid": netuid, "uid": uid, "e": e, "status": "done", "steps": [], "elapsed_s": 0.0, "result": holder_note(r)}
+        return with_link({"id": None, "netuid": netuid, "uid": uid, "e": e, "status": "done", "steps": [], "elapsed_s": 0.0,
+                          "result": holder_note(r)}, site)
     _check_uid(netuid, uid)
-    return _job_view(submit(netuid, uid, target, search=s))
+    return with_link(_job_view(submit(netuid, uid, target, search=s)), site)
 
 
 @router.get("/api/job/{jid}")
-def api_job(jid: str):
+def api_job(request: Request, jid: str):
     j = JOBS.get(jid)
     if j is None:
         raise HTTPException(404, "No such job on this machine (jobs live in memory; start it again from the page).")
-    return _job_view(j)
+    return with_link(_job_view(j), public_base(request))
 
 
 def public_base(request: Request) -> str:
@@ -1144,6 +1192,11 @@ def api_issue(request: Request, netuid: int, uid: int, e: int | None = Query(Non
     return V.to_markdown(r, public_base(request))
 
 
+def _drop_rule() -> str:
+    from . import why as W
+    return W.DROP_RULE
+
+
 @router.get("/api/drops")
 def api_drops(limit: int = Query(100, ge=1, le=1000), netuid: int | None = Query(None, ge=0, le=4096)):
     """Recent real pay drops on finney found by the index scan, newest first, with whether a verdict is ready."""
@@ -1151,7 +1204,7 @@ def api_drops(limit: int = Query(100, ge=1, le=1000), netuid: int | None = Query
     m = INDEX.meta
     ds = [d for d in m.get("drops", []) if netuid is None or d["netuid"] == netuid]
     return {"head": m.get("head"), "generated_at": m.get("refreshed_at") or m.get("generated_at"), "first_point": m.get("first_point"),
-            "last_point": m.get("last_point"), "subnets": m.get("subnets"), "rule": m.get("rule"), "total": len(ds),
+            "last_point": m.get("last_point"), "subnets": m.get("subnets"), "rule": _drop_rule(), "total": len(ds),
             "index": REFRESH.view(), "drops": [_drop_view(d) for d in ds[:limit]]}
 
 
@@ -1171,9 +1224,11 @@ def api_series(netuid: int, uid: int):
 def api_engines():
     """Native runners in this image (subtensor's own epoch per runtime tag) and the pay index coverage."""
     m = INDEX.meta
+    fs = sorted((DATA / "whys").glob("*.json")) if (DATA / "whys").exists() else []
+    nets = sorted({int(p.name.split("_")[0]) for p in fs if p.name.split("_")[0].isdigit()})
     return {"native_runners": _engines(), "index": {"head": m.get("head"), "first_point": m.get("first_point"),
             "last_point": m.get("last_point"), "subnets": m.get("subnets"), "drops": len(m.get("drops", []))},
-            "bundled_verdicts": len(list((DATA / "whys").glob("*.json"))) if (DATA / "whys").exists() else 0}
+            "bundled_verdicts": len(fs), "bundled_verdict_subnets": len(nets), "bundled_verdict_netuids": nets}
 
 
 # ============================================================================================ pages

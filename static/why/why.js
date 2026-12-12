@@ -148,9 +148,10 @@ function evidence(res) {
   <div class="tscroll"><table class="t"><thead><tr><th>Input undone</th><th class="r hide-s">Active stake</th>${val ? "" : '<th class="r">Weight on you<br><span class="muted">share of its row</span></th>'}<th class="r">${val ? "Dividends" : "Pay"} restored</th></tr></thead><tbody>`;
   for (const s of rows) {
     const w = s.w_uid_E1 != null ? `${(+s.w_uid_E1).toFixed(3)} → ${(+s.w_uid_E2).toFixed(3)}` : "";
-    const stk = s.stake_share_E2 != null ? pct(s.stake_share_E2) : "";
+    const stk = val && s.stake_share_E1 != null && s.stake_share_E2 != null && pct(s.stake_share_E1) !== pct(s.stake_share_E2)
+      ? pct(s.stake_share_E1) + " → " + pct(s.stake_share_E2) : s.stake_share_E2 != null ? pct(s.stake_share_E2) : "";
     h += `<tr><td>${esc(inputName(s.input, me))}${s.hotkey ? `<br><span class="hk">${esc(short(s.hotkey))}</span>` : ""}${stk ? `<span class="show-s muted">${stk} of active stake</span>` : ""}</td>
-      <td class="r hide-s">${s.stake_share_E2 != null ? pct(s.stake_share_E2) : ""}</td>${val ? "" : `<td class="r">${w}</td>`}
+      <td class="r hide-s">${stk}</td>${val ? "" : `<td class="r">${w}</td>`}
       <td class="r"><span class="big">${pct(s.restored)}</span><br><span class="muted">${fmt(s.u16)} u16</span></td></tr>`;
   }
   const span = val ? 2 : 3;
@@ -241,7 +242,7 @@ function tval(s) {
   return esc(num(s.value));
 }
 function num(v) {
-  if (typeof v === "number") return Number.isInteger(v) ? fmt(v) : (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : +v.toFixed(6) + "");
+  if (typeof v === "number") return Number.isInteger(v) || Math.abs(v) >= 1e6 ? fmt(Math.round(v)) : (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : +v.toFixed(6) + "");
   return String(v);
 }
 const zeroish = s => s && ((s.kind === "uid" && (s.value === 0 || s.value === false)) || ((s.kind === "column" || s.kind === "row") && !s.n_rows));
@@ -436,15 +437,7 @@ function renderVerdict(res, el, extra = {}) {
     <h2>Reproduce</h2><pre class="repro">pip install "git+https://github.com/ToukoUrsin/yuma-replay"
 ${esc(res.reproduce || "")}</pre>
     ${trace(res)}`;
-  $("#copy-md").onclick = async () => {
-    try {
-      const q = res.epochs && res.epochs.E2 ? "?e=" + res.epochs.E2 : "";
-      const r = await fetch(`/api/why/${res.netuid}/${res.uid}/issue.md${q}`);
-      if (!r.ok) throw new Error();
-      await navigator.clipboard.writeText(await r.text());
-      toast("Copied: paste it into the issue.");
-    } catch (_) { toast("Could not copy; open /api/why/" + res.netuid + "/" + res.uid + "/issue.md"); }
-  };
+  $("#copy-md").onclick = () => copyIssue(res, $("#copy-md"));
   const tr = $("details.trace");
   if (tr) {
     tr.id = "trace";
@@ -453,6 +446,40 @@ ${esc(res.reproduce || "")}</pre>
     tr.addEventListener("toggle", sync);
   } else $("#open-trace").remove();
   if (location.hash === "#trace" && $("#trace")) { $("#trace").open = true; $("#trace").scrollIntoView(); }
+}
+
+// "Copy as GitHub issue": the button itself says "Copied" (and a toast); when the browser refuses the clipboard (a
+// headless or embedded tab, no permission) the markdown opens in a box under the buttons, selected, to copy by hand.
+async function copyIssue(res, btn) {
+  const q = res.epochs && res.epochs.E2 ? "?e=" + res.epochs.E2 : "";
+  const url = `/api/why/${res.netuid}/${res.uid}/issue.md${q}`;
+  let md;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error();
+    md = await r.text();
+  } catch (_) { toast("Could not load the issue text; open " + url); return; }
+  const done = label => {
+    btn.textContent = label; btn.classList.add("done");
+    clearTimeout(btn._h); btn._h = setTimeout(() => { btn.textContent = "Copy as GitHub issue"; btn.classList.remove("done"); }, 2500);
+  };
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("no clipboard");
+    await navigator.clipboard.writeText(md);
+    done("Copied");
+    toast("Copied: paste it into a GitHub issue.");
+    const old = $("#md-box"); if (old) old.remove();
+  } catch (_) {
+    let box = $("#md-box");
+    if (!box) {
+      box = document.createElement("div"); box.id = "md-box"; box.className = "md-box";
+      box.innerHTML = `<p class="hint">Your browser did not allow copying here. The issue text is below, selected: copy it with Ctrl+C (⌘C), or open <a href="${url}">the markdown</a>.</p><textarea readonly rows="10" aria-label="GitHub issue markdown"></textarea>`;
+      btn.parentElement.after(box);
+    }
+    const ta = $("textarea", box);
+    ta.value = md; ta.focus(); ta.select();
+    done("Shown below");
+  }
 }
 
 // ---------------------------------------------------------------- pages
@@ -523,7 +550,7 @@ async function dropsPage() {
     const n = f.value.trim().replace(/^sn/i, "");
     try {
       const [d] = await Promise.all([api("/api/drops?limit=300" + (n ? "&netuid=" + encodeURIComponent(n) : "")), CLOCK || loadClock()]);
-      info.textContent = `${fmt(d.total)} drops on ${d.subnets} subnets, blocks ${fmt(d.first_point)} to ${fmt(d.last_point)}, newest first. ${indexLine(d)} A drop: stored incentive fell more than 30% from one epoch to the next (from at least 1,000/65,535), same hotkey, not the owner's UID.`;
+      info.textContent = `${fmt(d.total)} drops on ${d.subnets} subnets, blocks ${fmt(d.first_point)} to ${fmt(d.last_point)}, newest first. ${indexLine(d)} A drop: ${d.rule || "a fall of more than 30% from one epoch to the next, from at least 1,000 u16"} in the stored incentive; same hotkey, not the owner's UID.`;
       el.innerHTML = dropItems(d.drops) || '<li class="muted" style="padding:14px 0">No drops for that subnet in the window.</li>';
     } catch (e) { info.textContent = e.message; }
   };

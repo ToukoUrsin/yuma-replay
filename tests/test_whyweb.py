@@ -70,7 +70,7 @@ def test_bundled_verdict(env):
     res = r["result"]
     assert res["verdict"]["class"] == "validator_weights"
     assert res["match"]["E2"]["uids_equal"] == 256 and res["match"]["E2"]["exact"]
-    assert r["series"]["u16"] == [55704, 0]
+    assert "series" not in r                               # the pay series is its own endpoint (/api/series)
     # without ?e: yuma why's default search (last ~7 days) on the index, then that epoch's verdict
     d = env["client"].get("/api/why/34/86").json()
     assert d["status"] == "done" and d["result"]["epochs"]["E2"] == 9686953
@@ -294,14 +294,14 @@ def test_head_reads_against_a_fake_chain(monkeypatch):
 
 # ------------------------------------------------------------------------------------------- 12 Dec fixes
 def test_default_search_matches_cli_rule(env):
-    """The page's default search is yuma why's (why._falls): falls of >= 10% and >= 10 u16; the newest one of more than 30%
-    from >= 1,000 u16 is the pick, else the largest."""
+    """The page's default search is yuma why's (why._falls): one drop rule, more than 30% from at least 1,000 u16; the
+    newest drop is the pick."""
     from yumareplay import why as W
     pts = [[1, 100, ""], [2, 4000, ""], [3, 3000, ""], [4, 9000, ""], [5, 2000, ""], [6, 8000, ""]]
     f = W._falls(pts, W.MIN_REL_DROP)
-    assert [x["to_block"] for x in f] == [5, 3]           # 9000 -> 2000 inside the window, though 100 -> 8000 end to end
-    assert W._falls([[1, 1000], [2, 950]], W.MIN_REL_DROP) == []   # 5% is not a drop for a miner
-    assert W._falls([[1, 1000], [2, 950]], W.VAL_MIN_DROP)[0]["fall"] == 50
+    assert [x["to_block"] for x in f] == [5]              # 9000 -> 2000 inside the window, though 100 -> 8000 end to end
+    assert W._falls([[1, 1000], [2, 950]]) == []          # 5% is no drop, for a miner or a validator: one rule
+    assert W._falls([[1, 4000], [2, 3000]]) == []         # 25% is no drop either
     s = env["ww"].index_search(34, 86)
     assert s["drop"]["E2"] == 9686953 and s["from"] == 9686500 and s["index_reads"] == 2
 
@@ -405,7 +405,8 @@ def test_series_endpoint(env):
 def test_replay_page_is_a_debugger_page(env):
     t = env["client"].get("/replay").text
     assert '<a class="dbg-mark" href="/">Yuma Debugger</a>' in t and ">Yuma Replay<" not in t
-    assert "matched the chain bit for bit on 118 of 121 subnets (recorded 3 Dec)" in t and "byte-exact on 124 of 124" in t
+    assert "this page runs the Python port of the epoch (it matched the chain on 118 of 121 subnets, 3 Dec)" in t
+    assert "the verdict pages run subtensor's own epoch code" in t
     assert t.count("118 of 121") == 1
 
 
@@ -500,3 +501,91 @@ def test_queue_wait_is_estimated(env):
     ww.DURATIONS.clear()
     js = (Path(ww.STATIC) / "why" / "why.js").read_text()
     assert "function queueText" in js and "Answers already computed never wait" in js
+
+
+# ------------------------------------------------------------------------------------------- build 14
+def test_api_why_fills_the_link_with_this_site(env):
+    """GET and POST /api/why return the verdict's link with the address the request came to, never "{base_url}"."""
+    c = env["client"]
+    g = c.get("/api/why/34/86", params={"e": 9686953}).json()
+    assert g["result"]["link"] == "http://testserver/why/34/86?e=9686953"
+    p = c.post("/api/why/34/86", params={"e": 9686953}).json()
+    assert p["status"] == "done" and p["result"]["link"] == "http://testserver/why/34/86?e=9686953"
+    h = c.get("/api/why/34/86", params={"e": 9686953}, headers={"x-forwarded-proto": "https", "host": "yuma.example"}).json()
+    assert h["result"]["link"] == "https://yuma.example/why/34/86?e=9686953"
+    assert "{base_url}" not in json.dumps(g) + json.dumps(p) + json.dumps(h)
+
+
+def test_api_why_without_a_verdict_says_to_post(env):
+    """No stored verdict: status "none", the exact POST address, no pay series blob."""
+    r = env["client"].get("/api/why/34/12", params={"e": 9686953})
+    assert r.status_code == 200
+    j = r.json()
+    assert j["status"] == "none" and j["post"] == "http://testserver/api/why/34/12?e=9686953"
+    assert "series" not in j and "POST http://testserver/api/why/34/12?e=9686953" in j["message"]
+    assert len(r.content) < 1000
+
+
+def test_engines_counts_the_subnets_behind_bundled_verdicts(env):
+    # an earlier test may have removed a stored verdict from this module's data folder: count what is there now
+    fs = sorted((env["data"] / "whys").glob("*.json"))
+    nets = sorted({int(p.name.split("_")[0]) for p in fs})
+    assert fs and 50 in nets
+    e = env["client"].get("/api/engines").json()
+    assert e["bundled_verdicts"] == len(fs) and e["bundled_verdict_subnets"] == len(nets) and e["bundled_verdict_netuids"] == nets
+
+
+def test_validator_issue_md_has_dividend_columns():
+    """A validator's issue markdown: no "weight on you" column or line (a validator's weight on its own UID is no part
+    of its dividends); its stake E1 -> E2 and the dividends each undone input gives back instead."""
+    from yumareplay import verdict as V
+    res = {"netuid": 1, "uid": 253, "role": "validator", "query": {"who": "253"}, "verdict": {"text": "t"},
+           "pay": {"metric": "dividends", "E1": {"block": 10, "chain_u16": 6365}, "E2": {"block": 20, "chain_u16": 5294}},
+           "singles": [{"input": ["row", 252], "hotkey": "5HbNZ77cXQXbUjXG3YLVBGk6N4WbtKtGQYAWLXd2aWa8fqGe",
+                        "stake_share_E1": 0.7662951548, "stake_share_E2": 0.7663146774, "u16": 6133, "rao": 3798639348,
+                        "restored": 0.78338}],
+           "attribution": [{"validator": 252, "hotkey": "5HbNZ77cXQXbUjXG3YLVBGk6N4WbtKtGQYAWLXd2aWa8fqGe", "row_change_block": 9664304,
+                            "w_on_uid_u16_before_after": [0, 0], "row_sum_before_after": [128631, 128687], "kind": "reveal"},
+                           {"validator": 253, "hotkey": "5CUbyC2Ez7tWYYmnFSSwjqkw26dFNo9cXH8YmcxBSfxi2XSG", "row_change_block": 9664304,
+                            "w_on_uid_u16_before_after": [0, 0], "row_sum_before_after": [1, 1], "kind": "reveal"}],
+           "checks": [], "reproduce": "yuma why 253 --netuid 1 --epoch 20", "link": "{base_url}/why/1/253?e=20"}
+    md = V.to_markdown(res, "https://site.example")
+    assert "Weight on you" not in md and "weight on you" not in md and "0 -> 0" not in md
+    assert "| Input undone | Hotkey | Active stake E1 -> E2 | Restored | Dividends (u16) | rao |" in md
+    assert "| weights of UID 252 | 5HbNZ7…fqGe | 76.6% -> 76.6% | **78.3%** | 6,133 | 3,798,639,348 |" in md
+    assert "- your own row (5CUbyC…2XSG): row changed at block 9,664,304 (reveal)" in md
+    assert "Full trace: https://site.example/why/1/253?e=20" in md
+    # a miner's issue keeps its weight-on-you column
+    mres = {**res, "role": "miner", "pay": {}, "singles": [{**res["singles"][0], "w_uid_E1": 0.2, "w_uid_E2": 0.0}]}
+    assert "Weight on you E1 -> E2" in V.to_markdown(mres, "x")
+
+
+def test_copy_issue_confirms_and_falls_back():
+    """"Copy as GitHub issue" says "Copied" on the button and in a toast; when the clipboard is refused (headless tab)
+    it shows the markdown in a selected text box instead of failing silently."""
+    js = (HERE.parent / "static" / "why" / "why.js").read_text()
+    body = js[js.index("async function copyIssue"):js.index("// ---------------------------------------------------------------- pages")]
+    assert 'done("Copied")' in body and 'toast("Copied' in body
+    assert "navigator.clipboard.writeText(md)" in body and "catch (_)" in body
+    assert "<textarea readonly" in body and "ta.select()" in body
+    assert '$("#copy-md").onclick = () => copyIssue(res, $("#copy-md"))' in js
+
+
+def test_one_drop_rule_everywhere():
+    """One drop definition: the engine's texts, the CLI help, /drops, the API and the README all say DROP_RULE; no
+    other threshold is named."""
+    import re
+    from yumareplay import why as W, whycli, whyweb
+    assert whycli.DROP_RULE == W.DROP_RULE
+    with pytest.raises(SystemExit) as ex:   # the help names the rule (argparse needs its % doubled)
+        whycli.main(["why", "-h"])
+    assert ex.value.code == 0
+    root = HERE.parent
+    js = (root / "static" / "why" / "why.js").read_text()
+    assert W.DROP_RULE in js and W.DROP_RULE in (root / "README.md").read_text()
+    for f in ("yumareplay/why.py", "yumareplay/whyweb.py", "static/why/why.js", "README.md"):
+        t = (root / f).read_text()
+        assert not re.search(r"(?:fall|drop) (?:by|of) (?:5|10)\.0% or more", t.replace("[\\d.]+%", "")), f
+    assert "no drop (" + W.DROP_RULE in W.search_text("blocks 1..2", [], None, None, 5, 5, [[1, 5], [2, 5]])
+    old = "its stored incentive did not fall by 10.0% or more from one epoch to the next (510 epochs read); 4 other falls of 5.0% or more"
+    assert whyweb.one_rule(old) == f"no drop in its stored incentive ({W.DROP_RULE}) (510 epochs read)"

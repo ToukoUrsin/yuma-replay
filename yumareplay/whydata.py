@@ -25,6 +25,10 @@ from .yuma import U16, EpochInputs
 
 ARCHIVE = "archive"
 PACE = 0.05
+# The drop search of a validator reads its stored Dividends at every epoch of the window (about 500 reads for 7 days on a
+# 100-block tempo); the pay index holds Incentive only. Those reads go out over this many archive connections at once
+# (0.13 s a read on one connection, about 0.02 s with 4: measured 12 Dec 2026). 1 turns it off.
+PAR_READS = int(os.environ.get("YUMA_PAR_READS") or 4)
 
 
 class CacheMiss(RuntimeError):
@@ -58,6 +62,7 @@ class Archive:
         self.db = sqlite3.connect(str(self.root / "reads.sqlite"))
         self.db.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v BLOB)")
         self._st = None
+        self._par: list = []   # extra archive connections for parallel reads (prefetch_storage), kept between questions
         self.stats = {"live": 0, "cached": 0, "refusals": 0, "retries": 0}
 
     # ----------------------------------------------------------------------------------------------- plumbing
@@ -131,6 +136,51 @@ class Archive:
         it = getattr(S.SubtensorModule, item)
         return self.cached(f"m|{item}|{json.dumps(params)}|{block}",
                            lambda: [[_plain(k), _plain(v)] for k, v in self.st.at(block).query_map(it, params)])
+
+    def prefetch_storage(self, item: str, params: list, blocks: list[int]) -> int:
+        """Read one storage item at many blocks over PAR_READS archive connections at once into the cache, so the
+        sequential reads that follow (storage()) are cache hits. Best effort: a block a connection could not read is
+        left to storage(), which retries with the full archive policy. Returns the number of blocks read here."""
+        if self.offline or PAR_READS <= 1:
+            return 0
+        key = lambda b: f"s|{item}|{json.dumps(params)}|{b}"
+        todo = [b for b in dict.fromkeys(blocks) if self.db.execute("SELECT 1 FROM kv WHERE k=?", (key(b),)).fetchone() is None]
+        if len(todo) < 2 * PAR_READS:
+            return 0
+        import bittensor as bt
+        from concurrent.futures import ThreadPoolExecutor
+        from bittensor._generated import storage as S
+        from .chain import _plain
+        it = getattr(S.SubtensorModule, item)
+        k = PAR_READS
+        while len(self._par) < k:
+            self._par.append(None)
+
+        def work(i):
+            out = []
+            for b in todo[i::k]:
+                for wait in (2, 10, 30, None):
+                    try:
+                        if self._par[i] is None:
+                            self._par[i] = bt.Subtensor(self.network)
+                        out.append((b, _plain(self._par[i].at(b).query(it, params))))
+                        break
+                    except Exception as e:  # noqa: BLE001 - refusals and dropped sockets: wait, reconnect, then leave it
+                        msg = repr(e).lower()
+                        if "closed" in msg or "connection" in msg:
+                            self._par[i] = None
+                        if wait is None:
+                            return out
+                        time.sleep(wait)
+            return out
+        with ThreadPoolExecutor(k) as ex:
+            got = [x for part in ex.map(work, range(k)) for x in part]
+        for b, v in got:   # the cache is this thread's sqlite connection: written here, in one commit
+            self.db.execute("INSERT OR REPLACE INTO kv VALUES (?, ?)", (key(b), zlib.compress(json.dumps(v, default=str).encode(), 6)))
+        self.db.commit()
+        self.stats["live"] += len(got)
+        self.stats["cached"] -= len(got)   # storage() counts each again as a cache hit
+        return len(got)
 
     def vec(self, item: str, params: list, block: int) -> list[int]:
         from .chain import _vec
@@ -223,6 +273,8 @@ class Archive:
             X -= step
         if baseline:
             xs.append(frm)
+        if which != "Incentive":  # not in any pay index: read every epoch over several connections at once first
+            self.prefetch_storage(which, [netuid], xs)
         return [[x, *self.pay_value(netuid, uid, x, which)] for x in sorted(set(xs))]
 
     # ------------------------------------------------------------------------------------------- epoch inputs

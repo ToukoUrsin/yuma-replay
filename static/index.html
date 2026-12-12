@@ -29,9 +29,9 @@
 
 <main class="wrap">
   <section id="preflight" class="hero" aria-labelledby="hero-h">
-    <h1 id="hero-h" class="hero-h">Know your validator trust before you set&nbsp;weights.</h1>
+    <h1 id="hero-h" class="hero-h">See what consensus clips from your weights before you send&nbsp;them.</h1>
     <p class="lede">Edit the weights you are about to send. We run the subnet's next epoch with your row swapped in and show what consensus will clip before it costs you dividends.</p>
-    <p class="acc">Accuracy: this page runs the Python port, which matched the chain bit for bit on 118 of 121 subnets (recorded 3 Dec); the native engine behind the verdict pages (subtensor's own Rust epoch code) is byte-exact on 124 of 124.</p>
+    <p class="acc">Engine: this page runs the Python port of the epoch (it matched the chain on 118 of 121 subnets, 3 Dec); the verdict pages run subtensor's own epoch code.</p>
     <p class="lede-stat" id="clip-stat" hidden></p>
     <div class="clip-wall" id="clip-wall" hidden role="group" aria-label="Every active validator, coloured by how much of its row consensus clipped away. Pick one to pre-flight it."></div>
 
@@ -171,6 +171,6 @@ yuma replay check 18 5 19</code></pre>
     <p class="fine">Read-only: no wallet, no keys. Data: Bittensor finney via the official SDK. <a href="https://github.com/ToukoUrsin/yuma-replay">Source (MIT)</a> · Built by Touko Ursin with AI agents (Claude).</p>
   </section>
 </main>
-<script src="/static/app.js?v=11" defer></script>
+<script src="/static/app.js?v=12" defer></script>
 </body>
 </html>

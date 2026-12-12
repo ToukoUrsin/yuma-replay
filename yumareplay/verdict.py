@@ -51,9 +51,23 @@ def match_line(res: dict) -> str:
     return f"engine: {eng}; verified against chain: " + "; ".join(parts)
 
 
+def _validator(res: dict) -> bool:
+    return res.get("role") == "validator" or (res.get("pay") or {}).get("metric") == "dividends"
+
+
 def evidence_rows(res: dict, k: int = 8) -> list[dict]:
+    """The rows of the counterfactual table. A validator's (dividends) rows carry the input's active stake at E1 and E2
+    instead of a weight on the UID: a validator's weight on its own UID is no part of its dividends."""
     out = []
+    val = _validator(res)
     for s in (res.get("singles") or [])[:k]:
+        if val:
+            a, b = s.get("stake_share_E1"), s.get("stake_share_E2")
+            stake = (f"{_pct(a)} -> {_pct(b)}" if a is not None and b is not None else _pct(b if b is not None else a)
+                     if (a is not None or b is not None) else "")
+            out.append({"input": _inp(s["input"]), "hotkey": _short(s.get("hotkey", "")), "stake": stake, "w_on_you": "",
+                        "restored": _pct(s["restored"]), "u16": _fmt(s["u16"]), "rao": _fmt(s.get("rao")) if s.get("rao") is not None else ""})
+            continue
         out.append({"input": _inp(s["input"]), "hotkey": _short(s.get("hotkey", "")),
                     "stake": _pct(s.get("stake_share_E2")) if s.get("stake_share_E2") is not None else "",
                     "w_on_you": (f"{s['w_uid_E1']:.4f} -> {s['w_uid_E2']:.4f}" if s.get("w_uid_E1") is not None else
@@ -64,14 +78,17 @@ def evidence_rows(res: dict, k: int = 8) -> list[dict]:
 
 def attrib_lines(res: dict) -> list[str]:
     out = []
+    val = _validator(res)
     for a in res.get("attribution") or []:
         if "validator" in a:
             if not a.get("row_change_block"):
                 out.append(f"UID {a['validator']}: {a.get('note', 'row unchanged')}")
                 continue
             w = a.get("w_on_uid_u16_before_after") or [None, None]
-            s = f"UID {a['validator']} ({_short(a['hotkey'])}): row changed at block {a['row_change_block']:,}"
-            s += f" ({a.get('kind')}); its weight on you {w[0]} -> {w[1]} (u16, row sum {a['row_sum_before_after'][0]:,} -> {a['row_sum_before_after'][1]:,})"
+            who = "your own row" if val and a["validator"] == res.get("uid") else f"UID {a['validator']}"
+            s = f"{who} ({_short(a['hotkey'])}): row changed at block {a['row_change_block']:,} ({a.get('kind')})"
+            if not val:  # a weight on the UID is what a miner is paid by; a validator's dividends come from its bonds
+                s += f"; its weight on you {w[0]} -> {w[1]} (u16, row sum {a['row_sum_before_after'][0]:,} -> {a['row_sum_before_after'][1]:,})"
             if a.get("extrinsics"):
                 s += f"; extrinsic {', '.join(a['extrinsics'])}"
             ev = sorted({e["event"] for e in a.get("events") or []})
@@ -132,7 +149,15 @@ def to_markdown(res: dict, base_url: str = "{base_url}") -> str:
               + (f", replay {_fmt(r.get('E1_u16'))} -> {_fmt(r.get('E2_u16'))} u16" if r else "")
               + (f" ({_fmt(r.get('E1_rao'))} -> {_fmt(r.get('E2_rao'))} rao)" if r.get("E1_rao") is not None else ""), ""]
     rows = evidence_rows(res)
-    if rows:
+    if rows and _validator(res):
+        L += ["Each row: epoch E2 replayed with only that input set back to its E1 value. Active stake: that validator's share "
+              "of active stake at E1 -> E2 (dividends are shared over validators by stake and bonds). Restored: share of the "
+              "dividend drop brought back. Dividends: your stored Dividends in that replay, out of 65,535; rao: your validator "
+              "emission in that replay.", "",
+              "| Input undone | Hotkey | Active stake E1 -> E2 | Restored | Dividends (u16) | rao |", "|---|---|---|---|---|---|"]
+        L += [f"| {r['input']} | {r['hotkey']} | {r['stake']} | **{r['restored']}** | {r['u16']} | {r['rao']} |" for r in rows]
+        L.append("")
+    elif rows:
         L += ["Each row: epoch E2 replayed with only that input set back to its E1 value. Weight on you: share of the validator's row "
               "(normalised). Restored: share of the drop brought back. u16: the stored value out of 65,535.", "",
               "| Input undone | Hotkey | Active stake (E2) | Weight on you E1 -> E2 | Restored | u16 | rao |", "|---|---|---|---|---|---|---|"]
@@ -190,11 +215,15 @@ def to_terminal(res: dict, console=None) -> None:
                   f"{_fmt(pay['E2']['chain_u16'])} u16" + (f" ({_fmt(r.get('E1_rao'))} -> {_fmt(r.get('E2_rao'))} rao)" if r.get("E1_rao") is not None else ""))
     rows = evidence_rows(res)
     if rows:
+        val = _validator(res)
         t = Table(title="E2 replayed with one input set back to E1", title_justify="left")
-        for c in ("input undone", "hotkey", "stake E2", "weight on you", "restored", "u16", "rao"):
-            t.add_column(c, justify="right" if c in ("restored", "u16", "rao", "stake E2") else "left")
+        cols = (("input undone", "hotkey", "stake E1 -> E2", "restored", "dividends u16", "rao") if val else
+                ("input undone", "hotkey", "stake E2", "weight on you", "restored", "u16", "rao"))
+        for c in cols:
+            t.add_column(c, justify="left" if c in ("input undone", "hotkey") else "right")
         for r in rows:
-            t.add_row(r["input"], r["hotkey"], r["stake"], r["w_on_you"], r["restored"], r["u16"], r["rao"])
+            t.add_row(*([r["input"], r["hotkey"], r["stake"], r["restored"], r["u16"], r["rao"]] if val else
+                        [r["input"], r["hotkey"], r["stake"], r["w_on_you"], r["restored"], r["u16"], r["rao"]]))
         con.print(t)
     ms = res.get("minimal_set")
     if ms and ms.get("steps") and len(ms["steps"]) > 1:

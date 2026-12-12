@@ -703,7 +703,9 @@ async function pfBoot() {
   if (p && p.cases && w60 && w60.n && far && far.n) {
     PF.bt = p;
     const crf = p.over_60_blocks_commit_reveal;
-    $("#pf-proof").textContent = `Backtest on ${Number(p.cases).toLocaleString("en")} real weight changes on ${p.subnets} subnets, scored against the validator trust the chain stored: sent within 60 blocks of the epoch, pre-flight was off by ${n4(w60.mae_pred)} on average, last epoch's value by ${n4(w60.mae_persist)} (${w60.n} changes); of the ${w60.moved} times trust moved by more than 0.01 there, it called the direction ${w60.moved_caught} times.` + (crf && crf.n ? ` On commit-reveal subnets, with the row used an epoch later, last epoch's value did better (${n4(crf.mae_persist)} vs ${n4(crf.mae_pred)}): the other validators' new rows are still encrypted, so there pre-flight gives that value as its forecast.` : "");
+    const al = p.all || {};
+    // the backtest says it plainly: as a forecast of the trust the chain stores, "nothing changes" (last epoch's value) wins
+    $("#pf-proof").textContent = `Not a forecast. Backtest on ${Number(p.cases).toLocaleString("en")} real weight changes on ${p.subnets} subnets, scored against the validator trust the chain then stored: pre-flight was off by ${n4(al.mae_pred)} on average, "nothing changes" (last epoch's value) by ${n4(al.mae_persist)}, and "nothing changes" was closer in ${al.persist_closer} of ${al.n}. Even sent within 60 blocks of the epoch, "nothing changes" was closer in ${w60.persist_closer} of ${w60.n}. So pre-flight does not predict trust better than assuming it stays put: use it to see what consensus clips from the row you are about to send, and why.`;
     $("#pf-proof").hidden = false;
   }
   await first;

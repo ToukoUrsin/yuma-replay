@@ -166,15 +166,15 @@ def test_scan_finds_the_drop_inside_the_window(tmp_path):
     assert ep == (eps[2], eps[3]) and bis["drop"]["u16_E1"] == 12287 and bis["drop"]["u16_E2"] == 5320
     assert bis["method"] == "scan" and bis["n_probes"] == len(vals) and bis["archive_reads"] == len(vals)
     assert [p[1] for p in bis["probes"]] == vals
-    assert any(c["code"] == "d" and "the drop is at epoch 2,080: 12,287 -> 5,320 u16, the newest fall of more than 30%" in c["text"] for c in w.res["checks"])
+    assert any(c["code"] == "d" and "the drop is at epoch 2,080: 12,287 -> 5,320 u16, the newest drop (a fall of more than 30%" in c["text"] for c in w.res["checks"])
 
 
 def test_scan_reports_no_drop_honestly(tmp_path):
     a, eps = _scan_arch(tmp_path, [100, 200, 300, 295])
     w = W.Why(7, "3", arch=a)
     ep, bis = w.bisect(3, eps[0], eps[-1])
-    assert ep is None and bis["falls"] == [] and "no fall of 10.0% or more" in bis["text"]
-
+    assert ep is None and bis["falls"] == [] and f"no drop ({W.DROP_RULE})" in bis["text"]
+    assert "its largest fall was 300 -> 295 u16" in bis["text"]
 
 def test_hosted_index_answers_then_archive_confirms(tmp_path):
     vals = [682, 3000, 12287, 5320, 5000, 4096]
@@ -212,9 +212,10 @@ def test_newest_major_drop_wins_over_a_larger_older_one():
     pts = [[9692745, 16369], [9693105, 0], [9693825, 12126], [9694185, 12286], [9694545, 0], [9695625, 12287], [9695985, 5320]]
     f = W._falls(pts, W.MIN_REL_DROP)
     assert f[0]["to_block"] == 9695985 and f[0]["major"] and len(f) == 3
-    # no fall of more than 30% from >= 1,000: the largest fall is the pick
-    f = W._falls([[1, 900], [2, 100], [3, 5000], [4, 4000]], W.MIN_REL_DROP)
-    assert f[0]["to_block"] == 4 and not f[0]["major"]
+    # no fall of more than 30% from >= 1,000: no drop (one rule), and the largest fall is only named
+    pts = [[1, 900], [2, 100], [3, 5000], [4, 4000]]
+    assert W._falls(pts) == []
+    assert W.largest_fall(pts)["to_block"] == 4
 
 
 # ---- build 13: a pinned epoch is not a search; validators by permit and stake; why a set takes several inputs
@@ -245,9 +246,9 @@ def test_pinned_set_explains_the_kappa_crossing(arch):
 
 
 def test_pin_text_never_calls_two_epochs_a_search():
-    t = W.pin_text(100, 460, 5000, 4900, "dividends", "link", W.VAL_MIN_DROP)
+    t = W.pin_text(100, 460, 5000, 4900, "dividends", "link")
     assert t.startswith("Epoch 460 pinned by the link (?e=): stored dividends 5,000 -> 4,900 u16 from epoch 100 to 460")
-    assert "no fall of 5.0% or more" in t and "without ?e= the page searches the last ~7 days" in t
+    assert f"a fall of 2.0%: smaller than a drop ({W.DROP_RULE})" in t and "without ?e= the page searches the last ~7 days" in t
     assert "epochs read" not in t and "Searched" not in t
 
 

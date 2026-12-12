@@ -5,6 +5,8 @@ import argparse
 import os
 import sys
 
+DROP_RULE = "a fall of more than 30% from one epoch to the next, from at least 1,000 u16"   # = yumareplay.why.DROP_RULE
+
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
@@ -22,7 +24,9 @@ def main(argv=None):
     w = sub.add_parser("why", help="why did this UID's pay change (or why is it zero)?")
     w.add_argument("who", help="UID or SS58 hotkey")
     w.add_argument("--netuid", type=int, required=True)
-    w.add_argument("--from", dest="frm", type=int, help="start block (default: --to minus about 7 days)")
+    w.add_argument("--from", dest="frm", type=int,
+                   help="start block of the drop search (default: --to minus about 7 days). A drop: " + DROP_RULE.replace("%", "%%")
+                        + "; the newest one is explained")
     w.add_argument("--to", type=int, help="end block (default: the finalized head)")
     w.add_argument("--epoch", type=int, help="explain this epoch (and the one before it) without searching: the hosted page's ?e=")
     w.add_argument("--engine", choices=("auto", "native", "python"), default="auto",
